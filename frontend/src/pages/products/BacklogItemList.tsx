@@ -31,6 +31,7 @@ import backlogItemService, {
   BacklogItemStatus,
 } from '../../services/backlogItemService';
 import scrumTeamService, {ScrumTeam} from '../../services/scrumTeamService';
+import UndecidedItemSection from './UndecidedItemSection';
 import {valueToColor, valueToBackgroundColor, qualityCategoryToLabel, qualityCategoryToTooltip, QualityCategory} from '../../utils/valueColor';
 import {useIsVisible} from '../../hooks/useIsVisible';
 import {useAutoRefresh} from '../../hooks/useAutoRefresh';
@@ -483,6 +484,11 @@ const BacklogItemList: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <UndecidedItemSection
+        scrumTeamId={scrumTeamId ?? ''}
+        currentEmployeeId={currentEmployeeId}
+      />
     </Box>
   );
 };
