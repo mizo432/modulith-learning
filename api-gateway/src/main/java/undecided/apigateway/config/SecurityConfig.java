@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NonNull;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
@@ -13,7 +14,13 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.XXssProtectionHeaderWriter;
@@ -28,7 +35,7 @@ import undecided.apigateway.config.handlers.JwtAuthenticationEntryPoint;
  * APIゲートウェイで認証・認可配置を行うこと。JWTからロール情報を抽出し、アクセス制御に使用すること。 REQ-00017: api-gatewayはOAuth
  * 2.0リソースサーバーとして動作し、アクセストークンの検証を行うこと。 REQ-00021: リソースサーバーはJWTの署名を検証し、署名が無効なトークンは拒否すること。 REQ-00022:
  * リソースサーバーはJWTの有効期限 (expクレーム)を検証し、期限切れのトークンは拒否すること。 REQ-00023: リソースサーバーはJWTの発行者
- * (issクレーム)を検証し、信頼された認可サーバーから発行されたトークンのみを許可すること。 REQ-00025: リソースサーバーはJWTのオーディエンス
+ * (issクレーム)を検証し、信頼された認可サーバーから発行されたトークンのみを許可すること。 REQ-00024: リソースサーバーはJWTの発行時刻 (iatクレーム) と有効期限 (expクレーム) の差を検証し、アクセストークンの有効期間が15分以内であることを確認すること。 REQ-00025: リソースサーバーはJWTのオーディエンス
  * (audクレーム)を検証し、自身が対象のリソースサーバーであることを確認すること。 REQ-00030: nbfクレーム (Not
  * Before)が設定されている場合、リソースサーバーはその時刻以前のトークン使用を拒否すること。
  */
@@ -160,5 +167,28 @@ public class SecurityConfig {
       Collection<? extends GrantedAuthority> authorities = extractAuthorities(jwt);
       return new JwtAuthenticationToken(jwt, authorities);
     };
+  }
+
+  /**
+   * JWTデコーダーを設定します。
+   *
+   * <p>標準の検証（iss・exp・nbf）に、REQ-00024 の有効期間検証（{@link
+   * JwtTokenLifetimeValidator}）を合成します。署名検証はデコーダー自身が行います。
+   *
+   * @param issuerUri 認可サーバーの issuer URI
+   * @param jwkSetUrl 認可サーバーの JWKS エンドポイント URL
+   * @return JwtDecoder
+   */
+  @Bean
+  public @NonNull JwtDecoder jwtDecoder(
+      @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") @NonNull String issuerUri,
+      @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-url}") @NonNull String jwkSetUrl) {
+    NimbusJwtDecoder decoder =
+        NimbusJwtDecoder.withJwkSetUri(jwkSetUrl).jwsAlgorithm(SignatureAlgorithm.RS256).build();
+    OAuth2TokenValidator<Jwt> validator =
+        new DelegatingOAuth2TokenValidator<>(
+            JwtValidators.createDefaultWithIssuer(issuerUri), new JwtTokenLifetimeValidator());
+    decoder.setJwtValidator(validator);
+    return decoder;
   }
 }
