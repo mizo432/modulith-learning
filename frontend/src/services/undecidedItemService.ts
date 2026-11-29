@@ -33,6 +33,13 @@ export interface CreateUndecidedItemRequest {
   actorEmployeeId: string;
 }
 
+export interface UpdateUndecidedItemStatusRequest {
+  status: 'DECIDED' | 'REJECTED';
+  decisionContent?: string;
+  rejectionReason?: string;
+  actorEmployeeId: string;
+}
+
 const undecidedItemService = {
   async getUndecidedItems(scrumTeamId: string): Promise<UndecidedItem[]> {
     const response = await api.get('/v1/undecided-items', {
@@ -50,6 +57,17 @@ const undecidedItemService = {
     request: CreateUndecidedItemRequest,
   ): Promise<UndecidedItem> {
     const response = await api.post('/v1/undecided-items', request);
+    return response.data;
+  },
+
+  async updateUndecidedItemStatus(
+    undecidedItemId: string,
+    request: UpdateUndecidedItemStatusRequest,
+  ): Promise<UndecidedItem> {
+    const response = await api.patch(
+      `/v1/undecided-items/${undecidedItemId}/status`,
+      request,
+    );
     return response.data;
   },
 };
