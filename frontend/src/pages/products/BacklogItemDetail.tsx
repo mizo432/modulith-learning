@@ -63,14 +63,18 @@ const STATUS_LABELS: Record<BacklogItemStatus, string> = {
   FROZEN: '凍結',
   READY: '準備完了',
   ESTIMATED: '見積もり済み',
+  IN_PROGRESS: '進行中',
+  DONE: '完了',
 };
 
-const STATUS_COLORS: Record<BacklogItemStatus, 'warning' | 'success' | 'info' | 'primary' | 'default'> = {
+const STATUS_COLORS: Record<BacklogItemStatus, 'warning' | 'success' | 'info' | 'primary' | 'default' | 'secondary'> = {
   SUGGESTED: 'warning',
   ACCEPTED: 'success',
   FROZEN: 'info',
   READY: 'primary',
   ESTIMATED: 'default',
+  IN_PROGRESS: 'secondary',
+  DONE: 'success',
 };
 
 const BacklogItemDetail: React.FC = () => {
@@ -510,6 +514,36 @@ const BacklogItemDetail: React.FC = () => {
     }
   };
 
+  // 作業開始（Issue #832、UC-BL-032）。スプリント割当が前提条件
+  const handleStart = async () => {
+    if (!backlogItemId) return;
+    setError(null);
+    setSuccessMessage(null);
+    try {
+      await backlogItemService.changeStatus(backlogItemId, 'IN_PROGRESS', auth.employeeId ?? '');
+      setSuccessMessage('作業を開始しました。');
+      await load();
+    } catch (err: any) {
+      console.error('Failed to change status to InProgress:', err);
+      setError(err?.response?.data?.detail ?? err?.message ?? '状態遷移に失敗しました。');
+    }
+  };
+
+  // 作業完了（Issue #832、UC-BL-032）
+  const handleComplete = async () => {
+    if (!backlogItemId) return;
+    setError(null);
+    setSuccessMessage(null);
+    try {
+      await backlogItemService.changeStatus(backlogItemId, 'DONE', auth.employeeId ?? '');
+      setSuccessMessage('完了しました。');
+      await load();
+    } catch (err: any) {
+      console.error('Failed to change status to Done:', err);
+      setError(err?.response?.data?.detail ?? err?.message ?? '状態遷移に失敗しました。');
+    }
+  };
+
   // Accepted状態へ戻す（Issue #522）。ストーリーポイントはサーバー側でクリアされる
   const handleRevertToAccepted = async () => {
     if (!backlogItemId) return;
@@ -799,6 +833,31 @@ const BacklogItemDetail: React.FC = () => {
               onClick={() => setRevertDialogOpen(true)}
             >
               Acceptedに戻す
+            </Button>
+          </Box>
+        )}
+
+        {/* 開始ボタン（Issue #832、UC-BL-032）：ESTIMATED状態・スプリント割当済み・チームメンバーのみ表示 */}
+        {isTeamMember && item?.status === 'ESTIMATED' && item?.sprintId && (
+          <Box sx={{mt: 2, display: 'flex', justifyContent: 'flex-end'}}>
+            <Button
+              variant="contained"
+              onClick={handleStart}
+            >
+              開始
+            </Button>
+          </Box>
+        )}
+
+        {/* 完了ボタン（Issue #832、UC-BL-032）：IN_PROGRESS状態かつチームメンバーのみ表示 */}
+        {isTeamMember && item?.status === 'IN_PROGRESS' && (
+          <Box sx={{mt: 2, display: 'flex', justifyContent: 'flex-end'}}>
+            <Button
+              variant="contained"
+              color="success"
+              onClick={handleComplete}
+            >
+              完了
             </Button>
           </Box>
         )}

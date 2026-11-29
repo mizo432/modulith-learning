@@ -44,14 +44,18 @@ const STATUS_LABELS: Record<BacklogItemStatus, string> = {
   FROZEN: '凍結',
   READY: '準備完了',
   ESTIMATED: '見積もり済み',
+  IN_PROGRESS: '進行中',
+  DONE: '完了',
 };
 
-const STATUS_COLORS: Record<BacklogItemStatus, 'warning' | 'success' | 'info' | 'primary' | 'default'> = {
+const STATUS_COLORS: Record<BacklogItemStatus, 'warning' | 'success' | 'info' | 'primary' | 'default' | 'secondary'> = {
   SUGGESTED: 'warning',
   ACCEPTED: 'success',
   FROZEN: 'info',
   READY: 'primary',
   ESTIMATED: 'default',
+  IN_PROGRESS: 'secondary',
+  DONE: 'success',
 };
 
 const QUALITY_CATEGORY_COLOR_MAP: Record<QualityCategory, 'success' | 'info' | 'warning' | 'default'> = {

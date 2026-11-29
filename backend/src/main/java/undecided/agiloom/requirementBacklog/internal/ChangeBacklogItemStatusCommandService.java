@@ -95,6 +95,20 @@ class ChangeBacklogItemStatusCommandService {
         throw new BacklogItemPermissionDeniedException(
             "Only team members can revert a backlog item from estimated to ready");
       }
+    } else if (currentStatus == BacklogItemStatus.ESTIMATED
+        && targetStatus == BacklogItemStatus.IN_PROGRESS) {
+      // ESTIMATED → IN_PROGRESS（開始）はチームメンバー全員が許可
+      if (!scrumTeam.isTeamMember(command.getActorEmployeeId())) {
+        throw new BacklogItemPermissionDeniedException(
+            "Only team members can start a backlog item");
+      }
+    } else if (currentStatus == BacklogItemStatus.IN_PROGRESS
+        && targetStatus == BacklogItemStatus.DONE) {
+      // IN_PROGRESS → DONE（完了）はチームメンバー全員が許可
+      if (!scrumTeam.isTeamMember(command.getActorEmployeeId())) {
+        throw new BacklogItemPermissionDeniedException(
+            "Only team members can complete a backlog item");
+      }
     } else {
       // SUGGESTED → ACCEPTED, SUGGESTED → FROZEN は PO / SM のみが許可
       if (!scrumTeam.canChangeStatusBy(command.getActorEmployeeId())) {
