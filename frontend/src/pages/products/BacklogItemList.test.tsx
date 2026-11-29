@@ -1,6 +1,6 @@
 import { act } from 'react';
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import BacklogItemList from './BacklogItemList';
@@ -52,6 +52,15 @@ jest.mock('../../services/backlogItemService', () => ({
 }));
 
 // Mock scrumTeamService
+jest.mock('../../services/undecidedItemService', () => ({
+  __esModule: true,
+  default: {
+    getUndecidedItems: jest.fn().mockResolvedValue([]),
+    getUndecidedItem: jest.fn(),
+    createUndecidedItem: jest.fn(),
+  },
+}));
+
 jest.mock('../../services/scrumTeamService', () => ({
   __esModule: true,
   default: {
@@ -513,7 +522,7 @@ describe('BacklogItemList', () => {
 
       // 品質カテゴリ列に「―」が表示されること
       // 行のセルを確認
-      const rows = screen.getAllByRole('row');
+      const rows = within(screen.getAllByRole('table')[0]).getAllByRole('row');
       const dataRows = rows.slice(1);
       await waitFor(() => {
         expect(dataRows.length).toBeGreaterThanOrEqual(1);
@@ -547,7 +556,7 @@ describe('BacklogItemList', () => {
       });
 
       // 行のDOM順序でValue降順であることを確認
-      const rows = screen.getAllByRole('row');
+      const rows = within(screen.getAllByRole('table')[0]).getAllByRole('row');
       const dataRows = rows.slice(1);
       await waitFor(() => {
         expect(dataRows.length).toBeGreaterThanOrEqual(3);
@@ -574,7 +583,7 @@ describe('BacklogItemList', () => {
       });
 
       // 行のDOM順序でValueなしアイテムが最後であることを確認
-      const rows = screen.getAllByRole('row');
+      const rows = within(screen.getAllByRole('table')[0]).getAllByRole('row');
       // ヘッダー行を除くデータ行を確認
       const dataRows = rows.slice(1);
       await waitFor(() => {
@@ -626,7 +635,7 @@ describe('BacklogItemList', () => {
       });
 
       // 行のDOM順序でValue降順であることを確認
-      const rows = screen.getAllByRole('row');
+      const rows = within(screen.getAllByRole('table')[0]).getAllByRole('row');
       const dataRows = rows.slice(1);
       await waitFor(() => {
         expect(dataRows.length).toBeGreaterThanOrEqual(2);

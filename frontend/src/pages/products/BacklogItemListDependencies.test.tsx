@@ -38,6 +38,15 @@ jest.mock('../../services/backlogItemService', () => ({
   },
 }));
 
+jest.mock('../../services/undecidedItemService', () => ({
+  __esModule: true,
+  default: {
+    getUndecidedItems: jest.fn().mockResolvedValue([]),
+    getUndecidedItem: jest.fn(),
+    createUndecidedItem: jest.fn(),
+  },
+}));
+
 jest.mock('../../services/scrumTeamService', () => ({
   __esModule: true,
   default: {
