@@ -123,6 +123,11 @@ const BacklogItemDetail: React.FC = () => {
   const [teamItems, setTeamItems] = useState<BacklogItem[]>([]);
   const [selectedDependencyId, setSelectedDependencyId] = useState('');
 
+  // 分割（Issue #521）
+  const [splitDialogOpen, setSplitDialogOpen] = useState(false);
+  const [splitCount, setSplitCount] = useState(2);
+  const [splitChildren, setSplitChildren] = useState<{title: string; storyPoint: number | ''}[]>([]);
+
   // 入力状態の参照（load 関数内で最新値を取得するため）
   const valueInputRef = useRef(valueInput);
   valueInputRef.current = valueInput;
@@ -209,6 +214,73 @@ const BacklogItemDetail: React.FC = () => {
     !!auth.employeeId &&
     !!team &&
     (team.poEmployeeId === auth.employeeId || team.smEmployeeId === auth.employeeId);
+
+  // 分割の表示条件（PO・SM かつ StoryPoint 13以上かつ完了でない。Issue #521）
+  const parentStoryPoint = item?.storyPoint ?? 0;
+  const showSplitButton =
+    isPoOrSm &&
+    item != null &&
+    item.storyPoint != null &&
+    item.storyPoint >= 13 &&
+    (item.status as string) !== 'DONE';
+
+  const openSplitDialog = () => {
+    if (!item) return;
+    setSplitCount(2);
+    setSplitChildren([
+      {title: item.title, storyPoint: ''},
+      {title: item.title, storyPoint: ''},
+    ]);
+    setSplitDialogOpen(true);
+  };
+
+  const handleSplitCountChange = (count: number) => {
+    if (!item) return;
+    const clamped = Math.min(20, Math.max(2, Number.isNaN(count) ? 2 : count));
+    setSplitCount(clamped);
+    setSplitChildren((prev) => {
+      const next = [...prev];
+      while (next.length < clamped) next.push({title: item.title, storyPoint: ''});
+      return next.slice(0, clamped);
+    });
+  };
+
+  const updateSplitChild = (
+    index: number,
+    patch: Partial<{title: string; storyPoint: number | ''}>,
+  ) => {
+    setSplitChildren((prev) => prev.map((c, i) => (i === index ? {...c, ...patch} : c)));
+  };
+
+  const splitTotal = splitChildren.reduce(
+    (sum, c) => sum + (typeof c.storyPoint === 'number' ? c.storyPoint : 0),
+    0,
+  );
+  const splitValid =
+    splitChildren.length >= 2 &&
+    splitChildren.every((c) => c.title.trim() !== '' && typeof c.storyPoint === 'number') &&
+    splitTotal === parentStoryPoint;
+
+  const handleSplit = async () => {
+    if (!backlogItemId || !auth.employeeId || !splitValid) return;
+    setError(null);
+    try {
+      const result = await backlogItemService.splitBacklogItem(
+        backlogItemId,
+        auth.employeeId,
+        splitChildren.map((c) => ({title: c.title.trim(), storyPoint: c.storyPoint as number})),
+      );
+      setSplitDialogOpen(false);
+      setSuccessMessage(
+        `分割しました。元のアイテムは完了になり、${result.children.length}件のアイテムが作成されました。`,
+      );
+      await load();
+    } catch (err: any) {
+      console.error('Failed to split backlog item:', err);
+      setError(err?.response?.data?.detail ?? 'バックログアイテムの分割に失敗しました。');
+      setSplitDialogOpen(false);
+    }
+  };
 
   // 依存先の候補（同一チームのアイテム）を取得する
   useEffect(() => {
@@ -772,6 +844,81 @@ const BacklogItemDetail: React.FC = () => {
             )}
           </Box>
         )}
+
+        {/* 分割セクション（Issue #521）：PO・SM かつ StoryPoint 13以上で表示 */}
+        {showSplitButton && (
+          <Box sx={{mt: 3, pt: 2, borderTop: '1px solid #e0e0e0'}}>
+            <Typography variant="subtitle1" gutterBottom>
+              分割
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{mb: 1}}>
+              StoryPointが13以上のアイテムは、合計が同じになる複数のアイテムに分割できます。分割すると元のアイテムは完了になります。
+            </Typography>
+            <Button variant="outlined" onClick={openSplitDialog}>
+              分割する
+            </Button>
+          </Box>
+        )}
+
+        {/* 分割ダイアログ（Issue #521） */}
+        <Dialog open={splitDialogOpen} onClose={() => setSplitDialogOpen(false)} fullWidth maxWidth="sm">
+          <DialogTitle>バックログアイテムを分割</DialogTitle>
+          <DialogContent>
+            <TextField
+              label="分割数"
+              type="number"
+              value={splitCount}
+              onChange={(e) => handleSplitCountChange(Number(e.target.value))}
+              inputProps={{min: 2, max: 20}}
+              size="small"
+              sx={{mt: 1, mb: 2, width: 140}}
+            />
+            {splitChildren.map((child, index) => (
+              <Box key={index} sx={{display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap'}}>
+                <TextField
+                  label={`タイトル ${index + 1}`}
+                  value={child.title}
+                  onChange={(e) => updateSplitChild(index, {title: e.target.value})}
+                  size="small"
+                  sx={{flex: 1, minWidth: 200}}
+                />
+                <FormControl size="small" sx={{minWidth: 150}}>
+                  <InputLabel id={`split-sp-label-${index}`}>StoryPoint</InputLabel>
+                  <Select
+                    labelId={`split-sp-label-${index}`}
+                    label="StoryPoint"
+                    value={child.storyPoint === '' ? '' : String(child.storyPoint)}
+                    onChange={(e) =>
+                      updateSplitChild(index, {
+                        storyPoint: e.target.value === '' ? '' : Number(e.target.value),
+                      })
+                    }
+                  >
+                    {STORY_POINT_VALUES.map((sp) => (
+                      <MenuItem key={sp} value={String(sp)}>
+                        {sp}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Box>
+            ))}
+            <Typography variant="body2" sx={{mt: 1}}>
+              合計 {splitTotal} / 元のStoryPoint {parentStoryPoint}
+            </Typography>
+            {splitTotal !== parentStoryPoint && (
+              <Typography variant="body2" color="error">
+                分割後のStoryPointの合計（{splitTotal}）が元のStoryPoint（{parentStoryPoint}）と一致していません。
+              </Typography>
+            )}
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setSplitDialogOpen(false)}>キャンセル</Button>
+            <Button variant="contained" onClick={handleSplit} disabled={!splitValid}>
+              分割を実行
+            </Button>
+          </DialogActions>
+        </Dialog>
 
         {/* スプリント割り当てセクション（Issue #525）：ESTIMATED かつチームメンバーのみ表示 */}
         {showSprintAssignmentSection && (

@@ -249,3 +249,28 @@ describe('backlogItemService', () => {
     });
   });
 });
+
+describe('backlogItemService.splitBacklogItem', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('POST /v1/backlog-items/{id}/split に actorEmployeeId と children を渡す', async () => {
+    const response = { parent: { id: '100' }, children: [{ id: '101' }, { id: '102' }] };
+    mockPost.mockResolvedValue({ data: response });
+
+    const result = await backlogItemService.splitBacklogItem('100', 'emp-1', [
+      { title: '子1', storyPoint: 5 },
+      { title: '子2', storyPoint: 8 },
+    ]);
+
+    expect(mockPost).toHaveBeenCalledWith('/v1/backlog-items/100/split', {
+      actorEmployeeId: 'emp-1',
+      children: [
+        { title: '子1', storyPoint: 5 },
+        { title: '子2', storyPoint: 8 },
+      ],
+    });
+    expect(result).toEqual(response);
+  });
+});

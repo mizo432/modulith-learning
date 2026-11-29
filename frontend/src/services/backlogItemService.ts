@@ -124,6 +124,18 @@ export interface EstimateBacklogItemRequest {
   actorEmployeeId?: string;
 }
 
+/** 分割後の子アイテム1件分（Issue #521） */
+export interface SplitBacklogItemChildRequest {
+  title: string;
+  storyPoint: number;
+}
+
+/** バックログアイテム分割のレスポンス（Issue #521） */
+export interface SplitBacklogItemResponse {
+  parent: BacklogItem;
+  children: BacklogItem[];
+}
+
 const backlogItemService = {
   async getBacklogItemsByTeam(
     scrumTeamId: string,
@@ -291,6 +303,19 @@ const backlogItemService = {
       `/v1/backlog-items/${backlogItemId}/dependencies/${dependencyItemId}`,
       { data: { actorEmployeeId } },
     );
+    return response.data;
+  },
+
+  /** バックログアイテムを分割する（PO・SMのみ、StoryPoint 13以上。Issue #521） */
+  async splitBacklogItem(
+    backlogItemId: string,
+    actorEmployeeId: string,
+    children: SplitBacklogItemChildRequest[],
+  ): Promise<SplitBacklogItemResponse> {
+    const response = await api.post(`/v1/backlog-items/${backlogItemId}/split`, {
+      actorEmployeeId,
+      children,
+    });
     return response.data;
   },
 
