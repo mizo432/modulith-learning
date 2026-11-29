@@ -1,0 +1,94 @@
+import React from 'react';
+import {render, screen, waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import RegisteredIssueSection from './RegisteredIssueSection';
+import registeredIssueService from '../../services/registeredIssueService';
+
+jest.mock('../../services/registeredIssueService', () => ({
+  __esModule: true,
+  default: {
+    getRegisteredIssues: jest.fn(),
+    getRegisteredIssue: jest.fn(),
+    createRegisteredIssue: jest.fn(),
+  },
+}));
+
+const mockIssue = {
+  id: 'issue-1',
+  scrumTeamId: 'team-1',
+  title: '集計作業の自動化',
+  details: '手作業の集計を自動化したい',
+  impact: 'リリースが遅れる',
+  background: '現行の手作業に時間がかかっている',
+  registrantEmployeeId: 'emp-1',
+  createdAt: '2026-11-30T10:00:00',
+};
+
+describe('RegisteredIssueSection（UC-BL-001）', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (registeredIssueService.getRegisteredIssues as jest.Mock).mockResolvedValue([
+      mockIssue,
+    ]);
+    (registeredIssueService.createRegisteredIssue as jest.Mock).mockResolvedValue(
+      mockIssue,
+    );
+  });
+
+  it('登録済みの課題が一覧に表示されること', async () => {
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    expect(await screen.findByText('集計作業の自動化')).toBeInTheDocument();
+    expect(screen.getByText('手作業の集計を自動化したい')).toBeInTheDocument();
+    expect(screen.getByText('リリースが遅れる')).toBeInTheDocument();
+  });
+
+  it('課題名と詳細を入力して保存したとき、登録APIが呼ばれること', async () => {
+    const user = userEvent.setup();
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    await screen.findByText('集計作業の自動化');
+
+    await user.click(screen.getByRole('button', {name: '課題を登録'}));
+    await user.type(screen.getByLabelText(/課題名/), '検索が遅い');
+    await user.type(screen.getByLabelText(/詳細/), '一覧表示に10秒かかる');
+    await user.click(screen.getByRole('button', {name: '保存'}));
+
+    await waitFor(() => {
+      expect(registeredIssueService.createRegisteredIssue).toHaveBeenCalledWith({
+        scrumTeamId: 'team-1',
+        title: '検索が遅い',
+        details: '一覧表示に10秒かかる',
+        impact: undefined,
+        background: undefined,
+        actorEmployeeId: 'emp-1',
+      });
+    });
+  });
+
+  it('課題名が未入力のとき、保存ボタンが無効になること', async () => {
+    const user = userEvent.setup();
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    await screen.findByText('集計作業の自動化');
+
+    await user.click(screen.getByRole('button', {name: '課題を登録'}));
+    await user.type(screen.getByLabelText(/詳細/), '詳細だけ入力');
+    expect(screen.getByRole('button', {name: '保存'})).toBeDisabled();
+  });
+
+  it('詳細が未入力のとき、保存ボタンが無効になること', async () => {
+    const user = userEvent.setup();
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    await screen.findByText('集計作業の自動化');
+
+    await user.click(screen.getByRole('button', {name: '課題を登録'}));
+    await user.type(screen.getByLabelText(/課題名/), '課題名だけ入力');
+    expect(screen.getByRole('button', {name: '保存'})).toBeDisabled();
+  });
+});
