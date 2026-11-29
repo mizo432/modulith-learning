@@ -187,6 +187,8 @@ public class BacklogItem {
    *   <li>READY → ACCEPTED（StoryPoint はクリアされる。スクラムチームメンバー全員が実行可能）
    *   <li>READY → ESTIMATED（StoryPoint が設定されていること。スクラムチームメンバー全員が実行可能）
    *   <li>ESTIMATED → READY（StoryPoint は保持。スクラムチームメンバー全員が実行可能）
+   *   <li>ESTIMATED → IN_PROGRESS（スプリントに割り当てられていること。スクラムチームメンバー全員が実行可能）
+   *   <li>IN_PROGRESS → DONE（スクラムチームメンバー全員が実行可能）
    *   <li>FROZEN → SUGGESTED（PO のみが実行可能。権限判定はコマンドサービス側で行う）
    * </ul>
    * 変更できる主体の判定は呼び出し側（コマンドサービス）がサブセットの保持する
@@ -251,6 +253,22 @@ public class BacklogItem {
       }
       case ESTIMATED -> {
         if (target == BacklogItemStatus.READY) {
+          this.status = target;
+          this.updatedAt = now;
+        } else if (target == BacklogItemStatus.IN_PROGRESS) {
+          if (this.sprintId == null || this.sprintId.isEmpty()) {
+            throw new IllegalArgumentException(
+                "BacklogItem must be assigned to a sprint before starting");
+          }
+          this.status = target;
+          this.updatedAt = now;
+        } else {
+          throw new IllegalStateException(
+              "Invalid status transition: " + this.status + " -> " + target);
+        }
+      }
+      case IN_PROGRESS -> {
+        if (target == BacklogItemStatus.DONE) {
           this.status = target;
           this.updatedAt = now;
         } else {

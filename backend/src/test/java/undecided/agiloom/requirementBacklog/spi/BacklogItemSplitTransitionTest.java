@@ -67,8 +67,11 @@ class BacklogItemSplitTransitionTest {
   class ChangeStatusTest {
 
     @ParameterizedTest
-    @EnumSource(BacklogItemStatus.class)
-    @DisplayName("通常の状態変更ではどの状態からもDONEへ遷移できないこと")
+    @EnumSource(
+        value = BacklogItemStatus.class,
+        names = "IN_PROGRESS",
+        mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("通常の状態変更ではIN_PROGRESS以外の状態からDONEへ遷移できないこと")
     void shouldRejectNormalTransitionToDone(BacklogItemStatus status) {
       BacklogItem item = itemWithStatus(status);
 
@@ -77,6 +80,17 @@ class BacklogItemSplitTransitionTest {
 
       assertThat(item.getStatus()).isEqualTo(status);
       assertThat(item.getUpdatedAt()).isEqualTo(BEFORE);
+    }
+
+    @Test
+    @DisplayName("IN_PROGRESS状態からは通常の状態変更でDONEへ遷移できること（UC-BL-032）")
+    void shouldAllowNormalTransitionFromInProgressToDone() {
+      BacklogItem item = itemWithStatus(BacklogItemStatus.IN_PROGRESS);
+
+      item.changeStatus(BacklogItemStatus.DONE, LocalDateTime.now());
+
+      assertThat(item.getStatus()).isEqualTo(BacklogItemStatus.DONE);
+      assertThat(item.getUpdatedAt()).isAfter(BEFORE);
     }
 
     @ParameterizedTest
