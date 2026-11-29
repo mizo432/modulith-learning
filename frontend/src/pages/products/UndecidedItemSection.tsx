@@ -50,9 +50,14 @@ interface UndecidedItemSectionProps {
   currentEmployeeId: string | null;
 }
 
+type StatusChangeTarget = {
+  item: UndecidedItem;
+  status: 'DECIDED' | 'REJECTED';
+};
+
 /**
- * 未決定事項セクション（UC-BL-033 追加 / UC-BL-035 参照）。
- * Product Backlog 画面（SCR-010）に未決定事項の一覧と追加ダイアログを表示する。
+ * 未決定事項セクション（UC-BL-033 追加 / UC-BL-034 更新 / UC-BL-035 参照）。
+ * Product Backlog 画面（SCR-010）に未決定事項の一覧、追加ダイアログ、状態変更ダイアログを表示する。
  */
 const UndecidedItemSection: React.FC<UndecidedItemSectionProps> = ({
   scrumTeamId,
@@ -65,6 +70,8 @@ const UndecidedItemSection: React.FC<UndecidedItemSectionProps> = ({
   const [formTitle, setFormTitle] = useState('');
   const [formCategory, setFormCategory] = useState<'' | UndecidedItemCategory>('');
   const [formDetails, setFormDetails] = useState('');
+  const [statusTarget, setStatusTarget] = useState<StatusChangeTarget | null>(null);
+  const [statusNote, setStatusNote] = useState('');
 
   const loadItems = useCallback(async () => {
     if (!scrumTeamId) return;
@@ -98,6 +105,29 @@ const UndecidedItemSection: React.FC<UndecidedItemSectionProps> = ({
       await loadItems();
     } catch {
       setError('未決定事項の登録に失敗しました');
+    }
+  };
+
+  const openStatusDialog = (item: UndecidedItem, status: 'DECIDED' | 'REJECTED') => {
+    setStatusTarget({item, status});
+    setStatusNote('');
+  };
+
+  const handleStatusChange = async () => {
+    if (!currentEmployeeId || !statusTarget) return;
+    try {
+      await undecidedItemService.updateUndecidedItemStatus(statusTarget.item.id, {
+        status: statusTarget.status,
+        decisionContent: statusTarget.status === 'DECIDED' ? statusNote : undefined,
+        rejectionReason: statusTarget.status === 'REJECTED' ? statusNote : undefined,
+        actorEmployeeId: currentEmployeeId,
+      });
+      setStatusTarget(null);
+      setStatusNote('');
+      setSuccessMessage('未決定事項の状態を更新しました');
+      await loadItems();
+    } catch {
+      setError('未決定事項の状態更新に失敗しました');
     }
   };
 
@@ -140,6 +170,8 @@ const UndecidedItemSection: React.FC<UndecidedItemSectionProps> = ({
               <TableCell>カテゴリ</TableCell>
               <TableCell>状態</TableCell>
               <TableCell>詳細</TableCell>
+              <TableCell>決定内容／却下理由</TableCell>
+              <TableCell>操作</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -155,11 +187,40 @@ const UndecidedItemSection: React.FC<UndecidedItemSectionProps> = ({
                   />
                 </TableCell>
                 <TableCell>{item.details ?? ''}</TableCell>
+                <TableCell>
+                  {item.status === 'DECIDED'
+                    ? item.decisionContent ?? ''
+                    : item.status === 'REJECTED'
+                      ? item.rejectionReason ?? ''
+                      : ''}
+                </TableCell>
+                <TableCell>
+                  {item.status === 'UNDECIDED' && (
+                    <Box sx={{display: 'flex', gap: 1}}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="success"
+                        onClick={() => openStatusDialog(item, 'DECIDED')}
+                      >
+                        決定する
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        onClick={() => openStatusDialog(item, 'REJECTED')}
+                      >
+                        却下する
+                      </Button>
+                    </Box>
+                  )}
+                </TableCell>
               </TableRow>
             ))}
             {items.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4}>未決定事項はありません</TableCell>
+                <TableCell colSpan={6}>未決定事項はありません</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -211,6 +272,38 @@ const UndecidedItemSection: React.FC<UndecidedItemSectionProps> = ({
             variant="contained"
             onClick={handleCreate}
             disabled={!formTitle.trim() || !formCategory}
+          >
+            保存
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={!!statusTarget}
+        onClose={() => setStatusTarget(null)}
+        fullWidth
+      >
+        <DialogTitle>
+          {statusTarget?.status === 'DECIDED' ? '決定する' : '却下する'}
+        </DialogTitle>
+        <DialogContent>
+          <TextField
+            label={statusTarget?.status === 'DECIDED' ? '決定内容' : '却下理由'}
+            value={statusNote}
+            onChange={(e) => setStatusNote(e.target.value)}
+            fullWidth
+            required
+            multiline
+            rows={3}
+            sx={{mt: 1}}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setStatusTarget(null)}>キャンセル</Button>
+          <Button
+            variant="contained"
+            onClick={handleStatusChange}
+            disabled={!statusNote.trim()}
           >
             保存
           </Button>
