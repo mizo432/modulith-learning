@@ -178,8 +178,8 @@ entity "意思決定イベント" as DecisionEvents {
 
 | イベントエンティティ         | イベントID  | イベント名                             | 関連情報   | 集約               |
 |------------------------------|-------------|----------------------------------------|------------|--------------------|
-| ProblemEvents                | EVT-BL-001  | 課題が登録された                       | INF-BL-03  | バックログ項目     |
-| ProblemEvents                | EVT-BL-002  | 課題が更新された                       | INF-BL-03  | バックログ項目     |
+| ProblemEvents                | EVT-BL-001  | 課題が登録された                       | INF-BL-12  | バックログ項目     |
+| ProblemEvents                | EVT-BL-002  | 課題が更新された                       | INF-BL-12  | バックログ項目     |
 | FeedbackEvents               | EVT-BL-003  | フィードバックが登録された             | INF-BL-03  | フィードバック     |
 | FeedbackEvents               | EVT-BL-004  | フィードバックが更新された             | INF-BL-03  | フィードバック     |
 | BacklogItemEvents            | EVT-BL-005  | バックログ項目が作成された             | INF-BL-01  | バックログ項目     |
