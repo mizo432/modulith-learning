@@ -64,6 +64,11 @@ class AddBacklogItemCommentCommandService {
         throw new IllegalArgumentException(
             "Parent comment belongs to a different backlog item");
       }
+
+      // 返信への返信は許可しない（ネストは1階層まで）
+      if (parentComment.getParentComment() != null) {
+        throw new IllegalArgumentException("返信コメントに返信することはできません");
+      }
     }
 
     BacklogItem backlogItem =

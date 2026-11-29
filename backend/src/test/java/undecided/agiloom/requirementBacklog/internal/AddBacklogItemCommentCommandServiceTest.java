@@ -245,6 +245,28 @@ class AddBacklogItemCommentCommandServiceTest {
     }
 
     @Test
+    @DisplayName("親コメントが返信のとき、IllegalArgumentExceptionがスローされる")
+    void shouldThrowWhenParentIsReply() {
+      // Arrange
+      BacklogItemComment replyParent = BacklogItemComment.builder()
+          .id(PARENT_COMMENT_ID)
+          .backlogItem(backlogItem())
+          .authorEmployeeId(AUTHOR_ID)
+          .authorName("Reply Author")
+          .body("Reply comment")
+          .parentComment(parentComment())
+          .createdAt(LocalDateTime.now()).build();
+      when(backlogItemCommentRepository.findById(PARENT_COMMENT_ID))
+          .thenReturn(Optional.of(replyParent));
+
+      // Act & Assert
+      assertThatThrownBy(() -> service.execute(commandWithParent()))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("返信");
+      verify(backlogItemCommentRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("自身を親としたとき、IllegalArgumentExceptionがスローされる")
     void shouldThrowWhenSelfAsParent() {
       // Arrange
