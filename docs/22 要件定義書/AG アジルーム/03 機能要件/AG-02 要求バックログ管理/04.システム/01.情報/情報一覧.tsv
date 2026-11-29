@@ -21,4 +21,11 @@ INF-BL-18	Release Slice Story	対応表	Release SliceとUser Storyの関連	N	N	
 INF-BL-19	Story Map Persona	対応表	Story MapとPersonaの関連	N	N	DB
 INF-BL-20	Story Map Comment	リソース	Story Map上のコメント・議論	Y	N	DB
 INF-BL-21	Story Map 変更履歴	イベント	Story Mapの変更内容・変更者・変更日時	N	N	DB
+INF-BL-22	Featureダッシュボード集計	リソース	Feature単位の開発進捗・価値実現・提供準備の集計情報	N	N	DB
+INF-BL-23	Feature品質情報	リソース	Featureのテスト結果、欠陥数、品質指標	Y	N	DB
+INF-BL-24	Featureリリース情報	リソース	Featureのリリース予定、準備状況、含まれるStory	Y	N	DB
+INF-BL-25	未決定一覧	リソース	チームが管理する未決定事項の一覧	Y	Y	DB
 INF-BL-26	ラベル	リソース	バックログの分類ラベル	N	N	DB
+INF-BL-27	ストーリーポイント	リソース	見積もりポイント	N	N	DB
+INF-BL-28	ストーリーステータス	対照表	ユーザーストーリーの8つのステータス区分	N	N	DB and enum
+INF-BL-29	ステータス変更履歴	イベント	ストーリーのステータス変更内容・変更者・変更日時	N	N	DB
