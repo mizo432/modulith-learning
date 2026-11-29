@@ -25,6 +25,8 @@ import SprintList from './pages/products/SprintList';
 import SprintSettings from './pages/products/SprintSettings';
 import BacklogItemList from './pages/products/BacklogItemList';
 import BacklogItemDetail from './pages/products/BacklogItemDetail';
+import FeatureList from './pages/products/FeatureList';
+import FeatureDetail from './pages/products/FeatureDetail';
 import JobLaunchPage from './pages/JobLaunchPage';
 import {AuthProvider, useAuth} from './contexts/AuthContext';
 import {ToastProvider} from './contexts/ToastContext';
@@ -205,6 +207,17 @@ const AppContent = () => {
               <Route path="/products/:productId/scrum-teams/:scrumTeamId/backlog-items/:backlogItemId" element={
                                                                                           <ProtectedRoute>
                                                                                            <BacklogItemDetail/>
+                                                                                         </ProtectedRoute>
+                                                                                       }/>
+              {/* Feature management routes */}
+              <Route path="/products/:productId/scrum-teams/:scrumTeamId/features" element={
+                                                                                          <ProtectedRoute>
+                                                                                           <FeatureList/>
+                                                                                         </ProtectedRoute>
+                                                                                       }/>
+              <Route path="/products/:productId/scrum-teams/:scrumTeamId/features/:featureId" element={
+                                                                                          <ProtectedRoute>
+                                                                                           <FeatureDetail/>
                                                                                          </ProtectedRoute>
                                                                                        }/>
               {/* Job manual launch route - admin only */}

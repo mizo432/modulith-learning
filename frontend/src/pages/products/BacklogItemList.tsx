@@ -201,9 +201,19 @@ const BacklogItemList: React.FC = () => {
         <Typography variant="h5">
           バックログアイテム{team ? `（${team.name}）` : ''}
         </Typography>
-        <Button variant="contained" onClick={() => setFormOpen(true)}>
-          アイテムを追加
-        </Button>
+        <Box sx={{display: 'flex', gap: 1}}>
+          <Button
+            variant="outlined"
+            onClick={() =>
+              navigate(`/products/${productId}/scrum-teams/${scrumTeamId}/features`)
+            }
+          >
+            フィーチャー
+          </Button>
+          <Button variant="contained" onClick={() => setFormOpen(true)}>
+            アイテムを追加
+          </Button>
+        </Box>
       </Box>
 
       {error && (
