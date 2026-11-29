@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * 課題（UC-BL-001、INF-BL-03）。
+ * 課題（UC-BL-001、INF-BL-12）。
  *
  * <p>従業員やプロダクトオーナーが登録する課題です。課題名、詳細、影響、背景を持ちます。
  */
