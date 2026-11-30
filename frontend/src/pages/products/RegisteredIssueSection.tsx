@@ -7,6 +7,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  MenuItem,
   Paper,
   Table,
   TableBody,
@@ -19,7 +20,22 @@ import {
 } from '@mui/material';
 import registeredIssueService, {
   RegisteredIssue,
+  RegisteredIssueStatus,
+  RegisteredIssueUrgency,
 } from '../../services/registeredIssueService';
+
+const STATUS_LABELS: Record<RegisteredIssueStatus, string> = {
+  OPEN: '未対応',
+  IN_PROGRESS: '対応中',
+  RESOLVED: '対応済み',
+  REJECTED: '却下',
+};
+
+const URGENCY_LABELS: Record<RegisteredIssueUrgency, string> = {
+  HIGH: '高',
+  MEDIUM: '中',
+  LOW: '低',
+};
 
 interface RegisteredIssueSectionProps {
   scrumTeamId: string;
@@ -27,7 +43,7 @@ interface RegisteredIssueSectionProps {
 }
 
 /**
- * 課題セクション（UC-BL-001 登録、UC-BL-002 更新）。
+ * 課題セクション（UC-BL-001 登録、UC-BL-002 更新）。状態と緊急度は #1104 で追加。
  * Product Backlog 画面（SCR-010）に課題の一覧と登録ダイアログを表示する。
  */
 const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
@@ -42,11 +58,14 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
   const [formDetails, setFormDetails] = useState('');
   const [formImpact, setFormImpact] = useState('');
   const [formBackground, setFormBackground] = useState('');
+  const [formUrgency, setFormUrgency] = useState<'' | RegisteredIssueUrgency>('');
   const [editingIssue, setEditingIssue] = useState<RegisteredIssue | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDetails, setEditDetails] = useState('');
   const [editImpact, setEditImpact] = useState('');
   const [editBackground, setEditBackground] = useState('');
+  const [editStatus, setEditStatus] = useState<RegisteredIssueStatus>('OPEN');
+  const [editUrgency, setEditUrgency] = useState<'' | RegisteredIssueUrgency>('');
 
   const loadIssues = useCallback(async () => {
     if (!scrumTeamId) return;
@@ -71,6 +90,7 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
         details: formDetails,
         impact: formImpact || undefined,
         background: formBackground || undefined,
+        urgency: formUrgency === '' ? undefined : formUrgency,
         actorEmployeeId: currentEmployeeId,
       });
       setFormOpen(false);
@@ -78,6 +98,7 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
       setFormDetails('');
       setFormImpact('');
       setFormBackground('');
+      setFormUrgency('');
       setSuccessMessage('課題を登録しました');
       await loadIssues();
     } catch {
@@ -91,6 +112,8 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
     setEditDetails(issue.details);
     setEditImpact(issue.impact ?? '');
     setEditBackground(issue.background ?? '');
+    setEditStatus(issue.status);
+    setEditUrgency(issue.urgency ?? '');
   };
 
   const handleUpdate = async () => {
@@ -101,6 +124,8 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
         details: editDetails,
         impact: editImpact || undefined,
         background: editBackground || undefined,
+        status: editStatus,
+        urgency: editUrgency === '' ? null : editUrgency,
         actorEmployeeId: currentEmployeeId,
       });
       setEditingIssue(null);
@@ -150,6 +175,8 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
               <TableCell>詳細</TableCell>
               <TableCell>影響</TableCell>
               <TableCell>背景</TableCell>
+              <TableCell>状態</TableCell>
+              <TableCell>緊急度</TableCell>
               <TableCell>操作</TableCell>
             </TableRow>
           </TableHead>
@@ -160,6 +187,10 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
                 <TableCell>{issue.details}</TableCell>
                 <TableCell>{issue.impact ?? ''}</TableCell>
                 <TableCell>{issue.background ?? ''}</TableCell>
+                <TableCell>{STATUS_LABELS[issue.status]}</TableCell>
+                <TableCell>
+                  {issue.urgency ? URGENCY_LABELS[issue.urgency] : ''}
+                </TableCell>
                 <TableCell>
                   <Button size="small" onClick={() => openEditDialog(issue)}>
                     編集
@@ -169,7 +200,7 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
             ))}
             {issues.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5}>課題はありません</TableCell>
+                <TableCell colSpan={7}>課題はありません</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -215,6 +246,21 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
             multiline
             rows={2}
           />
+          <TextField
+            label="緊急度"
+            value={formUrgency}
+            onChange={(e) =>
+              setFormUrgency(e.target.value as '' | RegisteredIssueUrgency)
+            }
+            fullWidth
+            select
+            sx={{mt: 2}}
+          >
+            <MenuItem value="">未設定</MenuItem>
+            <MenuItem value="HIGH">高</MenuItem>
+            <MenuItem value="MEDIUM">中</MenuItem>
+            <MenuItem value="LOW">低</MenuItem>
+          </TextField>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setFormOpen(false)}>キャンセル</Button>
@@ -271,6 +317,35 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
             multiline
             rows={2}
           />
+          <TextField
+            label="状態"
+            value={editStatus}
+            onChange={(e) =>
+              setEditStatus(e.target.value as RegisteredIssueStatus)
+            }
+            fullWidth
+            select
+            sx={{mt: 2, mb: 2}}
+          >
+            <MenuItem value="OPEN">未対応</MenuItem>
+            <MenuItem value="IN_PROGRESS">対応中</MenuItem>
+            <MenuItem value="RESOLVED">対応済み</MenuItem>
+            <MenuItem value="REJECTED">却下</MenuItem>
+          </TextField>
+          <TextField
+            label="緊急度"
+            value={editUrgency}
+            onChange={(e) =>
+              setEditUrgency(e.target.value as '' | RegisteredIssueUrgency)
+            }
+            fullWidth
+            select
+          >
+            <MenuItem value="">未設定</MenuItem>
+            <MenuItem value="HIGH">高</MenuItem>
+            <MenuItem value="MEDIUM">中</MenuItem>
+            <MenuItem value="LOW">低</MenuItem>
+          </TextField>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setEditingIssue(null)}>キャンセル</Button>

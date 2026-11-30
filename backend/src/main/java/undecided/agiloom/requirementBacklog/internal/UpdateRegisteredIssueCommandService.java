@@ -14,6 +14,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * 課題更新サービス（UC-BL-002）。
  *
  * <p>課題名と詳細は必須で、詳細は2000文字以内です。更新はスクラムチームメンバーのみ可能です。
+ * 状態は VAR-BL-06 の遷移ルールに従い、遷移できない組み合わせはエラーになります。
  * 更新後に EVT-BL-002「課題が更新された」を発行します。
  */
 @Service
@@ -82,7 +83,14 @@ class UpdateRegisteredIssueCommandService {
     }
 
     LocalDateTime now = LocalDateTime.now(clock);
-    issue.update(command.title(), command.details(), command.impact(), command.background(), now);
+    issue.update(
+        command.title(),
+        command.details(),
+        command.impact(),
+        command.background(),
+        command.status(),
+        command.urgency(),
+        now);
     issue = registeredIssueRepository.save(issue);
     eventPublisher.publishEvent(
         new IssueUpdated(
@@ -90,6 +98,8 @@ class UpdateRegisteredIssueCommandService {
             issue.getScrumTeamId(),
             issue.getTitle(),
             command.actorEmployeeId(),
+            issue.getStatus(),
+            issue.getUrgency(),
             now));
     return issue.getId();
   }

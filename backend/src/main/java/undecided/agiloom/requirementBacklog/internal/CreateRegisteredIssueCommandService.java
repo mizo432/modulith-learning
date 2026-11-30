@@ -15,6 +15,7 @@ import undecided.supporting.snowflake.SnowflakeIdGenerator;
  * 課題登録サービス（UC-BL-001）。
  *
  * <p>課題名と詳細は必須で、詳細は2000文字以内です。登録はスクラムチームメンバーのみ可能です。
+ * 状態は未対応で登録され、緊急度は任意で指定できます。
  * 登録後に EVT-BL-001「課題が登録された」を発行します。
  */
 @Service
@@ -87,6 +88,7 @@ class CreateRegisteredIssueCommandService {
             .details(command.details())
             .impact(command.impact())
             .background(command.background())
+            .urgency(command.urgency())
             .registrantEmployeeId(command.actorEmployeeId())
             .createdAt(now)
             .updatedAt(now)

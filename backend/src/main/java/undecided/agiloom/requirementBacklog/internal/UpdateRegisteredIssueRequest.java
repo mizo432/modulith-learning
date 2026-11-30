@@ -15,5 +15,7 @@ class UpdateRegisteredIssueRequest {
   @NotBlank private String details;
   private String impact;
   private String background;
+  @NotBlank private String status;
+  private String urgency;
   @NotBlank private String actorEmployeeId;
 }

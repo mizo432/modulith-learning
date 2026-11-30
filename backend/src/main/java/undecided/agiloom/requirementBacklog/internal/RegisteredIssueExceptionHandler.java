@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * <ul>
  *   <li>権限なし（チームメンバー以外による操作）: 403
  *   <li>楽観ロック失敗（同時更新の検知）: 409
+ *   <li>状態遷移不可: 409
  *   <li>入力不正・対象が存在しない: 400
  * </ul>
  */
@@ -33,6 +34,11 @@ class RegisteredIssueExceptionHandler {
 
   @ExceptionHandler(OptimisticLockingFailureException.class)
   ProblemDetail handleOptimisticLockingFailure(OptimisticLockingFailureException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+  }
+
+  @ExceptionHandler(IllegalStateException.class)
+  ProblemDetail handleIllegalState(IllegalStateException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
   }
 }

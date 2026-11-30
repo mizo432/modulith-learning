@@ -10,6 +10,8 @@ import undecided.supporting.snowflake.SnowflakeId;
  * @param scrumTeamId 課題が属するスクラムチームID
  * @param title 更新後の課題名
  * @param actorEmployeeId 更新した従業員ID（操作者）
+ * @param status 更新後の状態
+ * @param urgency 更新後の緊急度（未設定の場合は null）
  * @param occurredAt 発生日時
  */
 public record IssueUpdated(
@@ -17,4 +19,6 @@ public record IssueUpdated(
     SnowflakeId scrumTeamId,
     String title,
     SnowflakeId actorEmployeeId,
+    RegisteredIssueStatus status,
+    RegisteredIssueUrgency urgency,
     LocalDateTime occurredAt) {}
