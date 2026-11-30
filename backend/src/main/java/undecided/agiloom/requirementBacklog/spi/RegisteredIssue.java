@@ -2,6 +2,8 @@ package undecided.agiloom.requirementBacklog.spi;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -16,7 +18,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 /**
  * 課題（UC-BL-001、INF-BL-12）。
  *
- * <p>従業員やプロダクトオーナーが登録する課題です。課題名、詳細、影響、背景を持ちます。
+ * <p>従業員やプロダクトオーナーが登録する課題です。課題名、詳細、影響、背景、状態（VAR-BL-06）、緊急度（VAR-BL-07）を持ちます。
  */
 @Entity
 @Table(schema = "undecided_ag", name = "registered_issues")
@@ -43,6 +45,16 @@ public class RegisteredIssue {
   @Column(name = "background", columnDefinition = "TEXT")
   private String background;
 
+  /** 状態（区分値）。DBにはコード値のみを保持する（ADR-003）。 */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "status", nullable = false, length = 20)
+  private RegisteredIssueStatus status;
+
+  /** 緊急度（区分値）。DBにはコード値のみを保持する（ADR-003）。 */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "urgency", length = 10)
+  private RegisteredIssueUrgency urgency;
+
   @Column(name = "registrant_employee_id", nullable = false)
   private SnowflakeId registrantEmployeeId;
 
@@ -66,6 +78,8 @@ public class RegisteredIssue {
       @NonNull String details,
       @Nullable String impact,
       @Nullable String background,
+      @Nullable RegisteredIssueStatus status,
+      @Nullable RegisteredIssueUrgency urgency,
       @NonNull SnowflakeId registrantEmployeeId,
       @NonNull LocalDateTime createdAt,
       @NonNull LocalDateTime updatedAt) {
@@ -76,6 +90,8 @@ public class RegisteredIssue {
     issue.details = details;
     issue.impact = impact;
     issue.background = background;
+    issue.status = status != null ? status : RegisteredIssueStatus.OPEN;
+    issue.urgency = urgency;
     issue.registrantEmployeeId = registrantEmployeeId;
     issue.createdAt = Objects.requireNonNull(createdAt);
     issue.updatedAt = Objects.requireNonNull(updatedAt);
@@ -85,10 +101,15 @@ public class RegisteredIssue {
   /**
    * 課題の内容を更新します（UC-BL-002）。
    *
+   * <p>状態は VAR-BL-06 課題ステータスの遷移ルールに従い、遷移できない組み合わせは
+   * {@link IllegalStateException} をスローします。緊急度は指定した値に置き換えます（null で解除）。
+   *
    * @param title 課題名
    * @param details 詳細
    * @param impact 影響
    * @param background 背景
+   * @param status 更新後の状態
+   * @param urgency 更新後の緊急度（未設定にする場合は null）
    * @param updatedAt 更新日時
    */
   public void update(
@@ -96,11 +117,19 @@ public class RegisteredIssue {
       @NonNull String details,
       @Nullable String impact,
       @Nullable String background,
+      @NonNull RegisteredIssueStatus status,
+      @Nullable RegisteredIssueUrgency urgency,
       @NonNull LocalDateTime updatedAt) {
+    if (!this.status.canTransitionTo(status)) {
+      throw new IllegalStateException(
+          "Cannot transition registered issue status from " + this.status + " to " + status);
+    }
     this.title = title;
     this.details = details;
     this.impact = impact;
     this.background = background;
+    this.status = status;
+    this.urgency = urgency;
     this.updatedAt = Objects.requireNonNull(updatedAt);
   }
 }

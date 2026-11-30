@@ -21,6 +21,8 @@ const mockIssue = {
   details: '手作業の集計を自動化したい',
   impact: 'リリースが遅れる',
   background: '現行の手作業に時間がかかっている',
+  status: 'OPEN',
+  urgency: 'HIGH',
   registrantEmployeeId: 'emp-1',
   createdAt: '2026-11-30T10:00:00',
 };
@@ -67,6 +69,7 @@ describe('RegisteredIssueSection（UC-BL-001）', () => {
         details: '一覧表示に10秒かかる',
         impact: undefined,
         background: undefined,
+        urgency: undefined,
         actorEmployeeId: 'emp-1',
       });
     });
@@ -118,6 +121,8 @@ describe('RegisteredIssueSection（UC-BL-001）', () => {
           details: '手作業の集計を自動化したい',
           impact: 'リリースが遅れる',
           background: '現行の手作業に時間がかかっている',
+          status: 'OPEN',
+          urgency: 'HIGH',
           actorEmployeeId: 'emp-1',
         },
       );
@@ -134,5 +139,54 @@ describe('RegisteredIssueSection（UC-BL-001）', () => {
     await user.click(screen.getByRole('button', {name: '課題を登録'}));
     await user.type(screen.getByLabelText(/課題名/), '課題名だけ入力');
     expect(screen.getByRole('button', {name: '保存'})).toBeDisabled();
+  });
+
+  it('一覧に状態と緊急度のラベルが表示されること', async () => {
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    expect(await screen.findByText('未対応')).toBeInTheDocument();
+    expect(screen.getByText('高')).toBeInTheDocument();
+  });
+
+  it('登録ダイアログで緊急度を選んだとき、登録APIに緊急度が渡ること', async () => {
+    const user = userEvent.setup();
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    await screen.findByText('集計作業の自動化');
+
+    await user.click(screen.getByRole('button', {name: '課題を登録'}));
+    await user.type(screen.getByLabelText(/課題名/), '検索が遅い');
+    await user.type(screen.getByLabelText(/詳細/), '一覧表示に10秒かかる');
+    await user.click(screen.getByLabelText(/緊急度/));
+    await user.click(screen.getByRole('option', {name: '中'}));
+    await user.click(screen.getByRole('button', {name: '保存'}));
+
+    await waitFor(() => {
+      expect(registeredIssueService.createRegisteredIssue).toHaveBeenCalledWith(
+        expect.objectContaining({urgency: 'MEDIUM'}),
+      );
+    });
+  });
+
+  it('編集ダイアログで状態を変更したとき、更新APIに状態が渡ること', async () => {
+    const user = userEvent.setup();
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    await screen.findByText('集計作業の自動化');
+
+    await user.click(screen.getByRole('button', {name: '編集'}));
+    await user.click(screen.getByLabelText(/状態/));
+    await user.click(screen.getByRole('option', {name: '対応中'}));
+    await user.click(screen.getByRole('button', {name: '保存'}));
+
+    await waitFor(() => {
+      expect(registeredIssueService.updateRegisteredIssue).toHaveBeenCalledWith(
+        'issue-1',
+        expect.objectContaining({status: 'IN_PROGRESS'}),
+      );
+    });
   });
 });

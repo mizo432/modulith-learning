@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import undecided.ModulithDemoApplication;
 import undecided.TestcontainersConfiguration;
 import undecided.agiloom.requirementBacklog.spi.RegisteredIssue;
+import undecided.agiloom.requirementBacklog.spi.RegisteredIssueStatus;
+import undecided.agiloom.requirementBacklog.spi.RegisteredIssueUrgency;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("medium")
@@ -68,6 +70,7 @@ class UpdateRegisteredIssueMediumTest {
             .details("手作業の集計を自動化したい（改訂）")
             .impact("リリースが1週間遅れる")
             .background("現行の手作業に時間がかかっている")
+            .status(RegisteredIssueStatus.OPEN)
             .actorEmployeeId(MEMBER_ID)
             .build());
     entityManager.flush();
@@ -79,5 +82,39 @@ class UpdateRegisteredIssueMediumTest {
     assertThat(updated.getImpact()).isEqualTo("リリースが1週間遅れる");
     assertThat(updated.getBackground()).isEqualTo("現行の手作業に時間がかかっている");
     assertThat(updated.getRegistrantEmployeeId()).isEqualTo(MEMBER_ID);
+  }
+
+  @Test
+  @DisplayName("状態と緊急度を更新した課題がDBに反映されること")
+  void shouldPersistStatusAndUrgency() {
+    SnowflakeId id =
+        createService.execute(
+            CreateRegisteredIssueCommand.builder()
+                .scrumTeamId(TEAM_ID)
+                .title("検索が遅い")
+                .details("一覧表示に10秒かかる")
+                .urgency(RegisteredIssueUrgency.HIGH)
+                .actorEmployeeId(MEMBER_ID)
+                .build());
+
+    RegisteredIssue created = queryService.findById(id).orElseThrow();
+    assertThat(created.getStatus()).isEqualTo(RegisteredIssueStatus.OPEN);
+    assertThat(created.getUrgency()).isEqualTo(RegisteredIssueUrgency.HIGH);
+
+    updateService.execute(
+        UpdateRegisteredIssueCommand.builder()
+            .issueId(id)
+            .title("検索が遅い")
+            .details("一覧表示に10秒かかる")
+            .status(RegisteredIssueStatus.IN_PROGRESS)
+            .urgency(RegisteredIssueUrgency.LOW)
+            .actorEmployeeId(MEMBER_ID)
+            .build());
+    entityManager.flush();
+    entityManager.clear();
+
+    RegisteredIssue updated = queryService.findById(id).orElseThrow();
+    assertThat(updated.getStatus()).isEqualTo(RegisteredIssueStatus.IN_PROGRESS);
+    assertThat(updated.getUrgency()).isEqualTo(RegisteredIssueUrgency.LOW);
   }
 }

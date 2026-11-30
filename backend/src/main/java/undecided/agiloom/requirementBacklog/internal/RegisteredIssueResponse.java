@@ -18,6 +18,8 @@ class RegisteredIssueResponse {
   private String details;
   private String impact;
   private String background;
+  private String status;
+  private String urgency;
   private String registrantEmployeeId;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;

@@ -25,6 +25,8 @@ import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
 import undecided.agiloom.requirementBacklog.spi.IssueUpdated;
 import undecided.agiloom.requirementBacklog.spi.RegisteredIssue;
+import undecided.agiloom.requirementBacklog.spi.RegisteredIssueStatus;
+import undecided.agiloom.requirementBacklog.spi.RegisteredIssueUrgency;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
@@ -85,7 +87,35 @@ class UpdateRegisteredIssueCommandServiceTest {
         .details(details)
         .impact("リリースが1週間遅れる")
         .background("現行の手作業に時間がかかっている")
+        .status(RegisteredIssueStatus.OPEN)
         .actorEmployeeId(actor)
+        .build();
+  }
+
+  private UpdateRegisteredIssueCommand commandWithStatus(
+      RegisteredIssueStatus status, RegisteredIssueUrgency urgency, SnowflakeId actor) {
+    return UpdateRegisteredIssueCommand.builder()
+        .issueId(ISSUE_ID)
+        .title("集計作業の自動化（改訂）")
+        .details("手作業の集計を自動化したい（改訂）")
+        .status(status)
+        .urgency(urgency)
+        .actorEmployeeId(actor)
+        .build();
+  }
+
+  private RegisteredIssue issueWith(
+      RegisteredIssueStatus status, RegisteredIssueUrgency urgency) {
+    return RegisteredIssue.builder()
+        .id(ISSUE_ID)
+        .scrumTeamId(TEAM_ID)
+        .title("集計作業の自動化")
+        .details("手作業の集計を自動化したい")
+        .status(status)
+        .urgency(urgency)
+        .registrantEmployeeId(MEMBER_ID)
+        .createdAt(LocalDateTime.now())
+        .updatedAt(LocalDateTime.now())
         .build();
   }
 
@@ -107,6 +137,7 @@ class UpdateRegisteredIssueCommandServiceTest {
       assertThat(saved.getDetails()).isEqualTo("手作業の集計を自動化したい（改訂）");
       assertThat(saved.getImpact()).isEqualTo("リリースが1週間遅れる");
       assertThat(saved.getBackground()).isEqualTo("現行の手作業に時間がかかっている");
+      assertThat(saved.getStatus()).isEqualTo(RegisteredIssueStatus.OPEN);
 
       ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
       verify(eventPublisher).publishEvent(eventCaptor.capture());
@@ -115,8 +146,84 @@ class UpdateRegisteredIssueCommandServiceTest {
       assertThat(event.issueId()).isEqualTo(ISSUE_ID);
       assertThat(event.scrumTeamId()).isEqualTo(TEAM_ID);
       assertThat(event.title()).isEqualTo("集計作業の自動化（改訂）");
+      assertThat(event.status()).isEqualTo(RegisteredIssueStatus.OPEN);
       assertThat(event.actorEmployeeId()).isEqualTo(MEMBER_ID);
       assertThat(event.occurredAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("未対応の課題を対応中へ更新したとき、状態が変わりイベントに状態と緊急度が含まれること")
+    void shouldTransitionOpenToInProgress() {
+      service.execute(
+          commandWithStatus(
+              RegisteredIssueStatus.IN_PROGRESS, RegisteredIssueUrgency.HIGH, MEMBER_ID));
+
+      ArgumentCaptor<RegisteredIssue> captor = ArgumentCaptor.forClass(RegisteredIssue.class);
+      verify(registeredIssueRepository).save(captor.capture());
+      RegisteredIssue saved = captor.getValue();
+      assertThat(saved.getStatus()).isEqualTo(RegisteredIssueStatus.IN_PROGRESS);
+      assertThat(saved.getUrgency()).isEqualTo(RegisteredIssueUrgency.HIGH);
+
+      ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
+      verify(eventPublisher).publishEvent(eventCaptor.capture());
+      IssueUpdated event = (IssueUpdated) eventCaptor.getValue();
+      assertThat(event.status()).isEqualTo(RegisteredIssueStatus.IN_PROGRESS);
+      assertThat(event.urgency()).isEqualTo(RegisteredIssueUrgency.HIGH);
+    }
+
+    @Test
+    @DisplayName("未対応の課題を対応済みへ直接更新したとき、状態遷移エラーになること")
+    void shouldRejectOpenToResolved() {
+      assertThatThrownBy(
+              () ->
+                  service.execute(
+                      commandWithStatus(RegisteredIssueStatus.RESOLVED, null, MEMBER_ID)))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("OPEN");
+      verify(registeredIssueRepository, never()).save(any());
+      verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    @DisplayName("却下した課題を更新したとき、状態遷移エラーになること")
+    void shouldRejectUpdateOfRejectedIssue() {
+      when(registeredIssueRepository.findById(ISSUE_ID))
+          .thenReturn(Optional.of(issueWith(RegisteredIssueStatus.REJECTED, null)));
+      assertThatThrownBy(
+              () ->
+                  service.execute(
+                      commandWithStatus(RegisteredIssueStatus.IN_PROGRESS, null, MEMBER_ID)))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("REJECTED");
+      verify(registeredIssueRepository, never()).save(any());
+      verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    @DisplayName("対応済みの課題を対応中へ戻したとき、再オープンできること")
+    void shouldReopenResolvedIssue() {
+      when(registeredIssueRepository.findById(ISSUE_ID))
+          .thenReturn(
+              Optional.of(
+                  issueWith(RegisteredIssueStatus.RESOLVED, RegisteredIssueUrgency.LOW)));
+      service.execute(commandWithStatus(RegisteredIssueStatus.IN_PROGRESS, null, MEMBER_ID));
+
+      ArgumentCaptor<RegisteredIssue> captor = ArgumentCaptor.forClass(RegisteredIssue.class);
+      verify(registeredIssueRepository).save(captor.capture());
+      assertThat(captor.getValue().getStatus()).isEqualTo(RegisteredIssueStatus.IN_PROGRESS);
+    }
+
+    @Test
+    @DisplayName("更新で緊急度を解除したとき、緊急度が未設定になること")
+    void shouldClearUrgencyOnUpdate() {
+      when(registeredIssueRepository.findById(ISSUE_ID))
+          .thenReturn(
+              Optional.of(issueWith(RegisteredIssueStatus.OPEN, RegisteredIssueUrgency.HIGH)));
+      service.execute(commandWithStatus(RegisteredIssueStatus.OPEN, null, MEMBER_ID));
+
+      ArgumentCaptor<RegisteredIssue> captor = ArgumentCaptor.forClass(RegisteredIssue.class);
+      verify(registeredIssueRepository).save(captor.capture());
+      assertThat(captor.getValue().getUrgency()).isNull();
     }
 
     @Test

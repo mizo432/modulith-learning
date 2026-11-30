@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import undecided.agiloom.requirementBacklog.spi.RegisteredIssue;
+import undecided.agiloom.requirementBacklog.spi.RegisteredIssueStatus;
+import undecided.agiloom.requirementBacklog.spi.RegisteredIssueUrgency;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @RestController
@@ -39,6 +41,7 @@ class RegisteredIssueCommandController {
             .details(request.getDetails())
             .impact(request.getImpact())
             .background(request.getBackground())
+            .urgency(parseUrgency(request.getUrgency()))
             .actorEmployeeId(SnowflakeId.of(Long.parseLong(request.getActorEmployeeId())))
             .build();
 
@@ -58,11 +61,20 @@ class RegisteredIssueCommandController {
             .details(request.getDetails())
             .impact(request.getImpact())
             .background(request.getBackground())
+            .status(RegisteredIssueStatus.valueOf(request.getStatus()))
+            .urgency(parseUrgency(request.getUrgency()))
             .actorEmployeeId(SnowflakeId.of(Long.parseLong(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = updateRegisteredIssueCommandService.execute(command);
     RegisteredIssue issue = registeredIssueQueryService.findById(id).orElseThrow();
     return ResponseEntity.ok(registeredIssueResponseConverter.toRegisteredIssueResponse(issue));
+  }
+
+  private static RegisteredIssueUrgency parseUrgency(String urgency) {
+    if (urgency == null || urgency.isBlank()) {
+      return null;
+    }
+    return RegisteredIssueUrgency.valueOf(urgency);
   }
 }

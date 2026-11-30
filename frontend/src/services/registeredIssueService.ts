@@ -1,5 +1,13 @@
 import api from './api';
 
+export type RegisteredIssueStatus =
+  | 'OPEN'
+  | 'IN_PROGRESS'
+  | 'RESOLVED'
+  | 'REJECTED';
+
+export type RegisteredIssueUrgency = 'HIGH' | 'MEDIUM' | 'LOW';
+
 export interface RegisteredIssue {
   id: string;
   scrumTeamId: string;
@@ -7,6 +15,8 @@ export interface RegisteredIssue {
   details: string;
   impact?: string;
   background?: string;
+  status: RegisteredIssueStatus;
+  urgency?: RegisteredIssueUrgency | null;
   registrantEmployeeId: string;
   createdAt: string;
   updatedAt?: string;
@@ -17,6 +27,8 @@ export interface UpdateRegisteredIssueRequest {
   details: string;
   impact?: string;
   background?: string;
+  status: RegisteredIssueStatus;
+  urgency?: RegisteredIssueUrgency | null;
   actorEmployeeId: string;
 }
 
@@ -26,6 +38,7 @@ export interface CreateRegisteredIssueRequest {
   details: string;
   impact?: string;
   background?: string;
+  urgency?: RegisteredIssueUrgency;
   actorEmployeeId: string;
 }
 

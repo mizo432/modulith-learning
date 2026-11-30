@@ -17,6 +17,8 @@ class RegisteredIssueResponseConverter {
         .details(issue.getDetails())
         .impact(issue.getImpact())
         .background(issue.getBackground())
+        .status(issue.getStatus().name())
+        .urgency(issue.getUrgency() != null ? issue.getUrgency().name() : null)
         .registrantEmployeeId(String.valueOf(issue.getRegistrantEmployeeId().value()))
         .createdAt(issue.getCreatedAt())
         .updatedAt(issue.getUpdatedAt())
