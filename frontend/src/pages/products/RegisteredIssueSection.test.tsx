@@ -1,5 +1,5 @@
 import React from 'react';
-import {render, screen, waitFor} from '@testing-library/react';
+import {render, screen, waitFor, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RegisteredIssueSection from './RegisteredIssueSection';
 import registeredIssueService from '../../services/registeredIssueService';
@@ -187,6 +187,72 @@ describe('RegisteredIssueSection（UC-BL-001）', () => {
         'issue-1',
         expect.objectContaining({status: 'IN_PROGRESS'}),
       );
+    });
+  });
+});
+
+describe('RegisteredIssueSection（UC-BL-003 課題を参照する）', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (registeredIssueService.getRegisteredIssues as jest.Mock).mockResolvedValue([
+      mockIssue,
+    ]);
+    (registeredIssueService.getRegisteredIssue as jest.Mock).mockResolvedValue(
+      mockIssue,
+    );
+  });
+
+  it('詳細ボタンを押したとき、詳細取得APIが呼ばれ、課題の詳細ダイアログが表示されること', async () => {
+    const user = userEvent.setup();
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    await screen.findByText('集計作業の自動化');
+
+    await user.click(screen.getByRole('button', {name: '詳細'}));
+
+    await waitFor(() => {
+      expect(registeredIssueService.getRegisteredIssue).toHaveBeenCalledWith(
+        'issue-1',
+      );
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('課題の詳細')).toBeInTheDocument();
+  });
+
+  it('詳細ダイアログを表示したとき、課題名・詳細・影響・背景・状態・緊急度が表示されること', async () => {
+    const user = userEvent.setup();
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    await screen.findByText('集計作業の自動化');
+
+    await user.click(screen.getByRole('button', {name: '詳細'}));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('集計作業の自動化')).toBeInTheDocument();
+    expect(within(dialog).getByText('手作業の集計を自動化したい')).toBeInTheDocument();
+    expect(within(dialog).getByText('リリースが遅れる')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('現行の手作業に時間がかかっている'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('未対応')).toBeInTheDocument();
+    expect(within(dialog).getByText('高')).toBeInTheDocument();
+  });
+
+  it('詳細ダイアログの「閉じる」ボタンを押したとき、ダイアログが閉じること', async () => {
+    const user = userEvent.setup();
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    await screen.findByText('集計作業の自動化');
+
+    await user.click(screen.getByRole('button', {name: '詳細'}));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', {name: '閉じる'}));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
 });
