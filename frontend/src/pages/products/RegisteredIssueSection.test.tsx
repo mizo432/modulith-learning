@@ -10,6 +10,7 @@ jest.mock('../../services/registeredIssueService', () => ({
     getRegisteredIssues: jest.fn(),
     getRegisteredIssue: jest.fn(),
     createRegisteredIssue: jest.fn(),
+    updateRegisteredIssue: jest.fn(),
   },
 }));
 
@@ -31,6 +32,9 @@ describe('RegisteredIssueSection（UC-BL-001）', () => {
       mockIssue,
     ]);
     (registeredIssueService.createRegisteredIssue as jest.Mock).mockResolvedValue(
+      mockIssue,
+    );
+    (registeredIssueService.updateRegisteredIssue as jest.Mock).mockResolvedValue(
       mockIssue,
     );
   });
@@ -78,6 +82,46 @@ describe('RegisteredIssueSection（UC-BL-001）', () => {
     await user.click(screen.getByRole('button', {name: '課題を登録'}));
     await user.type(screen.getByLabelText(/詳細/), '詳細だけ入力');
     expect(screen.getByRole('button', {name: '保存'})).toBeDisabled();
+  });
+
+  it('編集ボタンを押したとき、既存の値が入った編集ダイアログが開くこと', async () => {
+    const user = userEvent.setup();
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    await screen.findByText('集計作業の自動化');
+
+    await user.click(screen.getByRole('button', {name: '編集'}));
+    expect(screen.getByLabelText(/課題名/)).toHaveValue('集計作業の自動化');
+    expect(screen.getByLabelText(/詳細/)).toHaveValue('手作業の集計を自動化したい');
+    expect(screen.getByLabelText(/影響/)).toHaveValue('リリースが遅れる');
+  });
+
+  it('編集ダイアログで保存したとき、更新APIが呼ばれること', async () => {
+    const user = userEvent.setup();
+    render(
+      <RegisteredIssueSection scrumTeamId="team-1" currentEmployeeId="emp-1" />,
+    );
+    await screen.findByText('集計作業の自動化');
+
+    await user.click(screen.getByRole('button', {name: '編集'}));
+    const titleField = screen.getByLabelText(/課題名/);
+    await user.clear(titleField);
+    await user.type(titleField, '集計作業の自動化（改訂）');
+    await user.click(screen.getByRole('button', {name: '保存'}));
+
+    await waitFor(() => {
+      expect(registeredIssueService.updateRegisteredIssue).toHaveBeenCalledWith(
+        'issue-1',
+        {
+          title: '集計作業の自動化（改訂）',
+          details: '手作業の集計を自動化したい',
+          impact: 'リリースが遅れる',
+          background: '現行の手作業に時間がかかっている',
+          actorEmployeeId: 'emp-1',
+        },
+      );
+    });
   });
 
   it('詳細が未入力のとき、保存ボタンが無効になること', async () => {
