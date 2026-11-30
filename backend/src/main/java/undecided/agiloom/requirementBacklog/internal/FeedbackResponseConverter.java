@@ -20,6 +20,7 @@ class FeedbackResponseConverter {
                 ? String.valueOf(feedback.getProblemId().value())
                 : null)
         .status(feedback.getStatus().name())
+        .handlingReason(feedback.getHandlingReason())
         .submitterEmployeeId(String.valueOf(feedback.getSubmitterEmployeeId().value()))
         .createdAt(feedback.getCreatedAt())
         .updatedAt(feedback.getUpdatedAt())

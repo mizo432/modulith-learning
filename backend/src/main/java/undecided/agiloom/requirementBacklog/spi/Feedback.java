@@ -28,6 +28,8 @@ public class Feedback {
 
   public static final int CONTENT_MAX_LENGTH = 2000;
 
+  public static final int HANDLING_REASON_MAX_LENGTH = 1000;
+
   @Id private SnowflakeId id;
 
   @Column(name = "scrum_team_id", nullable = false)
@@ -46,6 +48,10 @@ public class Feedback {
   @Enumerated(EnumType.STRING)
   @Column(name = "status", nullable = false, length = 20)
   private FeedbackStatus status;
+
+  /** 判断理由（UC-BL-005）。対応状況とあわせて追跡する。 */
+  @Column(name = "handling_reason", columnDefinition = "TEXT")
+  private String handlingReason;
 
   @Column(name = "submitter_employee_id", nullable = false)
   private SnowflakeId submitterEmployeeId;
@@ -69,6 +75,7 @@ public class Feedback {
       @NonNull String content,
       @Nullable Integer rating,
       @Nullable SnowflakeId problemId,
+      @Nullable String handlingReason,
       @Nullable FeedbackStatus status,
       @NonNull SnowflakeId submitterEmployeeId,
       @NonNull LocalDateTime createdAt,
@@ -79,10 +86,27 @@ public class Feedback {
     feedback.content = content;
     feedback.rating = rating;
     feedback.problemId = problemId;
+    feedback.handlingReason = handlingReason;
     feedback.status = status != null ? status : FeedbackStatus.NEW;
     feedback.submitterEmployeeId = submitterEmployeeId;
     feedback.createdAt = Objects.requireNonNull(createdAt);
     feedback.updatedAt = Objects.requireNonNull(updatedAt);
     return feedback;
+  }
+
+  /**
+   * 対応状況と判断理由を更新します（UC-BL-005）。
+   *
+   * @param status 新しい状態
+   * @param handlingReason 判断理由（任意）
+   * @param updatedAt 更新日時
+   */
+  public void updateStatus(
+      @NonNull FeedbackStatus status,
+      @Nullable String handlingReason,
+      @NonNull LocalDateTime updatedAt) {
+    this.status = Objects.requireNonNull(status);
+    this.handlingReason = handlingReason;
+    this.updatedAt = Objects.requireNonNull(updatedAt);
   }
 }
