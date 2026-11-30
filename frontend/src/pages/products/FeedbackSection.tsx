@@ -55,7 +55,8 @@ const FeedbackAlerts: React.FC<{
 const FeedbackTable: React.FC<{
   feedbacks: Feedback[];
   problemTitle: (problemId?: string | null) => string;
-}> = ({feedbacks, problemTitle}) => (
+  onEdit: (feedback: Feedback) => void;
+}> = ({feedbacks, problemTitle, onEdit}) => (
   <TableContainer component={Paper}>
     <Table size="small">
       <TableHead>
@@ -63,9 +64,11 @@ const FeedbackTable: React.FC<{
           <TableCell>内容</TableCell>
           <TableCell>評価</TableCell>
           <TableCell>状態</TableCell>
+          <TableCell>判断理由</TableCell>
           <TableCell>関連課題</TableCell>
           <TableCell>提出者</TableCell>
           <TableCell>登録日時</TableCell>
+          <TableCell>操作</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -74,14 +77,20 @@ const FeedbackTable: React.FC<{
             <TableCell>{feedback.content}</TableCell>
             <TableCell>{feedback.rating ?? ''}</TableCell>
             <TableCell>{STATUS_LABELS[feedback.status]}</TableCell>
+            <TableCell>{feedback.handlingReason ?? ''}</TableCell>
             <TableCell>{problemTitle(feedback.problemId)}</TableCell>
             <TableCell>{feedback.submitterEmployeeId}</TableCell>
             <TableCell>{feedback.createdAt}</TableCell>
+            <TableCell>
+              <Button size="small" onClick={() => onEdit(feedback)}>
+                編集
+              </Button>
+            </TableCell>
           </TableRow>
         ))}
         {feedbacks.length === 0 && (
           <TableRow>
-            <TableCell colSpan={6}>フィードバックはありません</TableCell>
+            <TableCell colSpan={8}>フィードバックはありません</TableCell>
           </TableRow>
         )}
       </TableBody>
@@ -158,6 +167,52 @@ const CreateFeedbackDialog: React.FC<{
   </Dialog>
 );
 
+const EditFeedbackDialog: React.FC<{
+  open: boolean;
+  status: FeedbackStatus;
+  handlingReason: string;
+  onClose: () => void;
+  onStatusChange: (value: FeedbackStatus) => void;
+  onReasonChange: (value: string) => void;
+  onSave: () => void;
+}> = ({open, status, handlingReason, onClose, onStatusChange, onReasonChange, onSave}) => (
+  <Dialog open={open} onClose={onClose} fullWidth>
+    <DialogTitle>フィードバックを編集</DialogTitle>
+    <DialogContent>
+      <TextField
+        label="対応状況"
+        value={status}
+        onChange={(e) => onStatusChange(e.target.value as FeedbackStatus)}
+        fullWidth
+        required
+        select
+        sx={{mt: 1, mb: 2}}
+      >
+        {(Object.keys(STATUS_LABELS) as FeedbackStatus[]).map((key) => (
+          <MenuItem key={key} value={key}>
+            {STATUS_LABELS[key]}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField
+        label="判断理由"
+        value={handlingReason}
+        onChange={(e) => onReasonChange(e.target.value)}
+        fullWidth
+        multiline
+        rows={3}
+        inputProps={{maxLength: 1000}}
+      />
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={onClose}>キャンセル</Button>
+      <Button variant="contained" onClick={onSave}>
+        保存
+      </Button>
+    </DialogActions>
+  </Dialog>
+);
+
 interface FeedbackSectionProps {
   scrumTeamId: string;
   currentEmployeeId: string | null;
@@ -179,6 +234,9 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
   const [formContent, setFormContent] = useState('');
   const [formRating, setFormRating] = useState('');
   const [formProblemId, setFormProblemId] = useState('');
+  const [editTarget, setEditTarget] = useState<Feedback | null>(null);
+  const [editStatus, setEditStatus] = useState<FeedbackStatus>('NEW');
+  const [editReason, setEditReason] = useState('');
 
   const loadFeedbacks = useCallback(async () => {
     if (!scrumTeamId) return;
@@ -233,6 +291,28 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
     }
   };
 
+  const openEdit = (feedback: Feedback) => {
+    setEditTarget(feedback);
+    setEditStatus(feedback.status);
+    setEditReason(feedback.handlingReason ?? '');
+  };
+
+  const handleUpdate = async () => {
+    if (!currentEmployeeId || !editTarget) return;
+    try {
+      await feedbackService.updateFeedback(editTarget.id, {
+        actorEmployeeId: currentEmployeeId,
+        status: editStatus,
+        handlingReason: editReason === '' ? undefined : editReason,
+      });
+      setEditTarget(null);
+      setSuccessMessage('フィードバックを更新しました');
+      await loadFeedbacks();
+    } catch {
+      setError('フィードバックの更新に失敗しました');
+    }
+  };
+
   return (
     <Box sx={{mt: 4}}>
       <Box
@@ -256,7 +336,7 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
         onCloseSuccess={() => setSuccessMessage(null)}
       />
 
-      <FeedbackTable feedbacks={feedbacks} problemTitle={problemTitle} />
+      <FeedbackTable feedbacks={feedbacks} problemTitle={problemTitle} onEdit={openEdit} />
 
       <CreateFeedbackDialog
         open={formOpen}
@@ -269,6 +349,16 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
         onRatingChange={setFormRating}
         onProblemIdChange={setFormProblemId}
         onSave={handleCreate}
+      />
+
+      <EditFeedbackDialog
+        open={editTarget !== null}
+        status={editStatus}
+        handlingReason={editReason}
+        onClose={() => setEditTarget(null)}
+        onStatusChange={setEditStatus}
+        onReasonChange={setEditReason}
+        onSave={handleUpdate}
       />
     </Box>
   );

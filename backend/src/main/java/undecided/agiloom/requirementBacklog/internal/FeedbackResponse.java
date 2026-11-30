@@ -18,6 +18,7 @@ class FeedbackResponse {
   private Integer rating;
   private String problemId;
   private String status;
+  private String handlingReason;
   private String submitterEmployeeId;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;

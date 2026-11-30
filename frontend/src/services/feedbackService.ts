@@ -9,6 +9,7 @@ export interface Feedback {
   rating?: number | null;
   problemId?: string | null;
   status: FeedbackStatus;
+  handlingReason?: string | null;
   submitterEmployeeId: string;
   createdAt: string;
   updatedAt?: string;
@@ -20,6 +21,12 @@ export interface CreateFeedbackRequest {
   rating?: number;
   problemId?: string;
   actorEmployeeId: string;
+}
+
+export interface UpdateFeedbackRequest {
+  actorEmployeeId: string;
+  status: FeedbackStatus;
+  handlingReason?: string;
 }
 
 const feedbackService = {
@@ -37,6 +44,14 @@ const feedbackService = {
 
   async createFeedback(request: CreateFeedbackRequest): Promise<Feedback> {
     const response = await api.post('/v1/feedbacks', request);
+    return response.data;
+  },
+
+  async updateFeedback(
+    feedbackId: string,
+    request: UpdateFeedbackRequest,
+  ): Promise<Feedback> {
+    const response = await api.patch(`/v1/feedbacks/${feedbackId}`, request);
     return response.data;
   },
 };
