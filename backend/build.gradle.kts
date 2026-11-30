@@ -291,6 +291,8 @@ val mediumTest = tasks.register("mediumTest", Test::class.java) {
     classpath = sourceSets["test"].runtimeClasspath
     useJUnitPlatform {
         includeTags("medium")
+        // Issue #1108: メソッド単位で Large へ切り分けたテストを Medium から除外する
+        excludeTags("large")
     }
     timeout.set(Duration.ofMinutes(60))
     // Issue #737: クラスごとにJVMを分離し、共有DB・コンテナ・スキーマを介したクラス間干渉を防ぐ

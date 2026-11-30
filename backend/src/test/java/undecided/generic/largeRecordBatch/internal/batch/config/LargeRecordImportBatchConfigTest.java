@@ -61,6 +61,8 @@ class LargeRecordImportBatchConfigTest {
       assertThat(largeRecordRepository.count()).isGreaterThan(1000L);
     }
 
+    // Issue #1108: 実行時間が1秒を超えるため Large へ切り分け
+    @Tag("large")
     @Test
     @DisplayName("チャンクサイズ200で大量データを処理できること")
     void shouldProcessLargeDataWithChunkSize200() throws Exception {

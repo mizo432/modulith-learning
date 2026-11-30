@@ -159,6 +159,8 @@ class NotificationIntegrationMediumTest {
         .noneSatisfy(n -> assertThat(n.getRecipientId()).isEqualTo(authorEmployeeId));
   }
 
+  // Issue #1108: 実行時間が1秒を超えるため Large へ切り分け
+  @Tag("large")
   @Test
   @DisplayName("同じ投稿者が同じアイテムに2回目のコメントを追加したとき、参加者レコードが重複しない")
   void shouldNotDuplicateParticipantOnSecondComment() throws InterruptedException {

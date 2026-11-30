@@ -361,6 +361,8 @@ class BacklogItemAttachmentsEndpointMediumTest {
   @DisplayName("項目26・27: サイズ制限と存在チェック")
   class Limits {
 
+    // Issue #1108: 実行時間が1秒を超えるため Large へ切り分け
+    @Tag("large")
     @Test
     @DisplayName("項目26: 合計サイズが50MBを超えるアップロードは400で拒否される")
     void shouldRejectWhenTotalExceeds50Mb() throws Exception {
