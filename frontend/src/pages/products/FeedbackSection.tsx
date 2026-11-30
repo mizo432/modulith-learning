@@ -32,6 +32,58 @@ const STATUS_LABELS: Record<FeedbackStatus, string> = {
   HANDLED: '対応済み',
 };
 
+const FormDialogActions: React.FC<{
+  onClose: () => void;
+  onSave: () => void;
+  saveDisabled?: boolean;
+}> = ({onClose, onSave, saveDisabled}) => (
+  <DialogActions>
+    <Button onClick={onClose}>キャンセル</Button>
+    <Button variant="contained" onClick={onSave} disabled={saveDisabled}>
+      保存
+    </Button>
+  </DialogActions>
+);
+
+const StatusSelectField: React.FC<{
+  status: FeedbackStatus;
+  onStatusChange: (value: FeedbackStatus) => void;
+}> = ({status, onStatusChange}) => (
+  <TextField
+    label="対応状況"
+    value={status}
+    onChange={(e) => onStatusChange(e.target.value as FeedbackStatus)}
+    fullWidth
+    required
+    select
+    sx={{mt: 1, mb: 2}}
+  >
+    {(Object.keys(STATUS_LABELS) as FeedbackStatus[]).map((key) => (
+      <MenuItem key={key} value={key}>
+        {STATUS_LABELS[key]}
+      </MenuItem>
+    ))}
+  </TextField>
+);
+
+const FeedbackSectionHeader: React.FC<{onRegister: () => void}> = ({
+  onRegister,
+}) => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      mb: 2,
+    }}
+  >
+    <Typography variant="h6">フィードバック</Typography>
+    <Button variant="contained" onClick={onRegister}>
+      フィードバックを登録
+    </Button>
+  </Box>
+);
+
 const FeedbackAlerts: React.FC<{
   error: string | null;
   successMessage: string | null;
@@ -158,12 +210,11 @@ const CreateFeedbackDialog: React.FC<{
         ))}
       </TextField>
     </DialogContent>
-    <DialogActions>
-      <Button onClick={onClose}>キャンセル</Button>
-      <Button variant="contained" onClick={onSave} disabled={!content.trim()}>
-        保存
-      </Button>
-    </DialogActions>
+    <FormDialogActions
+      onClose={onClose}
+      onSave={onSave}
+      saveDisabled={!content.trim()}
+    />
   </Dialog>
 );
 
@@ -179,21 +230,7 @@ const EditFeedbackDialog: React.FC<{
   <Dialog open={open} onClose={onClose} fullWidth>
     <DialogTitle>フィードバックを編集</DialogTitle>
     <DialogContent>
-      <TextField
-        label="対応状況"
-        value={status}
-        onChange={(e) => onStatusChange(e.target.value as FeedbackStatus)}
-        fullWidth
-        required
-        select
-        sx={{mt: 1, mb: 2}}
-      >
-        {(Object.keys(STATUS_LABELS) as FeedbackStatus[]).map((key) => (
-          <MenuItem key={key} value={key}>
-            {STATUS_LABELS[key]}
-          </MenuItem>
-        ))}
-      </TextField>
+      <StatusSelectField status={status} onStatusChange={onStatusChange} />
       <TextField
         label="判断理由"
         value={handlingReason}
@@ -204,12 +241,7 @@ const EditFeedbackDialog: React.FC<{
         inputProps={{maxLength: 1000}}
       />
     </DialogContent>
-    <DialogActions>
-      <Button onClick={onClose}>キャンセル</Button>
-      <Button variant="contained" onClick={onSave}>
-        保存
-      </Button>
-    </DialogActions>
+    <FormDialogActions onClose={onClose} onSave={onSave} />
   </Dialog>
 );
 
@@ -315,19 +347,7 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
 
   return (
     <Box sx={{mt: 4}}>
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          mb: 2,
-        }}
-      >
-        <Typography variant="h6">フィードバック</Typography>
-        <Button variant="contained" onClick={() => setFormOpen(true)}>
-          フィードバックを登録
-        </Button>
-      </Box>
+      <FeedbackSectionHeader onRegister={() => setFormOpen(true)} />
 
       <FeedbackAlerts
         error={error}
