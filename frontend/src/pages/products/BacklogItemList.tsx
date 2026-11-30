@@ -33,6 +33,7 @@ import backlogItemService, {
 import scrumTeamService, {ScrumTeam} from '../../services/scrumTeamService';
 import UndecidedItemSection from './UndecidedItemSection';
 import RegisteredIssueSection from './RegisteredIssueSection';
+import FeedbackSection from './FeedbackSection';
 import {valueToColor, valueToBackgroundColor, qualityCategoryToLabel, qualityCategoryToTooltip, QualityCategory} from '../../utils/valueColor';
 import {useIsVisible} from '../../hooks/useIsVisible';
 import {useAutoRefresh} from '../../hooks/useAutoRefresh';
@@ -67,6 +68,131 @@ const QUALITY_CATEGORY_COLOR_MAP: Record<QualityCategory, 'success' | 'info' | '
   INDIFFERENT: 'default',
 };
 
+
+const StoryPointTotal: React.FC<{ items: BacklogItem[] }> = ({items}) => {
+  const total = items.reduce((sum, item) => sum + (item.storyPoint ?? 0), 0);
+  return (
+    <Box sx={{mb: 1, display: 'flex', alignItems: 'center', gap: 1}}>
+      <Typography variant="body2" color="text.secondary">
+        StoryPoint合計
+      </Typography>
+      <Box
+        component="span"
+        sx={{
+          fontWeight: 'bold',
+          px: 1,
+          py: 0.5,
+          borderRadius: 1,
+          border: '1px solid',
+          borderColor: 'primary.light',
+          color: 'primary.main',
+        }}
+      >
+        {total}
+      </Box>
+    </Box>
+  );
+};
+
+const CreateBacklogItemDialog: React.FC<{
+  open: boolean;
+  title: string;
+  description: string;
+  priority: string;
+  creatorName: string;
+  onTitleChange: (value: string) => void;
+  onDescriptionChange: (value: string) => void;
+  onPriorityChange: (value: string) => void;
+  onCreatorNameChange: (value: string) => void;
+  onClose: () => void;
+  onCreate: () => void;
+}> = ({
+  open,
+  title,
+  description,
+  priority,
+  creatorName,
+  onTitleChange,
+  onDescriptionChange,
+  onPriorityChange,
+  onCreatorNameChange,
+  onClose,
+  onCreate,
+}) => (
+  <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <DialogTitle>バックログアイテムを追加</DialogTitle>
+    <DialogContent>
+      <DialogContentText sx={{mb: 1}}>
+        追加したアイテムの初期状態は「提案」になります。承認・却下は PO / SM のみが行えます。
+      </DialogContentText>
+      <DialogContentText sx={{mb: 2, color: 'warning.main'}}>
+        Valueは作成後、詳細ページで設定してください（範囲: 0〜100）。
+      </DialogContentText>
+      <TextField
+        label="タイトル"
+        fullWidth
+        required
+        margin="normal"
+        value={title}
+        onChange={(e) => onTitleChange(e.target.value)}
+      />
+      <TextField
+        label="説明"
+        fullWidth
+        multiline
+        rows={3}
+        margin="normal"
+        value={description}
+        onChange={(e) => onDescriptionChange(e.target.value)}
+      />
+      <TextField
+        label="優先度"
+        fullWidth
+        type="number"
+        margin="normal"
+        value={priority}
+        onChange={(e) => onPriorityChange(e.target.value)}
+      />
+      <TextField
+        label="作成者名"
+        fullWidth
+        required
+        margin="normal"
+        value={creatorName}
+        onChange={(e) => onCreatorNameChange(e.target.value)}
+      />
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={onClose}>キャンセル</Button>
+      <Button variant="contained" onClick={onCreate} disabled={!title || !creatorName}>
+        追加
+      </Button>
+    </DialogActions>
+  </Dialog>
+);
+
+const StatusChangeConfirmDialog: React.FC<{
+  confirmTarget: { item: BacklogItem; status: BacklogItemStatus } | null;
+  onClose: () => void;
+  onConfirm: () => void;
+}> = ({confirmTarget, onClose, onConfirm}) => (
+  <Dialog open={!!confirmTarget} onClose={onClose}>
+    <DialogTitle>状態変更の確認</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        「{confirmTarget?.item.title}」を
+        {confirmTarget ? STATUS_LABELS[confirmTarget.status] : ''}
+        に変更します。よろしいですか？
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={onClose}>キャンセル</Button>
+      <Button variant="contained" onClick={onConfirm}>
+        変更する
+      </Button>
+    </DialogActions>
+  </Dialog>
+);
 
 const BacklogItemList: React.FC = () => {
   const {productId, scrumTeamId} = useParams<{ productId: string; scrumTeamId: string }>();
@@ -249,30 +375,7 @@ const BacklogItemList: React.FC = () => {
       </FormControl>
 
       {/* StoryPoint合計表示（Issue #516） */}
-      {items.length > 0 && (() => {
-        const total = items.reduce((sum, item) => sum + (item.storyPoint ?? 0), 0);
-        return (
-          <Box sx={{mb: 1, display: 'flex', alignItems: 'center', gap: 1}}>
-            <Typography variant="body2" color="text.secondary">
-              StoryPoint合計
-            </Typography>
-            <Box
-              component="span"
-              sx={{
-                fontWeight: 'bold',
-                px: 1,
-                py: 0.5,
-                borderRadius: 1,
-                border: '1px solid',
-                borderColor: 'primary.light',
-                color: 'primary.main',
-              }}
-            >
-              {total}
-            </Box>
-          </Box>
-        );
-      })()}
+      {items.length > 0 && <StoryPointTotal items={items} />}
 
       <TableContainer component={Paper}>
         <Table>
@@ -417,78 +520,26 @@ const BacklogItemList: React.FC = () => {
       </TableContainer>
 
       {/* 追加フォーム */}
-      <Dialog open={formOpen} onClose={() => setFormOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>バックログアイテムを追加</DialogTitle>
-        <DialogContent>
-          <DialogContentText sx={{mb: 1}}>
-            追加したアイテムの初期状態は「提案」になります。承認・却下は PO / SM のみが行えます。
-          </DialogContentText>
-          <DialogContentText sx={{mb: 2, color: 'warning.main'}}>
-            Valueは作成後、詳細ページで設定してください（範囲: 0〜100）。
-          </DialogContentText>
-          <TextField
-            label="タイトル"
-            fullWidth
-            required
-            margin="normal"
-            value={formTitle}
-            onChange={(e) => setFormTitle(e.target.value)}
-          />
-          <TextField
-            label="説明"
-            fullWidth
-            multiline
-            rows={3}
-            margin="normal"
-            value={formDescription}
-            onChange={(e) => setFormDescription(e.target.value)}
-          />
-          <TextField
-            label="優先度"
-            fullWidth
-            type="number"
-            margin="normal"
-            value={formPriority}
-            onChange={(e) => setFormPriority(e.target.value)}
-          />
-          <TextField
-            label="作成者名"
-            fullWidth
-            required
-            margin="normal"
-            value={formCreatorName}
-            onChange={(e) => setFormCreatorName(e.target.value)}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setFormOpen(false)}>キャンセル</Button>
-          <Button
-            variant="contained"
-            onClick={handleCreate}
-            disabled={!formTitle || !formCreatorName}
-          >
-            追加
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <CreateBacklogItemDialog
+        open={formOpen}
+        title={formTitle}
+        description={formDescription}
+        priority={formPriority}
+        creatorName={formCreatorName}
+        onTitleChange={setFormTitle}
+        onDescriptionChange={setFormDescription}
+        onPriorityChange={setFormPriority}
+        onCreatorNameChange={setFormCreatorName}
+        onClose={() => setFormOpen(false)}
+        onCreate={handleCreate}
+      />
 
       {/* 状態変更の確認ダイアログ */}
-      <Dialog open={!!confirmTarget} onClose={() => setConfirmTarget(null)}>
-        <DialogTitle>状態変更の確認</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            「{confirmTarget?.item.title}」を
-            {confirmTarget ? STATUS_LABELS[confirmTarget.status] : ''}
-            に変更します。よろしいですか？
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmTarget(null)}>キャンセル</Button>
-          <Button variant="contained" onClick={handleConfirmStatusChange}>
-            変更する
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <StatusChangeConfirmDialog
+        confirmTarget={confirmTarget}
+        onClose={() => setConfirmTarget(null)}
+        onConfirm={handleConfirmStatusChange}
+      />
 
       <UndecidedItemSection
         scrumTeamId={scrumTeamId ?? ''}
@@ -496,6 +547,11 @@ const BacklogItemList: React.FC = () => {
       />
 
       <RegisteredIssueSection
+        scrumTeamId={scrumTeamId ?? ''}
+        currentEmployeeId={currentEmployeeId}
+      />
+
+      <FeedbackSection
         scrumTeamId={scrumTeamId ?? ''}
         currentEmployeeId={currentEmployeeId}
       />

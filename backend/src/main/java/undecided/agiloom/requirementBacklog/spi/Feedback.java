@@ -1,0 +1,88 @@
+package undecided.agiloom.requirementBacklog.spi;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.LocalDateTime;
+import java.util.Objects;
+import lombok.Builder;
+import lombok.Getter;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import undecided.supporting.snowflake.SnowflakeId;
+
+/**
+ * フィードバック（UC-BL-004、INF-BL-03）。
+ *
+ * <p>利用者からの意見・評価です。内容、評価（任意）、関連する課題（任意）、状態を持ちます。
+ * 状態は登録時は「新規」で、遷移は UC-BL-005 で扱います。
+ */
+@Entity
+@Table(schema = "undecided_ag", name = "feedbacks")
+@Getter
+public class Feedback {
+
+  public static final int CONTENT_MAX_LENGTH = 2000;
+
+  @Id private SnowflakeId id;
+
+  @Column(name = "scrum_team_id", nullable = false)
+  private SnowflakeId scrumTeamId;
+
+  @Column(name = "content", nullable = false, columnDefinition = "TEXT")
+  private String content;
+
+  @Column(name = "rating")
+  private Integer rating;
+
+  @Column(name = "problem_id")
+  private SnowflakeId problemId;
+
+  /** 状態（区分値）。DBにはコード値のみを保持する（ADR-003）。 */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "status", nullable = false, length = 20)
+  private FeedbackStatus status;
+
+  @Column(name = "submitter_employee_id", nullable = false)
+  private SnowflakeId submitterEmployeeId;
+
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private LocalDateTime createdAt;
+
+  @Column(name = "updated_at", nullable = false)
+  private LocalDateTime updatedAt;
+
+  @Version
+  @Column(name = "version")
+  private Integer version;
+
+  protected Feedback() {}
+
+  @Builder(builderMethodName = "builder")
+  private static Feedback build(
+      @NonNull SnowflakeId id,
+      @NonNull SnowflakeId scrumTeamId,
+      @NonNull String content,
+      @Nullable Integer rating,
+      @Nullable SnowflakeId problemId,
+      @Nullable FeedbackStatus status,
+      @NonNull SnowflakeId submitterEmployeeId,
+      @NonNull LocalDateTime createdAt,
+      @NonNull LocalDateTime updatedAt) {
+    Feedback feedback = new Feedback();
+    feedback.id = id;
+    feedback.scrumTeamId = scrumTeamId;
+    feedback.content = content;
+    feedback.rating = rating;
+    feedback.problemId = problemId;
+    feedback.status = status != null ? status : FeedbackStatus.NEW;
+    feedback.submitterEmployeeId = submitterEmployeeId;
+    feedback.createdAt = Objects.requireNonNull(createdAt);
+    feedback.updatedAt = Objects.requireNonNull(updatedAt);
+    return feedback;
+  }
+}
