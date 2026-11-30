@@ -156,7 +156,7 @@ interface RegisteredIssueSectionProps {
 }
 
 /**
- * 課題セクション（UC-BL-001 登録、UC-BL-002 更新）。状態と緊急度は #1104 で追加。
+ * 課題セクション（UC-BL-001 登録、UC-BL-002 更新、UC-BL-003 参照）。状態と緊急度は #1104 で追加。
  * Product Backlog 画面（SCR-010）に課題の一覧と登録ダイアログを表示する。
  */
 const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
@@ -173,6 +173,7 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
   const [formBackground, setFormBackground] = useState('');
   const [formUrgency, setFormUrgency] = useState<'' | RegisteredIssueUrgency>('');
   const [editingIssue, setEditingIssue] = useState<RegisteredIssue | null>(null);
+  const [detailIssue, setDetailIssue] = useState<RegisteredIssue | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDetails, setEditDetails] = useState('');
   const [editImpact, setEditImpact] = useState('');
@@ -227,6 +228,15 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
     setEditBackground(issue.background ?? '');
     setEditStatus(issue.status);
     setEditUrgency(issue.urgency ?? '');
+  };
+
+  const openDetailDialog = async (issue: RegisteredIssue) => {
+    try {
+      const data = await registeredIssueService.getRegisteredIssue(issue.id);
+      setDetailIssue(data);
+    } catch {
+      setError('課題の詳細の取得に失敗しました');
+    }
   };
 
   const handleUpdate = async () => {
@@ -305,6 +315,9 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
                   {issue.urgency ? URGENCY_LABELS[issue.urgency] : ''}
                 </TableCell>
                 <TableCell>
+                  <Button size="small" onClick={() => openDetailDialog(issue)}>
+                    詳細
+                  </Button>
                   <Button size="small" onClick={() => openEditDialog(issue)}>
                     編集
                   </Button>
@@ -380,6 +393,47 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
           >
             保存
           </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={detailIssue !== null}
+        onClose={() => setDetailIssue(null)}
+        fullWidth
+      >
+        <DialogTitle>課題の詳細</DialogTitle>
+        <DialogContent>
+          {detailIssue && (
+            <Box>
+              <Typography variant="subtitle2">課題名</Typography>
+              <Typography sx={{mb: 2}}>{detailIssue.title}</Typography>
+              <Typography variant="subtitle2">詳細</Typography>
+              <Typography sx={{mb: 2}}>{detailIssue.details}</Typography>
+              <Typography variant="subtitle2">影響</Typography>
+              <Typography sx={{mb: 2}}>{detailIssue.impact ?? ''}</Typography>
+              <Typography variant="subtitle2">背景</Typography>
+              <Typography sx={{mb: 2}}>{detailIssue.background ?? ''}</Typography>
+              <Typography variant="subtitle2">状態</Typography>
+              <Typography sx={{mb: 2}}>
+                {STATUS_LABELS[detailIssue.status]}
+              </Typography>
+              <Typography variant="subtitle2">緊急度</Typography>
+              <Typography sx={{mb: 2}}>
+                {detailIssue.urgency
+                  ? URGENCY_LABELS[detailIssue.urgency]
+                  : '未設定'}
+              </Typography>
+              <Typography variant="subtitle2">登録者</Typography>
+              <Typography sx={{mb: 2}}>
+                {detailIssue.registrantEmployeeId}
+              </Typography>
+              <Typography variant="subtitle2">登録日時</Typography>
+              <Typography>{detailIssue.createdAt}</Typography>
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDetailIssue(null)}>閉じる</Button>
         </DialogActions>
       </Dialog>
     </Box>
