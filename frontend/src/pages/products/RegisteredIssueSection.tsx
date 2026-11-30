@@ -27,7 +27,7 @@ interface RegisteredIssueSectionProps {
 }
 
 /**
- * 課題セクション（UC-BL-001 登録）。
+ * 課題セクション（UC-BL-001 登録、UC-BL-002 更新）。
  * Product Backlog 画面（SCR-010）に課題の一覧と登録ダイアログを表示する。
  */
 const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
@@ -42,6 +42,11 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
   const [formDetails, setFormDetails] = useState('');
   const [formImpact, setFormImpact] = useState('');
   const [formBackground, setFormBackground] = useState('');
+  const [editingIssue, setEditingIssue] = useState<RegisteredIssue | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDetails, setEditDetails] = useState('');
+  const [editImpact, setEditImpact] = useState('');
+  const [editBackground, setEditBackground] = useState('');
 
   const loadIssues = useCallback(async () => {
     if (!scrumTeamId) return;
@@ -77,6 +82,32 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
       await loadIssues();
     } catch {
       setError('課題の登録に失敗しました');
+    }
+  };
+
+  const openEditDialog = (issue: RegisteredIssue) => {
+    setEditingIssue(issue);
+    setEditTitle(issue.title);
+    setEditDetails(issue.details);
+    setEditImpact(issue.impact ?? '');
+    setEditBackground(issue.background ?? '');
+  };
+
+  const handleUpdate = async () => {
+    if (!currentEmployeeId || !editingIssue) return;
+    try {
+      await registeredIssueService.updateRegisteredIssue(editingIssue.id, {
+        title: editTitle,
+        details: editDetails,
+        impact: editImpact || undefined,
+        background: editBackground || undefined,
+        actorEmployeeId: currentEmployeeId,
+      });
+      setEditingIssue(null);
+      setSuccessMessage('課題を更新しました');
+      await loadIssues();
+    } catch {
+      setError('課題の更新に失敗しました');
     }
   };
 
@@ -119,6 +150,7 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
               <TableCell>詳細</TableCell>
               <TableCell>影響</TableCell>
               <TableCell>背景</TableCell>
+              <TableCell>操作</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -128,11 +160,16 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
                 <TableCell>{issue.details}</TableCell>
                 <TableCell>{issue.impact ?? ''}</TableCell>
                 <TableCell>{issue.background ?? ''}</TableCell>
+                <TableCell>
+                  <Button size="small" onClick={() => openEditDialog(issue)}>
+                    編集
+                  </Button>
+                </TableCell>
               </TableRow>
             ))}
             {issues.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4}>課題はありません</TableCell>
+                <TableCell colSpan={5}>課題はありません</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -185,6 +222,62 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
             variant="contained"
             onClick={handleCreate}
             disabled={!formTitle.trim() || !formDetails.trim()}
+          >
+            保存
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={editingIssue !== null}
+        onClose={() => setEditingIssue(null)}
+        fullWidth
+      >
+        <DialogTitle>課題を編集</DialogTitle>
+        <DialogContent>
+          <TextField
+            label="課題名"
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            fullWidth
+            required
+            sx={{mt: 1, mb: 2}}
+          />
+          <TextField
+            label="詳細"
+            value={editDetails}
+            onChange={(e) => setEditDetails(e.target.value)}
+            fullWidth
+            required
+            multiline
+            rows={3}
+            inputProps={{maxLength: 2000}}
+            sx={{mb: 2}}
+          />
+          <TextField
+            label="影響"
+            value={editImpact}
+            onChange={(e) => setEditImpact(e.target.value)}
+            fullWidth
+            multiline
+            rows={2}
+            sx={{mb: 2}}
+          />
+          <TextField
+            label="背景"
+            value={editBackground}
+            onChange={(e) => setEditBackground(e.target.value)}
+            fullWidth
+            multiline
+            rows={2}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditingIssue(null)}>キャンセル</Button>
+          <Button
+            variant="contained"
+            onClick={handleUpdate}
+            disabled={!editTitle.trim() || !editDetails.trim()}
           >
             保存
           </Button>

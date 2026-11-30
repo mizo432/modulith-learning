@@ -12,6 +12,14 @@ export interface RegisteredIssue {
   updatedAt?: string;
 }
 
+export interface UpdateRegisteredIssueRequest {
+  title: string;
+  details: string;
+  impact?: string;
+  background?: string;
+  actorEmployeeId: string;
+}
+
 export interface CreateRegisteredIssueRequest {
   scrumTeamId: string;
   title: string;
@@ -31,6 +39,17 @@ const registeredIssueService = {
 
   async getRegisteredIssue(registeredIssueId: string): Promise<RegisteredIssue> {
     const response = await api.get(`/v1/registered-issues/${registeredIssueId}`);
+    return response.data;
+  },
+
+  async updateRegisteredIssue(
+    registeredIssueId: string,
+    request: UpdateRegisteredIssueRequest,
+  ): Promise<RegisteredIssue> {
+    const response = await api.put(
+      `/v1/registered-issues/${registeredIssueId}`,
+      request,
+    );
     return response.data;
   },
 
