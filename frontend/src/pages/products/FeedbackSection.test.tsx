@@ -138,3 +138,50 @@ describe('FeedbackSection（UC-BL-005 フィードバックを更新する）', 
     ).toBeInTheDocument();
   });
 });
+
+describe('FeedbackSection（UC-BL-006 フィードバックを参照する）', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (feedbackService.getFeedbacks as jest.Mock).mockResolvedValue([mockFeedback]);
+    (feedbackService.getFeedback as jest.Mock).mockResolvedValue({
+      ...mockFeedback,
+      status: 'HANDLED',
+      handlingReason: '対応が完了しました',
+      updatedAt: '2026-11-30T12:00:00',
+    });
+    (registeredIssueService.getRegisteredIssues as jest.Mock).mockResolvedValue([
+      mockIssue,
+    ]);
+  });
+
+  it('詳細をクリックしたとき、詳細APIが呼ばれダイアログに詳細が表示されること', async () => {
+    const user = userEvent.setup();
+    render(<FeedbackSection scrumTeamId="team-1" currentEmployeeId="emp-1" />);
+    await screen.findByText('画面の反応が遅い');
+
+    await user.click(screen.getByRole('button', {name: '詳細'}));
+
+    await waitFor(() => {
+      expect(feedbackService.getFeedback).toHaveBeenCalledWith('fb-1');
+    });
+    expect(await screen.findByText('フィードバックの詳細')).toBeInTheDocument();
+    expect(screen.getByText('対応済み')).toBeInTheDocument();
+    expect(screen.getByText('対応が完了しました')).toBeInTheDocument();
+    expect(screen.getByText('2026-11-30T12:00:00')).toBeInTheDocument();
+  });
+
+  it('詳細の取得に失敗したとき、エラーメッセージが表示されること', async () => {
+    (feedbackService.getFeedback as jest.Mock).mockRejectedValue(
+      new Error('error'),
+    );
+    const user = userEvent.setup();
+    render(<FeedbackSection scrumTeamId="team-1" currentEmployeeId="emp-1" />);
+    await screen.findByText('画面の反応が遅い');
+
+    await user.click(screen.getByRole('button', {name: '詳細'}));
+
+    expect(
+      await screen.findByText('フィードバックの詳細の取得に失敗しました'),
+    ).toBeInTheDocument();
+  });
+});
