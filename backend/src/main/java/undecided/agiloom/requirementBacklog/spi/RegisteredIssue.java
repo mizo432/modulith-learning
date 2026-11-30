@@ -81,4 +81,26 @@ public class RegisteredIssue {
     issue.updatedAt = Objects.requireNonNull(updatedAt);
     return issue;
   }
+
+  /**
+   * 課題の内容を更新します（UC-BL-002）。
+   *
+   * @param title 課題名
+   * @param details 詳細
+   * @param impact 影響
+   * @param background 背景
+   * @param updatedAt 更新日時
+   */
+  public void update(
+      @NonNull String title,
+      @NonNull String details,
+      @Nullable String impact,
+      @Nullable String background,
+      @NonNull LocalDateTime updatedAt) {
+    this.title = title;
+    this.details = details;
+    this.impact = impact;
+    this.background = background;
+    this.updatedAt = Objects.requireNonNull(updatedAt);
+  }
 }
