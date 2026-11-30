@@ -33,6 +33,7 @@ class FeedbackMediumTest {
   private static final SnowflakeId PROBLEM_ID = SnowflakeId.of(816099L);
 
   @Autowired private CreateFeedbackCommandService createService;
+  @Autowired private UpdateFeedbackCommandService updateService;
   @Autowired private FeedbackQueryService queryService;
   @Autowired private ScrumTeamSubsetRepository scrumTeamSubsetRepository;
   @Autowired private EntityManager entityManager;
@@ -74,5 +75,30 @@ class FeedbackMediumTest {
     assertThat(saved.getSubmitterEmployeeId()).isEqualTo(MEMBER_ID);
 
     assertThat(queryService.findById(id)).isPresent();
+  }
+
+  @Test
+  @DisplayName("更新したフィードバックの状態と判断理由がDBに反映されること")
+  void shouldUpdateAndPersist() {
+    SnowflakeId id =
+        createService.execute(
+            CreateFeedbackCommand.builder()
+                .scrumTeamId(TEAM_ID)
+                .content("検索結果が見づらい")
+                .actorEmployeeId(MEMBER_ID)
+                .build());
+    updateService.execute(
+        UpdateFeedbackCommand.builder()
+            .feedbackId(id)
+            .status(FeedbackStatus.HANDLED)
+            .handlingReason("対応完了")
+            .actorEmployeeId(MEMBER_ID)
+            .build());
+    entityManager.flush();
+    entityManager.clear();
+
+    Feedback updated = queryService.findById(id).orElseThrow();
+    assertThat(updated.getStatus()).isEqualTo(FeedbackStatus.HANDLED);
+    assertThat(updated.getHandlingReason()).isEqualTo("対応完了");
   }
 }

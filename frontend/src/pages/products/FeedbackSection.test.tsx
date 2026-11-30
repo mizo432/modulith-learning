@@ -11,6 +11,7 @@ jest.mock('../../services/feedbackService', () => ({
     getFeedbacks: jest.fn(),
     getFeedback: jest.fn(),
     createFeedback: jest.fn(),
+    updateFeedback: jest.fn(),
   },
 }));
 
@@ -97,5 +98,43 @@ describe('FeedbackSection（UC-BL-004 フィードバックを登録する）', 
     await user.click(screen.getByRole('button', {name: 'フィードバックを登録'}));
     await user.type(screen.getByLabelText(/評価/), '3');
     expect(screen.getByRole('button', {name: '保存'})).toBeDisabled();
+  });
+});
+
+describe('FeedbackSection（UC-BL-005 フィードバックを更新する）', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (feedbackService.getFeedbacks as jest.Mock).mockResolvedValue([mockFeedback]);
+    (feedbackService.updateFeedback as jest.Mock).mockResolvedValue({
+      ...mockFeedback,
+      status: 'CLASSIFIED',
+      handlingReason: '次回スプリントで対応する',
+    });
+    (registeredIssueService.getRegisteredIssues as jest.Mock).mockResolvedValue([
+      mockIssue,
+    ]);
+  });
+
+  it('編集ダイアログで状態と判断理由を変更して保存したとき、更新APIが呼ばれ完了メッセージが表示されること', async () => {
+    const user = userEvent.setup();
+    render(<FeedbackSection scrumTeamId="team-1" currentEmployeeId="emp-1" />);
+    await screen.findByText('画面の反応が遅い');
+
+    await user.click(screen.getByRole('button', {name: '編集'}));
+    await user.click(screen.getByLabelText(/対応状況/));
+    await user.click(screen.getByRole('option', {name: '分類済み'}));
+    await user.type(screen.getByLabelText(/判断理由/), '次回スプリントで対応する');
+    await user.click(screen.getByRole('button', {name: '保存'}));
+
+    await waitFor(() => {
+      expect(feedbackService.updateFeedback).toHaveBeenCalledWith('fb-1', {
+        actorEmployeeId: 'emp-1',
+        status: 'CLASSIFIED',
+        handlingReason: '次回スプリントで対応する',
+      });
+    });
+    expect(
+      await screen.findByText('フィードバックを更新しました'),
+    ).toBeInTheDocument();
   });
 });
