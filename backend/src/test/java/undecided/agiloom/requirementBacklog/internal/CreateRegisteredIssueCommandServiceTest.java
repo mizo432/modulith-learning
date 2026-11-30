@@ -25,6 +25,8 @@ import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
 import undecided.agiloom.requirementBacklog.spi.IssueRegistered;
 import undecided.agiloom.requirementBacklog.spi.RegisteredIssue;
+import undecided.agiloom.requirementBacklog.spi.RegisteredIssueStatus;
+import undecided.agiloom.requirementBacklog.spi.RegisteredIssueUrgency;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;
 
@@ -110,6 +112,37 @@ class CreateRegisteredIssueCommandServiceTest {
       assertThat(event.title()).isEqualTo("集計作業の自動化");
       assertThat(event.registrantEmployeeId()).isEqualTo(MEMBER_ID);
       assertThat(event.occurredAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("緊急度を指定して登録したとき、状態は未対応で緊急度が保持されること")
+    void shouldCreateWithUrgencyAndOpenStatus() {
+      service.execute(
+          CreateRegisteredIssueCommand.builder()
+              .scrumTeamId(TEAM_ID)
+              .title("検索が遅い")
+              .details("一覧表示に10秒かかる")
+              .urgency(RegisteredIssueUrgency.HIGH)
+              .actorEmployeeId(MEMBER_ID)
+              .build());
+
+      ArgumentCaptor<RegisteredIssue> captor = ArgumentCaptor.forClass(RegisteredIssue.class);
+      verify(registeredIssueRepository).save(captor.capture());
+      RegisteredIssue saved = captor.getValue();
+      assertThat(saved.getStatus()).isEqualTo(RegisteredIssueStatus.OPEN);
+      assertThat(saved.getUrgency()).isEqualTo(RegisteredIssueUrgency.HIGH);
+    }
+
+    @Test
+    @DisplayName("緊急度を指定せずに登録したとき、状態は未対応で緊急度は未設定となること")
+    void shouldCreateWithoutUrgency() {
+      service.execute(command("課題名", "詳細", MEMBER_ID));
+
+      ArgumentCaptor<RegisteredIssue> captor = ArgumentCaptor.forClass(RegisteredIssue.class);
+      verify(registeredIssueRepository).save(captor.capture());
+      RegisteredIssue saved = captor.getValue();
+      assertThat(saved.getStatus()).isEqualTo(RegisteredIssueStatus.OPEN);
+      assertThat(saved.getUrgency()).isNull();
     }
 
     @Test
