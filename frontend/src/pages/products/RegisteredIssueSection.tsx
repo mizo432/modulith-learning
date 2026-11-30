@@ -37,6 +37,119 @@ const URGENCY_LABELS: Record<RegisteredIssueUrgency, string> = {
   LOW: '低',
 };
 
+interface IssueFormFieldsProps {
+  title: string;
+  details: string;
+  impact: string;
+  background: string;
+  onTitleChange: (value: string) => void;
+  onDetailsChange: (value: string) => void;
+  onImpactChange: (value: string) => void;
+  onBackgroundChange: (value: string) => void;
+}
+
+/**
+ * 課題の入力フィールド群（登録・編集ダイアログ共通）。
+ */
+const IssueFormFields: React.FC<IssueFormFieldsProps> = ({
+  title,
+  details,
+  impact,
+  background,
+  onTitleChange,
+  onDetailsChange,
+  onImpactChange,
+  onBackgroundChange,
+}) => (
+  <>
+    <TextField
+      label="課題名"
+      value={title}
+      onChange={(e) => onTitleChange(e.target.value)}
+      fullWidth
+      required
+      sx={{mt: 1, mb: 2}}
+    />
+    <TextField
+      label="詳細"
+      value={details}
+      onChange={(e) => onDetailsChange(e.target.value)}
+      fullWidth
+      required
+      multiline
+      rows={3}
+      inputProps={{maxLength: 2000}}
+      sx={{mb: 2}}
+    />
+    <TextField
+      label="影響"
+      value={impact}
+      onChange={(e) => onImpactChange(e.target.value)}
+      fullWidth
+      multiline
+      rows={2}
+      sx={{mb: 2}}
+    />
+    <TextField
+      label="背景"
+      value={background}
+      onChange={(e) => onBackgroundChange(e.target.value)}
+      fullWidth
+      multiline
+      rows={2}
+    />
+  </>
+);
+
+interface UrgencySelectProps {
+  value: '' | RegisteredIssueUrgency;
+  onChange: (value: '' | RegisteredIssueUrgency) => void;
+  sx?: React.ComponentProps<typeof TextField>['sx'];
+}
+
+/**
+ * 緊急度セレクト（登録・編集ダイアログ共通）。
+ */
+const UrgencySelect: React.FC<UrgencySelectProps> = ({value, onChange, sx}) => (
+  <TextField
+    label="緊急度"
+    value={value}
+    onChange={(e) => onChange(e.target.value as '' | RegisteredIssueUrgency)}
+    fullWidth
+    select
+    sx={sx}
+  >
+    <MenuItem value="">未設定</MenuItem>
+    <MenuItem value="HIGH">高</MenuItem>
+    <MenuItem value="MEDIUM">中</MenuItem>
+    <MenuItem value="LOW">低</MenuItem>
+  </TextField>
+);
+
+interface StatusSelectProps {
+  value: RegisteredIssueStatus;
+  onChange: (value: RegisteredIssueStatus) => void;
+}
+
+/**
+ * 状態セレクト（編集ダイアログ）。
+ */
+const StatusSelect: React.FC<StatusSelectProps> = ({value, onChange}) => (
+  <TextField
+    label="状態"
+    value={value}
+    onChange={(e) => onChange(e.target.value as RegisteredIssueStatus)}
+    fullWidth
+    select
+    sx={{mt: 2, mb: 2}}
+  >
+    <MenuItem value="OPEN">未対応</MenuItem>
+    <MenuItem value="IN_PROGRESS">対応中</MenuItem>
+    <MenuItem value="RESOLVED">対応済み</MenuItem>
+    <MenuItem value="REJECTED">却下</MenuItem>
+  </TextField>
+);
+
 interface RegisteredIssueSectionProps {
   scrumTeamId: string;
   currentEmployeeId: string | null;
@@ -210,57 +323,21 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
       <Dialog open={formOpen} onClose={() => setFormOpen(false)} fullWidth>
         <DialogTitle>課題を登録</DialogTitle>
         <DialogContent>
-          <TextField
-            label="課題名"
-            value={formTitle}
-            onChange={(e) => setFormTitle(e.target.value)}
-            fullWidth
-            required
-            sx={{mt: 1, mb: 2}}
+          <IssueFormFields
+            title={formTitle}
+            details={formDetails}
+            impact={formImpact}
+            background={formBackground}
+            onTitleChange={setFormTitle}
+            onDetailsChange={setFormDetails}
+            onImpactChange={setFormImpact}
+            onBackgroundChange={setFormBackground}
           />
-          <TextField
-            label="詳細"
-            value={formDetails}
-            onChange={(e) => setFormDetails(e.target.value)}
-            fullWidth
-            required
-            multiline
-            rows={3}
-            inputProps={{maxLength: 2000}}
-            sx={{mb: 2}}
-          />
-          <TextField
-            label="影響"
-            value={formImpact}
-            onChange={(e) => setFormImpact(e.target.value)}
-            fullWidth
-            multiline
-            rows={2}
-            sx={{mb: 2}}
-          />
-          <TextField
-            label="背景"
-            value={formBackground}
-            onChange={(e) => setFormBackground(e.target.value)}
-            fullWidth
-            multiline
-            rows={2}
-          />
-          <TextField
-            label="緊急度"
+          <UrgencySelect
             value={formUrgency}
-            onChange={(e) =>
-              setFormUrgency(e.target.value as '' | RegisteredIssueUrgency)
-            }
-            fullWidth
-            select
+            onChange={setFormUrgency}
             sx={{mt: 2}}
-          >
-            <MenuItem value="">未設定</MenuItem>
-            <MenuItem value="HIGH">高</MenuItem>
-            <MenuItem value="MEDIUM">中</MenuItem>
-            <MenuItem value="LOW">低</MenuItem>
-          </TextField>
+          />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setFormOpen(false)}>キャンセル</Button>
@@ -281,71 +358,18 @@ const RegisteredIssueSection: React.FC<RegisteredIssueSectionProps> = ({
       >
         <DialogTitle>課題を編集</DialogTitle>
         <DialogContent>
-          <TextField
-            label="課題名"
-            value={editTitle}
-            onChange={(e) => setEditTitle(e.target.value)}
-            fullWidth
-            required
-            sx={{mt: 1, mb: 2}}
+          <IssueFormFields
+            title={editTitle}
+            details={editDetails}
+            impact={editImpact}
+            background={editBackground}
+            onTitleChange={setEditTitle}
+            onDetailsChange={setEditDetails}
+            onImpactChange={setEditImpact}
+            onBackgroundChange={setEditBackground}
           />
-          <TextField
-            label="詳細"
-            value={editDetails}
-            onChange={(e) => setEditDetails(e.target.value)}
-            fullWidth
-            required
-            multiline
-            rows={3}
-            inputProps={{maxLength: 2000}}
-            sx={{mb: 2}}
-          />
-          <TextField
-            label="影響"
-            value={editImpact}
-            onChange={(e) => setEditImpact(e.target.value)}
-            fullWidth
-            multiline
-            rows={2}
-            sx={{mb: 2}}
-          />
-          <TextField
-            label="背景"
-            value={editBackground}
-            onChange={(e) => setEditBackground(e.target.value)}
-            fullWidth
-            multiline
-            rows={2}
-          />
-          <TextField
-            label="状態"
-            value={editStatus}
-            onChange={(e) =>
-              setEditStatus(e.target.value as RegisteredIssueStatus)
-            }
-            fullWidth
-            select
-            sx={{mt: 2, mb: 2}}
-          >
-            <MenuItem value="OPEN">未対応</MenuItem>
-            <MenuItem value="IN_PROGRESS">対応中</MenuItem>
-            <MenuItem value="RESOLVED">対応済み</MenuItem>
-            <MenuItem value="REJECTED">却下</MenuItem>
-          </TextField>
-          <TextField
-            label="緊急度"
-            value={editUrgency}
-            onChange={(e) =>
-              setEditUrgency(e.target.value as '' | RegisteredIssueUrgency)
-            }
-            fullWidth
-            select
-          >
-            <MenuItem value="">未設定</MenuItem>
-            <MenuItem value="HIGH">高</MenuItem>
-            <MenuItem value="MEDIUM">中</MenuItem>
-            <MenuItem value="LOW">低</MenuItem>
-          </TextField>
+          <StatusSelect value={editStatus} onChange={setEditStatus} />
+          <UrgencySelect value={editUrgency} onChange={setEditUrgency} />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setEditingIssue(null)}>キャンセル</Button>
