@@ -108,7 +108,8 @@ const FeedbackTable: React.FC<{
   feedbacks: Feedback[];
   problemTitle: (problemId?: string | null) => string;
   onEdit: (feedback: Feedback) => void;
-}> = ({feedbacks, problemTitle, onEdit}) => (
+  onDetail: (feedback: Feedback) => void;
+}> = ({feedbacks, problemTitle, onEdit, onDetail}) => (
   <TableContainer component={Paper}>
     <Table size="small">
       <TableHead>
@@ -134,6 +135,9 @@ const FeedbackTable: React.FC<{
             <TableCell>{feedback.submitterEmployeeId}</TableCell>
             <TableCell>{feedback.createdAt}</TableCell>
             <TableCell>
+              <Button size="small" onClick={() => onDetail(feedback)}>
+                詳細
+              </Button>
               <Button size="small" onClick={() => onEdit(feedback)}>
                 編集
               </Button>
@@ -245,14 +249,49 @@ const EditFeedbackDialog: React.FC<{
   </Dialog>
 );
 
+const FeedbackDetailDialog: React.FC<{
+  feedback: Feedback | null;
+  problemTitle: (problemId?: string | null) => string;
+  onClose: () => void;
+}> = ({feedback, problemTitle, onClose}) => (
+  <Dialog open={feedback !== null} onClose={onClose} fullWidth>
+    <DialogTitle>フィードバックの詳細</DialogTitle>
+    <DialogContent>
+      {feedback && (
+        <Box>
+          <Typography variant="subtitle2">内容</Typography>
+          <Typography sx={{mb: 2}}>{feedback.content}</Typography>
+          <Typography variant="subtitle2">評価</Typography>
+          <Typography sx={{mb: 2}}>{feedback.rating ?? '未設定'}</Typography>
+          <Typography variant="subtitle2">状態</Typography>
+          <Typography sx={{mb: 2}}>{STATUS_LABELS[feedback.status]}</Typography>
+          <Typography variant="subtitle2">判断理由</Typography>
+          <Typography sx={{mb: 2}}>{feedback.handlingReason ?? ''}</Typography>
+          <Typography variant="subtitle2">関連課題</Typography>
+          <Typography sx={{mb: 2}}>{problemTitle(feedback.problemId)}</Typography>
+          <Typography variant="subtitle2">提出者</Typography>
+          <Typography sx={{mb: 2}}>{feedback.submitterEmployeeId}</Typography>
+          <Typography variant="subtitle2">登録日時</Typography>
+          <Typography sx={{mb: 2}}>{feedback.createdAt}</Typography>
+          <Typography variant="subtitle2">更新日時</Typography>
+          <Typography>{feedback.updatedAt}</Typography>
+        </Box>
+      )}
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={onClose}>閉じる</Button>
+    </DialogActions>
+  </Dialog>
+);
+
 interface FeedbackSectionProps {
   scrumTeamId: string;
   currentEmployeeId: string | null;
 }
 
 /**
- * フィードバックセクション（UC-BL-004 登録）。
- * Product Backlog 画面（SCR-010）にフィードバックの一覧と登録ダイアログを表示する。
+ * フィードバックセクション（UC-BL-004 登録、UC-BL-005 更新、UC-BL-006 参照）。
+ * Product Backlog 画面（SCR-010）にフィードバックの一覧と登録・編集・詳細ダイアログを表示する。
  */
 const FeedbackSection: React.FC<FeedbackSectionProps> = ({
   scrumTeamId,
@@ -269,6 +308,7 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
   const [editTarget, setEditTarget] = useState<Feedback | null>(null);
   const [editStatus, setEditStatus] = useState<FeedbackStatus>('NEW');
   const [editReason, setEditReason] = useState('');
+  const [detailFeedback, setDetailFeedback] = useState<Feedback | null>(null);
 
   const loadFeedbacks = useCallback(async () => {
     if (!scrumTeamId) return;
@@ -329,6 +369,15 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
     setEditReason(feedback.handlingReason ?? '');
   };
 
+  const openDetail = async (feedback: Feedback) => {
+    try {
+      const data = await feedbackService.getFeedback(feedback.id);
+      setDetailFeedback(data);
+    } catch {
+      setError('フィードバックの詳細の取得に失敗しました');
+    }
+  };
+
   const handleUpdate = async () => {
     if (!currentEmployeeId || !editTarget) return;
     try {
@@ -356,7 +405,12 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
         onCloseSuccess={() => setSuccessMessage(null)}
       />
 
-      <FeedbackTable feedbacks={feedbacks} problemTitle={problemTitle} onEdit={openEdit} />
+      <FeedbackTable
+        feedbacks={feedbacks}
+        problemTitle={problemTitle}
+        onEdit={openEdit}
+        onDetail={openDetail}
+      />
 
       <CreateFeedbackDialog
         open={formOpen}
@@ -379,6 +433,12 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
         onStatusChange={setEditStatus}
         onReasonChange={setEditReason}
         onSave={handleUpdate}
+      />
+
+      <FeedbackDetailDialog
+        feedback={detailFeedback}
+        problemTitle={problemTitle}
+        onClose={() => setDetailFeedback(null)}
       />
     </Box>
   );
