@@ -94,7 +94,7 @@ class BacklogItemCommandController {
       @RequestParam(value = "uploaderEmployeeId", required = false) String uploaderEmployeeId,
       @RequestParam(value = "uploaderName", required = false) String uploaderName,
       @RequestParam(value = "seriesId", required = false) String seriesId) {
-    SnowflakeId itemId = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId itemId = idOf(backlogItemId);
     SnowflakeId documentId =
         attachDocumentCommandService.execute(
             AttachDocumentCommand.builder()
@@ -106,12 +106,12 @@ class BacklogItemCommandController {
                 .uploaderEmployeeId(
                     uploaderEmployeeId == null || uploaderEmployeeId.isEmpty()
                         ? null
-                        : SnowflakeId.of(Long.parseLong(uploaderEmployeeId)))
+                        : idOf(uploaderEmployeeId))
                 .uploaderName(uploaderName)
                 .seriesId(
                     seriesId == null || seriesId.isEmpty()
                         ? null
-                        : SnowflakeId.of(Long.parseLong(seriesId)))
+                        : idOf(seriesId))
                 .build());
     BacklogItemAttachmentResponse response =
         backlogItemQueryService.findAttachments(itemId).stream()
@@ -128,9 +128,9 @@ class BacklogItemCommandController {
       @RequestParam("actorEmployeeId") String actorEmployeeId) {
     detachDocumentCommandService.execute(
         DetachDocumentCommand.builder()
-            .backlogItemId(SnowflakeId.of(Long.parseLong(backlogItemId)))
-            .documentId(SnowflakeId.of(Long.parseLong(documentId)))
-            .actorEmployeeId(SnowflakeId.of(Long.parseLong(actorEmployeeId)))
+            .backlogItemId(idOf(backlogItemId))
+            .documentId(idOf(documentId))
+            .actorEmployeeId(idOf(actorEmployeeId))
             .build());
     return ResponseEntity.noContent().build();
   }
@@ -148,7 +148,7 @@ class BacklogItemCommandController {
       @PathVariable String scrumTeamId, @Valid @RequestBody CreateBacklogItemRequest request) {
     CreateBacklogItemCommand command =
         CreateBacklogItemCommand.builder()
-            .scrumTeamId(SnowflakeId.of(Long.parseLong(scrumTeamId)))
+            .scrumTeamId(idOf(scrumTeamId))
             .title(request.getTitle())
             .description(request.getDescription())
             .priority(request.getPriority())
@@ -167,7 +167,7 @@ class BacklogItemCommandController {
   @PatchMapping("/api/v1/backlog-items/{backlogItemId}")
   ResponseEntity<BacklogItemResponse> updateBacklogItem(
       @PathVariable String backlogItemId, @Valid @RequestBody UpdateBacklogItemRequest request) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     updateBacklogItemCommandService.execute(
         UpdateBacklogItemCommand.builder()
             .backlogItemId(id)
@@ -185,7 +185,7 @@ class BacklogItemCommandController {
 
   @DeleteMapping("/api/v1/backlog-items/{backlogItemId}")
   ResponseEntity<Void> deleteBacklogItem(@PathVariable String backlogItemId) {
-    updateBacklogItemCommandService.delete(SnowflakeId.of(Long.parseLong(backlogItemId)));
+    updateBacklogItemCommandService.delete(idOf(backlogItemId));
     return ResponseEntity.noContent().build();
   }
 
@@ -198,7 +198,7 @@ class BacklogItemCommandController {
   ResponseEntity<BacklogItemResponse> changeBacklogItemStatus(
       @PathVariable String backlogItemId,
       @Valid @RequestBody ChangeBacklogItemStatusRequest request) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     changeBacklogItemStatusCommandService.execute(
         ChangeBacklogItemStatusCommand.builder()
             .backlogItemId(id)
@@ -212,7 +212,7 @@ class BacklogItemCommandController {
   ResponseEntity<BacklogItemResponse> estimateBacklogItem(
       @PathVariable String backlogItemId,
       @Valid @RequestBody EstimateBacklogItemRequest request) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     estimateBacklogItemCommandService.execute(
         EstimateBacklogItemCommand.builder()
             .backlogItemId(id)
@@ -225,7 +225,7 @@ class BacklogItemCommandController {
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/split")
   ResponseEntity<SplitBacklogItemResponse> splitBacklogItem(
       @PathVariable String backlogItemId, @Valid @RequestBody SplitBacklogItemRequest request) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     List<SplitBacklogItemCommand.Child> children =
         request.children() != null
             ? request.children().stream()
@@ -254,7 +254,7 @@ class BacklogItemCommandController {
     SnowflakeId commentId =
         addBacklogItemCommentCommandService.execute(
             AddBacklogItemCommentCommand.builder()
-                .backlogItemId(SnowflakeId.of(Long.parseLong(backlogItemId)))
+                .backlogItemId(idOf(backlogItemId))
                 .authorEmployeeId(request.getAuthorEmployeeId())
                 .authorName(request.getAuthorName())
                 .body(request.getBody())
@@ -263,7 +263,7 @@ class BacklogItemCommandController {
                 .build());
     BacklogItemComment comment =
         backlogItemQueryService
-            .findComments(SnowflakeId.of(Long.parseLong(backlogItemId)))
+            .findComments(idOf(backlogItemId))
             .stream()
             .filter(c -> commentId.equals(c.getId()))
             .findFirst()
@@ -278,8 +278,8 @@ class BacklogItemCommandController {
       @RequestBody DeleteBacklogItemCommentRequest request) {
     deleteBacklogItemCommentCommandService.execute(
         DeleteBacklogItemCommentCommand.builder()
-            .backlogItemId(SnowflakeId.of(Long.parseLong(backlogItemId)))
-            .commentId(SnowflakeId.of(Long.parseLong(commentId)))
+            .backlogItemId(idOf(backlogItemId))
+            .commentId(idOf(commentId))
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
     return ResponseEntity.noContent().build();
@@ -292,15 +292,15 @@ class BacklogItemCommandController {
       @Valid @RequestBody UpdateBacklogItemCommentRequest request) {
     updateBacklogItemCommentCommandService.execute(
         UpdateBacklogItemCommentCommand.builder()
-            .commentId(SnowflakeId.of(Long.parseLong(commentId)))
+            .commentId(idOf(commentId))
             .body(request.getBody())
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
     BacklogItemComment comment =
         backlogItemQueryService
-            .findComments(SnowflakeId.of(Long.parseLong(backlogItemId)))
+            .findComments(idOf(backlogItemId))
             .stream()
-            .filter(c -> SnowflakeId.of(Long.parseLong(commentId)).equals(c.getId()))
+            .filter(c -> idOf(commentId).equals(c.getId()))
             .findFirst()
             .orElseThrow();
     return ResponseEntity.ok(backlogItemResponseConverter.toCommentResponse(comment));
@@ -310,7 +310,7 @@ class BacklogItemCommandController {
   ResponseEntity<BacklogItemResponse> assignSprint(
       @PathVariable String backlogItemId,
       @Valid @RequestBody AssignBacklogItemSprintRequest request) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     assignBacklogItemSprintCommandService.assign(
         AssignBacklogItemSprintCommand.builder()
             .backlogItemId(id)
@@ -324,7 +324,7 @@ class BacklogItemCommandController {
   ResponseEntity<BacklogItemResponse> unassignSprint(
       @PathVariable String backlogItemId,
       @Valid @RequestBody UnassignBacklogItemSprintRequest request) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     assignBacklogItemSprintCommandService.unassign(
         UnassignBacklogItemSprintCommand.builder()
             .backlogItemId(id)
@@ -337,7 +337,7 @@ class BacklogItemCommandController {
   ResponseEntity<BacklogItemDependenciesResponse> addDependency(
       @PathVariable String backlogItemId,
       @Valid @RequestBody AddBacklogItemDependencyRequest request) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     addBacklogItemDependencyCommandService.execute(
         AddBacklogItemDependencyCommand.builder()
             .backlogItemId(id)
@@ -352,11 +352,11 @@ class BacklogItemCommandController {
       @PathVariable String backlogItemId,
       @PathVariable String dependencyItemId,
       @Valid @RequestBody RemoveBacklogItemDependencyRequest request) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     removeBacklogItemDependencyCommandService.execute(
         RemoveBacklogItemDependencyCommand.builder()
             .backlogItemId(id)
-            .dependencyItemId(SnowflakeId.of(Long.parseLong(dependencyItemId)))
+            .dependencyItemId(idOf(dependencyItemId))
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
     return ResponseEntity.ok(backlogItemDependencyQueryService.getDependencies(id));
@@ -369,7 +369,7 @@ class BacklogItemCommandController {
     BacklogItem item =
         registerBusinessRuleCommandService.execute(
             RegisterBusinessRuleCommand.builder()
-                .backlogItemId(SnowflakeId.of(Long.parseLong(backlogItemId)))
+                .backlogItemId(idOf(backlogItemId))
                 .content(request.getContent())
                 .exception(request.getException())
                 .acceptanceCriteria(request.getAcceptanceCriteria())
@@ -385,7 +385,7 @@ class BacklogItemCommandController {
     AcceptanceCriterion criterion =
         defineAcceptanceCriterionCommandService.execute(
             DefineAcceptanceCriterionCommand.builder()
-                .backlogItemId(SnowflakeId.of(Long.parseLong(backlogItemId)))
+                .backlogItemId(idOf(backlogItemId))
                 .conditionName(request.getConditionName())
                 .description(request.getDescription())
                 .scenario(request.getScenario())
@@ -403,7 +403,7 @@ class BacklogItemCommandController {
     BacklogItem item =
         completeBacklogRefinementCommandService.execute(
             CompleteBacklogRefinementCommand.builder()
-                .backlogItemId(SnowflakeId.of(Long.parseLong(backlogItemId)))
+                .backlogItemId(idOf(backlogItemId))
                 .actorEmployeeId(request.getActorEmployeeId())
                 .build());
     return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(item));
@@ -413,13 +413,13 @@ class BacklogItemCommandController {
   ResponseEntity<BacklogHierarchyResponse> setHierarchy(
       @PathVariable String backlogItemId,
       @Valid @RequestBody SetBacklogHierarchyRequest request) {
-    SnowflakeId parentId = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId parentId = idOf(backlogItemId);
     setBacklogHierarchyCommandService.execute(
         SetBacklogHierarchyCommand.builder()
             .parentItemId(parentId)
             .childItemIds(
                 request.getChildItemIds().stream()
-                    .map(childId -> SnowflakeId.of(Long.parseLong(childId)))
+                    .map(childId -> idOf(childId))
                     .toList())
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
@@ -431,13 +431,17 @@ class BacklogItemCommandController {
       @PathVariable String backlogItemId,
       @PathVariable String childItemId,
       @Valid @RequestBody RemoveBacklogHierarchyRequest request) {
-    SnowflakeId parentId = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId parentId = idOf(backlogItemId);
     removeBacklogHierarchyCommandService.execute(
         RemoveBacklogHierarchyCommand.builder()
             .parentItemId(parentId)
-            .childItemId(SnowflakeId.of(Long.parseLong(childItemId)))
+            .childItemId(idOf(childItemId))
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
     return ResponseEntity.ok(backlogHierarchyQueryService.getHierarchy(parentId));
+  }
+
+  private static SnowflakeId idOf(String value) {
+    return SnowflakeId.of(Long.parseLong(value));
   }
 }
