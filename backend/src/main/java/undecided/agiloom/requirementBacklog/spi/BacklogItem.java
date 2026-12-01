@@ -57,6 +57,9 @@ public class BacklogItem {
   /** Valueの最大値。項目制約の単一の情報源（ADR-002）。 */
   public static final int VALUE_MAX_VALUE = 100;
 
+  /** 業務ルールの内容の最大長。項目制約の単一の情報源（ADR-002）。 */
+  public static final int BUSINESS_RULE_CONTENT_MAX_LENGTH = 2000;
+
   /** バックログアイテムの一意な識別子。 */
   @Id protected SnowflakeId id;
 
@@ -108,6 +111,18 @@ public class BacklogItem {
   /** ストーリーポイント（見積もり値）。フィボナッチ数列の値のみ許容。null可。 */
   @Column(name = "story_point")
   protected Integer storyPoint;
+
+  /** 業務ルールの内容（UC-BL-014）。未登録の場合はnull。 */
+  @Column(name = "business_rule_content", columnDefinition = "TEXT")
+  protected String businessRuleContent;
+
+  /** 業務ルールの例外（UC-BL-014）。未登録の場合はnull。 */
+  @Column(name = "business_rule_exception", columnDefinition = "TEXT")
+  protected String businessRuleException;
+
+  /** 業務ルールに付随する受入条件（UC-BL-014）。未登録の場合はnull。 */
+  @Column(name = "business_rule_acceptance_criteria", columnDefinition = "TEXT")
+  protected String businessRuleAcceptanceCriteria;
 
   /** 作成日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -331,6 +346,38 @@ public class BacklogItem {
   }
 
   /**
+   * 業務ルールを登録します（UC-BL-014）。
+   *
+   * <p>既に業務ルールが登録されている場合は、新しい内容で上書きします。
+   * 登録できる主体の判定は呼び出し側（コマンドサービス）がサブセットの保持する
+   * メンバー情報と照合して事前に行います。
+   *
+   * @param content 業務ルールの内容（必須、{@link #BUSINESS_RULE_CONTENT_MAX_LENGTH}文字以内）
+   * @param exception 業務ルールの例外（null可）
+   * @param acceptanceCriteria 業務ルールに付随する受入条件（null可）
+   * @throws IllegalArgumentException 内容が未入力の場合、または最大長を超える場合
+   */
+  public void registerBusinessRule(
+      @Nullable String content,
+      @Nullable String exception,
+      @Nullable String acceptanceCriteria,
+      @NonNull LocalDateTime now) {
+    if (content == null || content.isBlank()) {
+      throw new IllegalArgumentException("Business rule content must not be empty");
+    }
+    if (content.length() > BUSINESS_RULE_CONTENT_MAX_LENGTH) {
+      throw new IllegalArgumentException(
+          "Business rule content must be at most "
+              + BUSINESS_RULE_CONTENT_MAX_LENGTH
+              + " characters");
+    }
+    this.businessRuleContent = content;
+    this.businessRuleException = exception;
+    this.businessRuleAcceptanceCriteria = acceptanceCriteria;
+    this.updatedAt = now;
+  }
+
+  /**
    * Valueの範囲を検証します。
    *
    * <p>nullの場合は通過します（必須チェックは対象外）。
@@ -380,6 +427,9 @@ public class BacklogItem {
       SnowflakeId parentItemId,
       Integer value,
       Integer storyPoint,
+      String businessRuleContent,
+      String businessRuleException,
+      String businessRuleAcceptanceCriteria,
       LocalDateTime createdAt,
       LocalDateTime updatedAt) {
     BacklogItem item = new BacklogItem();
@@ -395,6 +445,9 @@ public class BacklogItem {
     item.parentItemId = parentItemId;
     item.value = value;
     item.storyPoint = storyPoint;
+    item.businessRuleContent = businessRuleContent;
+    item.businessRuleException = businessRuleException;
+    item.businessRuleAcceptanceCriteria = businessRuleAcceptanceCriteria;
     if (createdAt == null) {
       throw new IllegalArgumentException("createdAt must not be null");
     }

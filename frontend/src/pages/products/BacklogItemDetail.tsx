@@ -50,6 +50,7 @@ import {useAuth} from '../../contexts/AuthContext';
 import {useToast} from '../../contexts/ToastContext';
 import {MarkdownComment} from '../../components/MarkdownComment';
 import BacklogHierarchySection from './BacklogHierarchySection';
+import BusinessRuleSection from './BusinessRuleSection';
 
 const REFRESH_INTERVAL = 30000; // 30秒
 
@@ -677,6 +678,16 @@ const BacklogItemDetail: React.FC = () => {
   // StoryPoint見積もりセクションの表示条件（READY または ESTIMATED のみ）
   const showStoryPointSection = item?.status === 'READY' || item?.status === 'ESTIMATED';
 
+  const handleSectionSuccess = (message: string) => {
+    setError(null);
+    setSuccessMessage(message);
+  };
+
+  const handleSectionError = (message: string) => {
+    setSuccessMessage(null);
+    setError(message);
+  };
+
   if (!item) {
     return <Typography>読み込み中...</Typography>;
   }
@@ -1052,21 +1063,24 @@ const BacklogItemDetail: React.FC = () => {
           teamItems={teamItems}
           actorEmployeeId={auth.employeeId ?? null}
           canEdit={isTeamMember}
-          onSuccess={(message) => {
-            setError(null);
-            setSuccessMessage(message);
-          }}
-          onError={(message) => {
-            setSuccessMessage(null);
-            setError(message);
-          }}
+          onSuccess={handleSectionSuccess}
+          onError={handleSectionError}
         />
 
-        <Typography variant="body2" color="text.secondary">
-          優先度：{item.priority ?? '-'} ／ 作成者：{item.creatorName} ／ 作成日時：
-          {new Date(item.createdAt).toLocaleString()}
-          {item.sprintId ? ` ／ 関連スプリント：${item.sprintId}` : ''}
-        </Typography>
+        {/* 業務ルールセクション（Issue #820、UC-BL-014）：登録済みルールを表示し、登録はチームメンバー */}
+        <BusinessRuleSection
+          backlogItemId={backlogItemId ?? ''}
+          businessRuleContent={item.businessRuleContent}
+          businessRuleException={item.businessRuleException}
+          businessRuleAcceptanceCriteria={item.businessRuleAcceptanceCriteria}
+          actorEmployeeId={auth.employeeId ?? null}
+          canEdit={isTeamMember}
+          onRegistered={(updated) => setItem(updated)}
+          onSuccess={handleSectionSuccess}
+          onError={handleSectionError}
+        />
+
+        <ItemMetaLine item={item} />
       </Paper>
 
       <Paper sx={{p: 3, mb: 3}}>
@@ -1080,34 +1094,13 @@ const BacklogItemDetail: React.FC = () => {
             </ListItem>
           )}
           {attachments.map((attachment) => (
-            <ListItem
+            <AttachmentListItem
               key={attachment.documentId}
-              secondaryAction={
-                <>
-                  <IconButton
-                    edge="end"
-                    aria-label={`${attachment.fileName}をダウンロード`}
-                    onClick={() => handleDownloadAttachment(attachment)}
-                  >
-                    <DownloadIcon />
-                  </IconButton>
-                  {auth.employeeId === attachment.uploaderEmployeeId && (
-                    <IconButton
-                      edge="end"
-                      aria-label={`${attachment.fileName}を削除`}
-                      onClick={() => handleDeleteAttachment(attachment)}
-                    >
-                      <DeleteIcon />
-                    </IconButton>
-                  )}
-                </>
-              }
-            >
-              <ListItemText
-                primary={attachment.fileName}
-                secondary={`${formatFileSize(attachment.fileSize)} ／ v${attachment.version} ／ ${attachment.uploaderName} ／ ${new Date(attachment.createdAt).toLocaleString()}`}
-              />
-            </ListItem>
+              attachment={attachment}
+              canDelete={auth.employeeId === attachment.uploaderEmployeeId}
+              onDownload={handleDownloadAttachment}
+              onDelete={handleDeleteAttachment}
+            />
           ))}
         </List>
         {isTeamMember && (
@@ -1256,6 +1249,14 @@ const BacklogItemDetail: React.FC = () => {
 
 /* --- 表示用サブコンポーネント（Issue #819 の Tidy First で抽出） --- */
 
+const ItemMetaLine: React.FC<{item: BacklogItem}> = ({item}) => (
+  <Typography variant="body2" color="text.secondary">
+    優先度：{item.priority ?? '-'} ／ 作成者：{item.creatorName} ／ 作成日時：
+    {new Date(item.createdAt).toLocaleString()}
+    {item.sprintId ? ` ／ 関連スプリント：${item.sprintId}` : ''}
+  </Typography>
+);
+
 const ItemStatusChip: React.FC<{status: BacklogItemStatus; statusLabel?: string}> = ({
   status,
   statusLabel,
@@ -1345,6 +1346,48 @@ interface CommentItemProps {
   onEditSave: () => void;
   onDelete: () => void;
 }
+
+interface AttachmentListItemProps {
+  attachment: BacklogItemAttachment;
+  canDelete: boolean;
+  onDownload: (attachment: BacklogItemAttachment) => void;
+  onDelete: (attachment: BacklogItemAttachment) => void;
+}
+
+const AttachmentListItem: React.FC<AttachmentListItemProps> = ({
+  attachment,
+  canDelete,
+  onDownload,
+  onDelete,
+}) => (
+  <ListItem
+    secondaryAction={
+      <>
+        <IconButton
+          edge="end"
+          aria-label={`${attachment.fileName}をダウンロード`}
+          onClick={() => onDownload(attachment)}
+        >
+          <DownloadIcon />
+        </IconButton>
+        {canDelete && (
+          <IconButton
+            edge="end"
+            aria-label={`${attachment.fileName}を削除`}
+            onClick={() => onDelete(attachment)}
+          >
+            <DeleteIcon />
+          </IconButton>
+        )}
+      </>
+    }
+  >
+    <ListItemText
+      primary={attachment.fileName}
+      secondary={`${formatFileSize(attachment.fileSize)} ／ v${attachment.version} ／ ${attachment.uploaderName} ／ ${new Date(attachment.createdAt).toLocaleString()}`}
+    />
+  </ListItem>
+);
 
 const CommentItem: React.FC<CommentItemProps> = ({
   comment,
