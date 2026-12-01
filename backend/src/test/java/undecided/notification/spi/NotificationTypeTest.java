@@ -37,6 +37,7 @@ class NotificationTypeTest {
         .containsExactlyInAnyOrder(
             NotificationType.COMMENT_ADDED,
             NotificationType.COMMENT_DELETED,
+            NotificationType.MENTION,
             NotificationType.BACKLOG_ITEM_SPLIT,
             NotificationType.BACKLOG_ITEM_SPRINT_ASSIGNMENT_CHANGED);
   }
@@ -46,6 +47,7 @@ class NotificationTypeTest {
   void shouldParseFromString() {
     assertThat(NotificationType.valueOf("COMMENT_ADDED")).isEqualTo(NotificationType.COMMENT_ADDED);
     assertThat(NotificationType.valueOf("COMMENT_DELETED")).isEqualTo(NotificationType.COMMENT_DELETED);
+    assertThat(NotificationType.valueOf("MENTION")).isEqualTo(NotificationType.MENTION);
     assertThat(NotificationType.valueOf("BACKLOG_ITEM_SPLIT"))
         .isEqualTo(NotificationType.BACKLOG_ITEM_SPLIT);
     assertThat(NotificationType.valueOf("BACKLOG_ITEM_SPRINT_ASSIGNMENT_CHANGED"))

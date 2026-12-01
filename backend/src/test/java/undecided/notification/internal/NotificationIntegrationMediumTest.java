@@ -21,6 +21,7 @@ import undecided.ModulithDemoApplication;
 import undecided.TestcontainersConfiguration;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemCommentAdded;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemCommentDeleted;
+import undecided.agiloom.requirementBacklog.spi.MentionNotificationSent;
 import undecided.notification.spi.NotificationEntity;
 import undecided.notification.spi.NotificationType;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -244,5 +245,43 @@ class NotificationIntegrationMediumTest {
     assertThat(notifications.get(0).getTitle()).isEqualTo("コメントが削除されました");
     assertThat(notifications.get(0).getCreatedAt()).isNotNull();
     assertThat(notifications.get(0).getVersion()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("メンション通知イベントを発行したとき、メンション先（投稿者除く）の通知レコードがDBに保存される")
+  void shouldPersistNotificationOnMentionSent() throws InterruptedException {
+    // Arrange: メンション先は参加者2人と投稿者本人
+    SnowflakeId commentId = snowflakeIdGenerator.nextIdValue();
+
+    // Act: MentionNotificationSentイベントを発行 →
+    //   BacklogItemCommentEventListenerがメンション先（投稿者除く）に通知を作成
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(
+            status ->
+                eventPublisher.publishEvent(
+                    new MentionNotificationSent(
+                        backlogItemId,
+                        commentId,
+                        authorEmployeeId,
+                        "投稿者",
+                        List.of(participant1EmployeeId, participant2EmployeeId, authorEmployeeId),
+                        LocalDateTime.now())));
+
+    // Assert: メンション先2人に種別MENTIONの通知レコードがDBに保存される
+    List<NotificationEntity> notifications = awaitNotifications(2);
+
+    assertThat(notifications).hasSize(2);
+    assertThat(notifications)
+        .extracting(NotificationEntity::getRecipientId)
+        .containsExactlyInAnyOrder(participant1EmployeeId, participant2EmployeeId);
+    assertThat(notifications)
+        .allSatisfy(n -> {
+          assertThat(n.getType()).isEqualTo(NotificationType.MENTION);
+          assertThat(n.getIsRead()).isFalse();
+          assertThat(n.getTitle()).isEqualTo("メンションされました");
+          assertThat(n.getCommentId()).isEqualTo(commentId);
+          assertThat(n.getCreatedAt()).isNotNull();
+          assertThat(n.getVersion()).isNotNull();
+        });
   }
 }

@@ -8,6 +8,7 @@ import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemCommentAdded;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemCommentDeleted;
+import undecided.agiloom.requirementBacklog.spi.MentionNotificationSent;
 import undecided.notification.spi.NotificationEntity;
 import undecided.notification.spi.NotificationType;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -25,6 +26,7 @@ public class BacklogItemCommentEventListener {
   private final NotificationEntityRepository notificationRepository;
   private final NotificationCommentParticipantSubsetRepository commentParticipantSubsetRepository;
   private final EmailNotificationService emailNotificationService;
+  private final NotificationEmployeeEmailSubsetRepository emailSubsetRepository;
   private final SnowflakeIdGenerator snowflakeIdGenerator;
   private final Clock clock;
 
@@ -32,11 +34,13 @@ public class BacklogItemCommentEventListener {
       NotificationEntityRepository notificationRepository,
       NotificationCommentParticipantSubsetRepository commentParticipantSubsetRepository,
       EmailNotificationService emailNotificationService,
+      NotificationEmployeeEmailSubsetRepository emailSubsetRepository,
       SnowflakeIdGenerator snowflakeIdGenerator,
       Clock clock) {
     this.notificationRepository = notificationRepository;
     this.commentParticipantSubsetRepository = commentParticipantSubsetRepository;
     this.emailNotificationService = emailNotificationService;
+    this.emailSubsetRepository = emailSubsetRepository;
     this.snowflakeIdGenerator = snowflakeIdGenerator;
     this.clock = clock;
   }
@@ -74,6 +78,42 @@ public class BacklogItemCommentEventListener {
   }
 
   /**
+   * メンション通知イベントを受信して通知を作成します。
+   *
+   * <p>メンション先（投稿者除く）に対して通知レコードを作成し、メールアドレスが連携済みの宛先にはメールを送信します。
+   *
+   * @param event メンション通知イベント
+   */
+  @ApplicationModuleListener
+  public void onMentionNotificationSent(MentionNotificationSent event) {
+    String title = "メンションされました";
+    String content =
+        event.authorName() != null && !event.authorName().isEmpty()
+            ? event.authorName() + "さんがあなたをメンションしました"
+            : "メンションされました";
+
+    for (SnowflakeId recipientId : event.mentionedEmployeeIds()) {
+      // 投稿者自身には通知しない
+      if (recipientId.equals(event.authorEmployeeId())) {
+        continue;
+      }
+      String email =
+          emailSubsetRepository
+              .findById(recipientId)
+              .map(NotificationEmployeeEmailSubset::getEmail)
+              .orElse(null);
+      saveNotificationAndEmail(
+          recipientId,
+          email,
+          event.backlogItemId(),
+          event.commentId(),
+          NotificationType.MENTION,
+          title,
+          content);
+    }
+  }
+
+  /**
    * 通知タイプを取得します。
    *
    * @param isAdded 追加イベントかどうか
@@ -102,35 +142,64 @@ public class BacklogItemCommentEventListener {
     Set<NotificationCommentParticipantSubset> participants =
         commentParticipantSubsetRepository.findByBacklogItemId(backlogItemId);
 
+    String title = buildTitle(type);
+    String content = buildContent(type, authorName);
+
     for (NotificationCommentParticipantSubset participant : participants) {
       // 操作者自身には通知しない
       if (participant.getEmployeeId().equals(actorEmployeeId)) {
         continue;
       }
 
-      String title = buildTitle(type);
-      String content = buildContent(type, authorName);
+      saveNotificationAndEmail(
+          participant.getEmployeeId(),
+          participant.getEmployeeEmail(),
+          backlogItemId,
+          commentId,
+          type,
+          title,
+          content);
+    }
+  }
 
-      NotificationEntity notification =
-          NotificationEntity.builder()
-              .id(snowflakeIdGenerator.nextIdValue())
-              .recipientId(participant.getEmployeeId())
-              .backlogItemId(backlogItemId)
-              .commentId(commentId)
-              .title(title)
-              .content(content)
-              .type(type)
-              .createdAt(LocalDateTime.now(clock))
-              .updatedAt(LocalDateTime.now(clock))
-              .build();
+  /**
+   * 通知レコードを作成して保存し、メールアドレスがあればメールを送信します。
+   *
+   * @param recipientId 通知先の従業員ID
+   * @param employeeEmail 通知先のメールアドレス（nullまたは空の場合はメールを送信しない）
+   * @param backlogItemId バックログアイテムID
+   * @param commentId コメントID
+   * @param type 通知タイプ
+   * @param title 通知タイトル
+   * @param content 通知本文
+   */
+  private void saveNotificationAndEmail(
+      SnowflakeId recipientId,
+      String employeeEmail,
+      SnowflakeId backlogItemId,
+      SnowflakeId commentId,
+      NotificationType type,
+      String title,
+      String content) {
+    LocalDateTime now = LocalDateTime.now(clock);
+    NotificationEntity notification =
+        NotificationEntity.builder()
+            .id(snowflakeIdGenerator.nextIdValue())
+            .recipientId(recipientId)
+            .backlogItemId(backlogItemId)
+            .commentId(commentId)
+            .title(title)
+            .content(content)
+            .type(type)
+            .createdAt(now)
+            .updatedAt(now)
+            .build();
 
-      notificationRepository.save(notification);
+    notificationRepository.save(notification);
 
-      // メール送信は非同期で、失敗しても通知レコードは残す
-      String employeeEmail = participant.getEmployeeEmail();
-      if (employeeEmail != null && !employeeEmail.isEmpty()) {
-        emailNotificationService.sendAsync(employeeEmail, title, content);
-      }
+    // メール送信は非同期で、失敗しても通知レコードは残す
+    if (employeeEmail != null && !employeeEmail.isEmpty()) {
+      emailNotificationService.sendAsync(employeeEmail, title, content);
     }
   }
 

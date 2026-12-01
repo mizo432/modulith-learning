@@ -4,6 +4,7 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   Dialog,
   DialogActions,
@@ -12,6 +13,7 @@ import {
   Divider,
   FormControl,
   FormControlLabel,
+  FormGroup,
   IconButton,
   InputLabel,
   List,
@@ -105,6 +107,7 @@ const BacklogItemDetail: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [commentBody, setCommentBody] = useState('');
+  const [selectedMentionIds, setSelectedMentionIds] = useState<string[]>([]);
   const [commentAuthorName, setCommentAuthorName] = useState(
     auth.username ?? '',
   );
@@ -311,28 +314,49 @@ const BacklogItemDetail: React.FC = () => {
   const shouldSkipRefresh = isCommentInputActive || (valueInput !== null && item?.value !== valueInput) || isEditingStoryPoint;
   useAutoRefresh(load, REFRESH_INTERVAL, shouldSkipRefresh, isVisible);
 
+  const mentionCandidates = (team?.memberEmployeeIds ?? []).filter(
+    (memberId) => memberId !== auth.employeeId,
+  );
+
+  const toggleMention = (employeeId: string) => {
+    setSelectedMentionIds((prev) =>
+      prev.includes(employeeId) ? prev.filter((id) => id !== employeeId) : [...prev, employeeId],
+    );
+  };
+
+  const buildCommentRequest = (parentCommentId?: string) => {
+    const request: { authorName: string; body: string; parentCommentId?: string; authorEmployeeId?: string; mentionedEmployeeIds?: string[] } = {
+      authorName: commentAuthorName,
+      body: parentCommentId ? replyBody : commentBody,
+    };
+    if (parentCommentId) {
+      request.parentCommentId = parentCommentId;
+    } else {
+      request.authorEmployeeId = auth.employeeId ?? undefined;
+      if (selectedMentionIds.length > 0) {
+        request.mentionedEmployeeIds = [...selectedMentionIds];
+      }
+    }
+    return request;
+  };
+
+  const resetCommentInputs = (parentCommentId?: string) => {
+    if (parentCommentId) {
+      setReplyBody('');
+      setReplyingTo(null);
+    } else {
+      setCommentBody('');
+      setSelectedMentionIds([]);
+    }
+  };
+
   const handleAddComment = async (parentCommentId?: string) => {
     if (!backlogItemId) return;
     setError(null);
     try {
-      const body = parentCommentId ? replyBody : commentBody;
-      const request: { authorName: string; body: string; parentCommentId?: string; authorEmployeeId?: string } = {
-        authorName: commentAuthorName,
-        body,
-      };
-      if (parentCommentId) {
-        request.parentCommentId = parentCommentId;
-      } else {
-        request.authorEmployeeId = auth.employeeId ?? undefined;
-      }
-      const created = await backlogItemService.addComment(backlogItemId, request);
+      const created = await backlogItemService.addComment(backlogItemId, buildCommentRequest(parentCommentId));
       setComments((prev) => [...prev, created]);
-      if (parentCommentId) {
-        setReplyBody('');
-        setReplyingTo(null);
-      } else {
-        setCommentBody('');
-      }
+      resetCommentInputs(parentCommentId);
     } catch (err: any) {
       console.error('Failed to add comment:', err);
       setError(errorDetailOf(err, 'コメントの追加に失敗しました。'));
@@ -1199,40 +1223,79 @@ const BacklogItemDetail: React.FC = () => {
             ))}
         </List>
 
-        <Box sx={{mt: 2}}>
-          <TextField
-            label="投稿者名"
-            fullWidth
-            required
-            margin="normal"
-            value={commentAuthorName}
-            onChange={(e) => setCommentAuthorName(e.target.value)}
-          />
-          <TextField
-            label="コメント"
-            fullWidth
-            required
-            multiline
-            rows={3}
-            margin="normal"
-            value={commentBody}
-            onChange={(e) => setCommentBody(e.target.value)}
-            data-testid="comment-textarea"
-          />
-          <Button
-            variant="contained"
-            onClick={() => handleAddComment()}
-            disabled={!commentBody || !commentAuthorName}
-          >
-            コメントを送信
-          </Button>
-        </Box>
+        <CommentForm
+          authorName={commentAuthorName}
+          onAuthorNameChange={setCommentAuthorName}
+          body={commentBody}
+          onBodyChange={setCommentBody}
+          mentionCandidates={mentionCandidates}
+          selectedMentions={selectedMentionIds}
+          onToggleMention={toggleMention}
+          onSubmit={() => handleAddComment()}
+        />
       </Paper>
     </Box>
   );
 };
 
 /* --- 表示用サブコンポーネント（Issue #819 の Tidy First で抽出） --- */
+
+const CommentForm: React.FC<{
+  authorName: string;
+  onAuthorNameChange: (value: string) => void;
+  body: string;
+  onBodyChange: (value: string) => void;
+  mentionCandidates: string[];
+  selectedMentions: string[];
+  onToggleMention: (employeeId: string) => void;
+  onSubmit: () => void;
+}> = ({authorName, onAuthorNameChange, body, onBodyChange, mentionCandidates, selectedMentions, onToggleMention, onSubmit}) => (
+  <Box sx={{mt: 2}}>
+    <TextField
+      label="投稿者名"
+      fullWidth
+      required
+      margin="normal"
+      value={authorName}
+      onChange={(e) => onAuthorNameChange(e.target.value)}
+    />
+    <TextField
+      label="コメント"
+      fullWidth
+      required
+      multiline
+      rows={3}
+      margin="normal"
+      value={body}
+      onChange={(e) => onBodyChange(e.target.value)}
+      data-testid="comment-textarea"
+    />
+    {mentionCandidates.length > 0 && (
+      <Box sx={{mt: 1}}>
+        <Typography variant="body2" sx={{mb: 0.5}}>
+          メンション先
+        </Typography>
+        <FormGroup row>
+          {mentionCandidates.map((memberId) => (
+            <FormControlLabel
+              key={memberId}
+              control={
+                <Checkbox
+                  checked={selectedMentions.includes(memberId)}
+                  onChange={() => onToggleMention(memberId)}
+                />
+              }
+              label={memberId}
+            />
+          ))}
+        </FormGroup>
+      </Box>
+    )}
+    <Button variant="contained" onClick={onSubmit} disabled={!body || !authorName}>
+      コメントを送信
+    </Button>
+  </Box>
+);
 
 const StoryPointOptionLabel: React.FC<{storyPoint: number}> = ({storyPoint}) => (
   <Box component="span" sx={{display: 'flex', alignItems: 'center', gap: 1}}>

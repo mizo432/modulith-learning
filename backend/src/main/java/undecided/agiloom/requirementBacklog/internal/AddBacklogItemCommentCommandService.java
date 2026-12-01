@@ -4,6 +4,7 @@ import java.time.Clock;
 import static com.github.mizo432.shared.common.precondition.StringPrecondition.checkNonEmpty;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import org.jspecify.annotations.NonNull;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemComment;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemCommentAdded;
+import undecided.agiloom.requirementBacklog.spi.MentionNotificationSent;
 import undecided.association.relationshipMgmt.personRole.spi.employee.EmployeeEmailQuery;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;
@@ -103,18 +105,7 @@ class AddBacklogItemCommentCommandService {
 
     BacklogItemComment saved = backlogItemCommentRepository.save(comment);
 
-    // コメント参加者として記録（重複防止）
-    if (command.getAuthorEmployeeId() != null
-        && !commentParticipantSubsetRepository.existsByBacklogItemIdAndEmployeeId(
-            command.getBacklogItemId(), command.getAuthorEmployeeId())) {
-      commentParticipantSubsetRepository.save(
-          CommentParticipantSubset.of(
-              snowflakeIdGenerator.nextIdValue(),
-              command.getBacklogItemId(),
-              command.getAuthorEmployeeId(),
-              command.getAuthorName(),
-              authorEmail, LocalDateTime.now(clock)));
-    }
+    recordParticipantIfAbsent(command, authorEmail);
 
     // コメント追加イベントを発行
     eventPublisher.publishEvent(
@@ -126,6 +117,43 @@ class AddBacklogItemCommentCommandService {
             authorEmail,
             LocalDateTime.now(clock)));
 
+    // メンション指定がある場合はメンション通知イベントを発行（EVT-BL-013）
+    List<SnowflakeId> mentionedEmployeeIds = distinctMentionedIds(command);
+    if (!mentionedEmployeeIds.isEmpty()) {
+      eventPublisher.publishEvent(
+          new MentionNotificationSent(
+              command.getBacklogItemId(),
+              saved.getId(),
+              command.getAuthorEmployeeId(),
+              command.getAuthorName(),
+              mentionedEmployeeIds,
+              LocalDateTime.now(clock)));
+    }
+
     return saved.getId();
+  }
+
+  /** メンション先IDの重複を取り除きます（未指定の場合は空リスト）。 */
+  private List<SnowflakeId> distinctMentionedIds(AddBacklogItemCommentCommand command) {
+    if (command.getMentionedEmployeeIds() == null) {
+      return List.of();
+    }
+    return command.getMentionedEmployeeIds().stream().distinct().toList();
+  }
+
+  /** コメント投稿者をコメント参加者として記録します（未記録の場合のみ）。 */
+  private void recordParticipantIfAbsent(AddBacklogItemCommentCommand command, String authorEmail) {
+    if (command.getAuthorEmployeeId() != null
+        && !commentParticipantSubsetRepository.existsByBacklogItemIdAndEmployeeId(
+            command.getBacklogItemId(), command.getAuthorEmployeeId())) {
+      commentParticipantSubsetRepository.save(
+          CommentParticipantSubset.of(
+              snowflakeIdGenerator.nextIdValue(),
+              command.getBacklogItemId(),
+              command.getAuthorEmployeeId(),
+              command.getAuthorName(),
+              authorEmail,
+              LocalDateTime.now(clock)));
+    }
   }
 }
