@@ -21,6 +21,7 @@ class BacklogItemQueryController {
   private final BacklogHierarchyQueryService backlogHierarchyQueryService;
   private final AcceptanceCriterionQueryService acceptanceCriterionQueryService;
   private final BacklogItemChangeHistoryQueryService changeHistoryQueryService;
+  private final BacklogItemRelationQueryService backlogItemRelationQueryService;
 
   BacklogItemQueryController(
       BacklogItemQueryService backlogItemQueryService,
@@ -28,13 +29,15 @@ class BacklogItemQueryController {
       BacklogItemDependencyQueryService backlogItemDependencyQueryService,
       BacklogHierarchyQueryService backlogHierarchyQueryService,
       AcceptanceCriterionQueryService acceptanceCriterionQueryService,
-      BacklogItemChangeHistoryQueryService changeHistoryQueryService) {
+      BacklogItemChangeHistoryQueryService changeHistoryQueryService,
+      BacklogItemRelationQueryService backlogItemRelationQueryService) {
     this.backlogItemQueryService = backlogItemQueryService;
     this.backlogItemResponseConverter = backlogItemResponseConverter;
     this.backlogItemDependencyQueryService = backlogItemDependencyQueryService;
     this.backlogHierarchyQueryService = backlogHierarchyQueryService;
     this.acceptanceCriterionQueryService = acceptanceCriterionQueryService;
     this.changeHistoryQueryService = changeHistoryQueryService;
+    this.backlogItemRelationQueryService = backlogItemRelationQueryService;
   }
 
   @GetMapping("/api/v1/scrum-teams/{scrumTeamId}/backlog-items")
@@ -124,6 +127,12 @@ class BacklogItemQueryController {
   BacklogItemDependenciesResponse getDependencies(@PathVariable String backlogItemId) {
     SnowflakeId id = idOf(backlogItemId);
     return backlogItemDependencyQueryService.getDependencies(id);
+  }
+
+  @GetMapping("/api/v1/backlog-items/{backlogItemId}/relations")
+  @Transactional(readOnly = true)
+  BacklogItemRelationsResponse getRelations(@PathVariable String backlogItemId) {
+    return backlogItemRelationQueryService.getRelations(idOf(backlogItemId));
   }
 
   @GetMapping("/api/v1/backlog-items/{backlogItemId}/hierarchy")

@@ -39,6 +39,9 @@ class BacklogItemCommandController {
   private final RegisterBusinessRuleCommandService registerBusinessRuleCommandService;
   private final DefineAcceptanceCriterionCommandService defineAcceptanceCriterionCommandService;
   private final CompleteBacklogRefinementCommandService completeBacklogRefinementCommandService;
+  private final AddBacklogItemRelationCommandService addBacklogItemRelationCommandService;
+  private final RemoveBacklogItemRelationCommandService removeBacklogItemRelationCommandService;
+  private final BacklogItemRelationQueryService backlogItemRelationQueryService;
 
   BacklogItemCommandController(
       CreateBacklogItemCommandService createBacklogItemCommandService,
@@ -62,7 +65,10 @@ class BacklogItemCommandController {
       BacklogHierarchyQueryService backlogHierarchyQueryService,
       RegisterBusinessRuleCommandService registerBusinessRuleCommandService,
       DefineAcceptanceCriterionCommandService defineAcceptanceCriterionCommandService,
-      CompleteBacklogRefinementCommandService completeBacklogRefinementCommandService) {
+      CompleteBacklogRefinementCommandService completeBacklogRefinementCommandService,
+      AddBacklogItemRelationCommandService addBacklogItemRelationCommandService,
+      RemoveBacklogItemRelationCommandService removeBacklogItemRelationCommandService,
+      BacklogItemRelationQueryService backlogItemRelationQueryService) {
     this.createBacklogItemCommandService = createBacklogItemCommandService;
     this.updateBacklogItemCommandService = updateBacklogItemCommandService;
     this.changeBacklogItemStatusCommandService = changeBacklogItemStatusCommandService;
@@ -85,6 +91,9 @@ class BacklogItemCommandController {
     this.registerBusinessRuleCommandService = registerBusinessRuleCommandService;
     this.defineAcceptanceCriterionCommandService = defineAcceptanceCriterionCommandService;
     this.completeBacklogRefinementCommandService = completeBacklogRefinementCommandService;
+    this.addBacklogItemRelationCommandService = addBacklogItemRelationCommandService;
+    this.removeBacklogItemRelationCommandService = removeBacklogItemRelationCommandService;
+    this.backlogItemRelationQueryService = backlogItemRelationQueryService;
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/attachments")
@@ -360,6 +369,37 @@ class BacklogItemCommandController {
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
     return ResponseEntity.ok(backlogItemDependencyQueryService.getDependencies(id));
+  }
+
+  @PostMapping("/api/v1/backlog-items/{backlogItemId}/relations")
+  ResponseEntity<BacklogItemRelationsResponse> addRelation(
+      @PathVariable String backlogItemId,
+      @Valid @RequestBody AddBacklogItemRelationRequest request) {
+    SnowflakeId id = idOf(backlogItemId);
+    addBacklogItemRelationCommandService.execute(
+        AddBacklogItemRelationCommand.builder()
+            .sourceItemId(id)
+            .targetItemId(idOf(request.getTargetItemId()))
+            .relationType(request.getRelationType())
+            .description(request.getDescription())
+            .actorEmployeeId(request.getActorEmployeeId())
+            .build());
+    return ResponseEntity.ok(backlogItemRelationQueryService.getRelations(id));
+  }
+
+  @DeleteMapping("/api/v1/backlog-items/{backlogItemId}/relations/{relationId}")
+  ResponseEntity<BacklogItemRelationsResponse> removeRelation(
+      @PathVariable String backlogItemId,
+      @PathVariable String relationId,
+      @Valid @RequestBody RemoveBacklogItemRelationRequest request) {
+    SnowflakeId id = idOf(backlogItemId);
+    removeBacklogItemRelationCommandService.execute(
+        RemoveBacklogItemRelationCommand.builder()
+            .backlogItemId(id)
+            .relationId(idOf(relationId))
+            .actorEmployeeId(request.getActorEmployeeId())
+            .build());
+    return ResponseEntity.ok(backlogItemRelationQueryService.getRelations(id));
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/business-rule")
