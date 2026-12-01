@@ -581,6 +581,72 @@ describe('BacklogItemDetail', () => {
       });
     });
 
+    it('メンション候補として自分以外のチームメンバーが表示される（UC-BL-017）', async () => {
+      (backlogItemService.getComments as jest.Mock).mockResolvedValue([]);
+
+      renderBacklogItemDetail();
+
+      // チームメンバー emp-2 がメンション候補に出る
+      const mentionCheckbox = await screen.findByRole('checkbox', { name: /emp-2/ });
+      expect(mentionCheckbox).toBeInTheDocument();
+      // 自分（emp-1）は候補に出ない
+      expect(screen.queryByRole('checkbox', { name: /emp-1/ })).not.toBeInTheDocument();
+    });
+
+    it('メンション先を選択してコメントを送信したとき、mentionedEmployeeIdsが送信される（UC-BL-017）', async () => {
+      const user = userEvent.setup();
+      (backlogItemService.getComments as jest.Mock).mockResolvedValue([]);
+      (backlogItemService.addComment as jest.Mock).mockResolvedValue({
+        ...mockRootComment,
+        id: 'comment-new',
+        body: 'メンション付きコメント',
+      });
+
+      renderBacklogItemDetail();
+
+      const commentTextarea = await waitFor(() => screen.getByTestId('comment-textarea'));
+      const textarea = commentTextarea.querySelector('textarea')!;
+      await user.type(textarea, 'メンション付きコメント');
+
+      const mentionCheckbox = await screen.findByRole('checkbox', { name: /emp-2/ });
+      await user.click(mentionCheckbox);
+
+      const submitButton = screen.getByRole('button', { name: /コメントを送信/i });
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(backlogItemService.addComment).toHaveBeenCalledWith('item-100', expect.objectContaining({
+          body: 'メンション付きコメント',
+          mentionedEmployeeIds: ['emp-2'],
+        }));
+      });
+    });
+
+    it('メンション先を選択せずにコメントを送信したとき、mentionedEmployeeIdsは含まれない（UC-BL-017）', async () => {
+      const user = userEvent.setup();
+      (backlogItemService.getComments as jest.Mock).mockResolvedValue([]);
+      (backlogItemService.addComment as jest.Mock).mockResolvedValue({
+        ...mockRootComment,
+        id: 'comment-new',
+        body: '通常のコメント',
+      });
+
+      renderBacklogItemDetail();
+
+      const commentTextarea = await waitFor(() => screen.getByTestId('comment-textarea'));
+      const textarea = commentTextarea.querySelector('textarea')!;
+      await user.type(textarea, '通常のコメント');
+
+      const submitButton = screen.getByRole('button', { name: /コメントを送信/i });
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(backlogItemService.addComment).toHaveBeenCalledTimes(1);
+      });
+      const request = (backlogItemService.addComment as jest.Mock).mock.calls[0][1];
+      expect(request.mentionedEmployeeIds).toBeUndefined();
+    });
+
     it('子返信がないコメントの編集ボタンをクリックしたとき、編集モードになる', async () => {
       const user = userEvent.setup();
       const mockCommentNoReplies = {
