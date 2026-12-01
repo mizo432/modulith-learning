@@ -42,6 +42,7 @@ class BacklogItemResponseConverter {
         .businessRuleContent(backlogItem.getBusinessRuleContent())
         .businessRuleException(backlogItem.getBusinessRuleException())
         .businessRuleAcceptanceCriteria(backlogItem.getBusinessRuleAcceptanceCriteria())
+        .refinedAt(backlogItem.getRefinedAt())
         .createdAt(backlogItem.getCreatedAt())
         .updatedAt(backlogItem.getUpdatedAt())
         .dependencyCount(dependencySummary.dependencyCount())

@@ -384,11 +384,17 @@ public class BacklogItem {
   /**
    * リファインメントを完了します（UC-BL-018）。
    *
-   * <p>完了の記録は {@link #completeRefinement} の実装で行います（本メソッドはテスト先行のための骨格）。
+   * <p>リファインメント完了日時を記録します。既に完了している場合も、
+   * 新しい日時で上書きします（リファインメントは反復して行う作業のため）。
+   * 完了できる主体の判定は呼び出し側（コマンドサービス）がサブセットの保持する
+   * メンバー情報と照合して事前に行います。
    *
    * @param now 完了日時
    */
-  public void completeRefinement(@NonNull LocalDateTime now) {}
+  public void completeRefinement(@NonNull LocalDateTime now) {
+    this.refinedAt = now;
+    this.updatedAt = now;
+  }
 
   /**
    * Valueの範囲を検証します。

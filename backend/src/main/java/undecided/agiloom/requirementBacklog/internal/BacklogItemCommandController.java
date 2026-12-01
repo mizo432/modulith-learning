@@ -38,6 +38,7 @@ class BacklogItemCommandController {
   private final BacklogHierarchyQueryService backlogHierarchyQueryService;
   private final RegisterBusinessRuleCommandService registerBusinessRuleCommandService;
   private final DefineAcceptanceCriterionCommandService defineAcceptanceCriterionCommandService;
+  private final CompleteBacklogRefinementCommandService completeBacklogRefinementCommandService;
 
   BacklogItemCommandController(
       CreateBacklogItemCommandService createBacklogItemCommandService,
@@ -60,7 +61,8 @@ class BacklogItemCommandController {
       RemoveBacklogHierarchyCommandService removeBacklogHierarchyCommandService,
       BacklogHierarchyQueryService backlogHierarchyQueryService,
       RegisterBusinessRuleCommandService registerBusinessRuleCommandService,
-      DefineAcceptanceCriterionCommandService defineAcceptanceCriterionCommandService) {
+      DefineAcceptanceCriterionCommandService defineAcceptanceCriterionCommandService,
+      CompleteBacklogRefinementCommandService completeBacklogRefinementCommandService) {
     this.createBacklogItemCommandService = createBacklogItemCommandService;
     this.updateBacklogItemCommandService = updateBacklogItemCommandService;
     this.changeBacklogItemStatusCommandService = changeBacklogItemStatusCommandService;
@@ -82,6 +84,7 @@ class BacklogItemCommandController {
     this.backlogHierarchyQueryService = backlogHierarchyQueryService;
     this.registerBusinessRuleCommandService = registerBusinessRuleCommandService;
     this.defineAcceptanceCriterionCommandService = defineAcceptanceCriterionCommandService;
+    this.completeBacklogRefinementCommandService = completeBacklogRefinementCommandService;
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/attachments")
@@ -391,6 +394,19 @@ class BacklogItemCommandController {
                 .build());
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(AcceptanceCriterionResponse.from(criterion));
+  }
+
+  @PostMapping("/api/v1/backlog-items/{backlogItemId}/refinement")
+  ResponseEntity<BacklogItemResponse> completeRefinement(
+      @PathVariable String backlogItemId,
+      @Valid @RequestBody CompleteBacklogRefinementRequest request) {
+    BacklogItem item =
+        completeBacklogRefinementCommandService.execute(
+            CompleteBacklogRefinementCommand.builder()
+                .backlogItemId(SnowflakeId.of(Long.parseLong(backlogItemId)))
+                .actorEmployeeId(request.getActorEmployeeId())
+                .build());
+    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(item));
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/hierarchy/children")
