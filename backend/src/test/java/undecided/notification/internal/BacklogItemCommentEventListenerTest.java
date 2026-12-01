@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -21,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemCommentAdded;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemCommentDeleted;
+import undecided.agiloom.requirementBacklog.spi.MentionNotificationSent;
 import undecided.notification.spi.NotificationEntity;
 import undecided.notification.spi.NotificationType;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -65,6 +68,9 @@ class BacklogItemCommentEventListenerTest {
   private EmailNotificationService emailNotificationService;
 
   @Mock
+  private NotificationEmployeeEmailSubsetRepository emailSubsetRepository;
+
+  @Mock
   private SnowflakeIdGenerator snowflakeIdGenerator;
 
   private BacklogItemCommentEventListener listener;
@@ -76,6 +82,7 @@ class BacklogItemCommentEventListenerTest {
             notificationRepository,
             commentParticipantSubsetRepository,
             emailNotificationService,
+            emailSubsetRepository,
             snowflakeIdGenerator, Clock.systemDefaultZone());
   }
 
@@ -276,4 +283,86 @@ class BacklogItemCommentEventListenerTest {
       assertThat(saved.getType()).isEqualTo(NotificationType.COMMENT_DELETED);
     }
   }
+
+  @Nested
+  @DisplayName("メンション通知イベントのテスト")
+  class MentionEventTest {
+
+    private MentionNotificationSent mentionEvent(List<SnowflakeId> mentionedIds) {
+      return new MentionNotificationSent(
+          ITEM_ID, COMMENT_ID, ACTOR_ID, "Actor", mentionedIds, LocalDateTime.now());
+    }
+
+    @Test
+    @DisplayName("メンション通知イベントを受信したとき、メンション先ごとに種別MENTIONの通知が作成される")
+    void shouldCreateMentionNotificationsForEachRecipient() {
+      when(snowflakeIdGenerator.nextIdValue()).thenReturn(NOTIFICATION_ID);
+
+      listener.onMentionNotificationSent(mentionEvent(List.of(PARTICIPANT_1_ID, PARTICIPANT_2_ID)));
+
+      ArgumentCaptor<NotificationEntity> captor = ArgumentCaptor.forClass(NotificationEntity.class);
+      verify(notificationRepository, org.mockito.Mockito.times(2)).save(captor.capture());
+      assertThat(captor.getAllValues())
+          .extracting(NotificationEntity::getRecipientId)
+          .containsExactlyInAnyOrder(PARTICIPANT_1_ID, PARTICIPANT_2_ID);
+      assertThat(captor.getAllValues())
+          .allSatisfy(n -> assertThat(n.getType()).isEqualTo(NotificationType.MENTION));
+      assertThat(captor.getAllValues().get(0).getTitle()).isEqualTo("メンションされました");
+      assertThat(captor.getAllValues().get(0).getCommentId()).isEqualTo(COMMENT_ID);
+      assertThat(captor.getAllValues().get(0).getIsRead()).isFalse();
+    }
+
+    @Test
+    @DisplayName("メンション先に投稿者本人が含まれるとき、その宛先の通知は作成されない")
+    void shouldSkipAuthorWhenMentioned() {
+      when(snowflakeIdGenerator.nextIdValue()).thenReturn(NOTIFICATION_ID);
+
+      listener.onMentionNotificationSent(mentionEvent(List.of(ACTOR_ID, PARTICIPANT_1_ID)));
+
+      ArgumentCaptor<NotificationEntity> captor = ArgumentCaptor.forClass(NotificationEntity.class);
+      verify(notificationRepository).save(captor.capture());
+      assertThat(captor.getValue().getRecipientId()).isEqualTo(PARTICIPANT_1_ID);
+    }
+
+    @Test
+    @DisplayName("宛先のメールアドレスがサブセットにあるとき、メールが送信される")
+    void shouldSendEmailWhenEmailSubsetExists() {
+      when(snowflakeIdGenerator.nextIdValue()).thenReturn(NOTIFICATION_ID);
+      NotificationEmployeeEmailSubset subset =
+          NotificationEmployeeEmailSubset.from(
+              new BacklogItemCommentAdded(
+                  ITEM_ID,
+                  COMMENT_ID,
+                  PARTICIPANT_1_ID,
+                  "Participant1",
+                  "participant1@example.com",
+                  LocalDateTime.now()));
+      when(emailSubsetRepository.findById(PARTICIPANT_1_ID)).thenReturn(Optional.of(subset));
+
+      listener.onMentionNotificationSent(mentionEvent(List.of(PARTICIPANT_1_ID)));
+
+      verify(notificationRepository).save(any(NotificationEntity.class));
+      verify(emailNotificationService)
+          .sendAsync(
+              org.mockito.ArgumentMatchers.eq("participant1@example.com"),
+              org.mockito.ArgumentMatchers.anyString(),
+              org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    @DisplayName("宛先のメールアドレスがサブセットにないとき、通知は作成されるがメールは送信されない")
+    void shouldNotSendEmailWhenEmailSubsetMissing() {
+      when(snowflakeIdGenerator.nextIdValue()).thenReturn(NOTIFICATION_ID);
+
+      listener.onMentionNotificationSent(mentionEvent(List.of(PARTICIPANT_1_ID)));
+
+      verify(notificationRepository).save(any(NotificationEntity.class));
+      verify(emailNotificationService, never())
+          .sendAsync(
+              org.mockito.ArgumentMatchers.anyString(),
+              org.mockito.ArgumentMatchers.anyString(),
+              org.mockito.ArgumentMatchers.anyString());
+    }
+  }
 }
+
