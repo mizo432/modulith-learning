@@ -56,6 +56,7 @@ import BusinessRuleSection from './BusinessRuleSection';
 import AcceptanceCriterionSection from './AcceptanceCriterionSection';
 import RefinementSection from './RefinementSection';
 import ChangeHistorySection from './ChangeHistorySection';
+import BacklogItemRelationSection from './BacklogItemRelationSection';
 
 const REFRESH_INTERVAL = 30000; // 30秒
 
@@ -1104,6 +1105,16 @@ const BacklogItemDetail: React.FC = () => {
 
         {/* 変更履歴セクション（Issue #824、UC-BL-020）：ステータス変更とスプリント割当変更の履歴を表示 */}
         <ChangeHistorySection backlogItemId={backlogItemId ?? ''} />
+
+        {/* 要求の関連セクション（Issue #825、UC-BL-021）：関連を両方向で表示し、編集はチームメンバー */}
+        <BacklogItemRelationSection
+          backlogItemId={backlogItemId ?? ''}
+          teamItems={teamItems}
+          actorEmployeeId={auth.employeeId ?? null}
+          canEdit={isTeamMember}
+          onSuccess={handleSectionSuccess}
+          onError={handleSectionError}
+        />
 
         <ItemMetaLine item={item} />
       </Paper>
