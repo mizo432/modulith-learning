@@ -28,6 +28,12 @@ export interface BacklogItem {
   dependencyCount?: number;
   /** 依存先がすべて完了しているか（Issue #542）。 */
   dependenciesSatisfied?: boolean;
+  /** 業務ルールの内容（UC-BL-014）。未登録の場合は null。 */
+  businessRuleContent?: string | null;
+  /** 業務ルールの例外（UC-BL-014）。 */
+  businessRuleException?: string | null;
+  /** 業務ルールの受入条件（UC-BL-014）。 */
+  businessRuleAcceptanceCriteria?: string | null;
 }
 
 export interface BacklogItemAttachment {
@@ -136,6 +142,14 @@ export interface SplitBacklogItemResponse {
   children: BacklogItem[];
 }
 
+/** 業務ルール登録リクエスト（UC-BL-014） */
+export interface RegisterBusinessRuleRequest {
+  content: string;
+  exception?: string;
+  acceptanceCriteria?: string;
+  actorEmployeeId: string;
+}
+
 const backlogItemService = {
   async getBacklogItemsByTeam(
     scrumTeamId: string,
@@ -149,6 +163,18 @@ const backlogItemService = {
 
   async getBacklogItem(backlogItemId: string): Promise<BacklogItem> {
     const response = await api.get(`/v1/backlog-items/${backlogItemId}`);
+    return response.data;
+  },
+
+  /** 業務ルールを登録する（UC-BL-014） */
+  async registerBusinessRule(
+    backlogItemId: string,
+    request: RegisterBusinessRuleRequest,
+  ): Promise<BacklogItem> {
+    const response = await api.post(
+      `/v1/backlog-items/${backlogItemId}/business-rule`,
+      request,
+    );
     return response.data;
   },
 

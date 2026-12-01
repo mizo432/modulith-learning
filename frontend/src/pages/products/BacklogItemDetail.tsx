@@ -50,6 +50,7 @@ import {useAuth} from '../../contexts/AuthContext';
 import {useToast} from '../../contexts/ToastContext';
 import {MarkdownComment} from '../../components/MarkdownComment';
 import BacklogHierarchySection from './BacklogHierarchySection';
+import BusinessRuleSection from './BusinessRuleSection';
 
 const REFRESH_INTERVAL = 30000; // 30秒
 
@@ -1062,6 +1063,19 @@ const BacklogItemDetail: React.FC = () => {
           teamItems={teamItems}
           actorEmployeeId={auth.employeeId ?? null}
           canEdit={isTeamMember}
+          onSuccess={handleSectionSuccess}
+          onError={handleSectionError}
+        />
+
+        {/* 業務ルールセクション（Issue #820、UC-BL-014）：登録済みルールを表示し、登録はチームメンバー */}
+        <BusinessRuleSection
+          backlogItemId={backlogItemId ?? ''}
+          businessRuleContent={item.businessRuleContent}
+          businessRuleException={item.businessRuleException}
+          businessRuleAcceptanceCriteria={item.businessRuleAcceptanceCriteria}
+          actorEmployeeId={auth.employeeId ?? null}
+          canEdit={isTeamMember}
+          onRegistered={(updated) => setItem(updated)}
           onSuccess={handleSectionSuccess}
           onError={handleSectionError}
         />
