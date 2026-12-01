@@ -102,35 +102,64 @@ public class BacklogItemCommentEventListener {
     Set<NotificationCommentParticipantSubset> participants =
         commentParticipantSubsetRepository.findByBacklogItemId(backlogItemId);
 
+    String title = buildTitle(type);
+    String content = buildContent(type, authorName);
+
     for (NotificationCommentParticipantSubset participant : participants) {
       // 操作者自身には通知しない
       if (participant.getEmployeeId().equals(actorEmployeeId)) {
         continue;
       }
 
-      String title = buildTitle(type);
-      String content = buildContent(type, authorName);
+      saveNotificationAndEmail(
+          participant.getEmployeeId(),
+          participant.getEmployeeEmail(),
+          backlogItemId,
+          commentId,
+          type,
+          title,
+          content);
+    }
+  }
 
-      NotificationEntity notification =
-          NotificationEntity.builder()
-              .id(snowflakeIdGenerator.nextIdValue())
-              .recipientId(participant.getEmployeeId())
-              .backlogItemId(backlogItemId)
-              .commentId(commentId)
-              .title(title)
-              .content(content)
-              .type(type)
-              .createdAt(LocalDateTime.now(clock))
-              .updatedAt(LocalDateTime.now(clock))
-              .build();
+  /**
+   * 通知レコードを作成して保存し、メールアドレスがあればメールを送信します。
+   *
+   * @param recipientId 通知先の従業員ID
+   * @param employeeEmail 通知先のメールアドレス（nullまたは空の場合はメールを送信しない）
+   * @param backlogItemId バックログアイテムID
+   * @param commentId コメントID
+   * @param type 通知タイプ
+   * @param title 通知タイトル
+   * @param content 通知本文
+   */
+  private void saveNotificationAndEmail(
+      SnowflakeId recipientId,
+      String employeeEmail,
+      SnowflakeId backlogItemId,
+      SnowflakeId commentId,
+      NotificationType type,
+      String title,
+      String content) {
+    LocalDateTime now = LocalDateTime.now(clock);
+    NotificationEntity notification =
+        NotificationEntity.builder()
+            .id(snowflakeIdGenerator.nextIdValue())
+            .recipientId(recipientId)
+            .backlogItemId(backlogItemId)
+            .commentId(commentId)
+            .title(title)
+            .content(content)
+            .type(type)
+            .createdAt(now)
+            .updatedAt(now)
+            .build();
 
-      notificationRepository.save(notification);
+    notificationRepository.save(notification);
 
-      // メール送信は非同期で、失敗しても通知レコードは残す
-      String employeeEmail = participant.getEmployeeEmail();
-      if (employeeEmail != null && !employeeEmail.isEmpty()) {
-        emailNotificationService.sendAsync(employeeEmail, title, content);
-      }
+    // メール送信は非同期で、失敗しても通知レコードは残す
+    if (employeeEmail != null && !employeeEmail.isEmpty()) {
+      emailNotificationService.sendAsync(employeeEmail, title, content);
     }
   }
 

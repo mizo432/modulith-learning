@@ -103,18 +103,7 @@ class AddBacklogItemCommentCommandService {
 
     BacklogItemComment saved = backlogItemCommentRepository.save(comment);
 
-    // コメント参加者として記録（重複防止）
-    if (command.getAuthorEmployeeId() != null
-        && !commentParticipantSubsetRepository.existsByBacklogItemIdAndEmployeeId(
-            command.getBacklogItemId(), command.getAuthorEmployeeId())) {
-      commentParticipantSubsetRepository.save(
-          CommentParticipantSubset.of(
-              snowflakeIdGenerator.nextIdValue(),
-              command.getBacklogItemId(),
-              command.getAuthorEmployeeId(),
-              command.getAuthorName(),
-              authorEmail, LocalDateTime.now(clock)));
-    }
+    recordParticipantIfAbsent(command, authorEmail);
 
     // コメント追加イベントを発行
     eventPublisher.publishEvent(
@@ -127,5 +116,21 @@ class AddBacklogItemCommentCommandService {
             LocalDateTime.now(clock)));
 
     return saved.getId();
+  }
+
+  /** コメント投稿者をコメント参加者として記録します（未記録の場合のみ）。 */
+  private void recordParticipantIfAbsent(AddBacklogItemCommentCommand command, String authorEmail) {
+    if (command.getAuthorEmployeeId() != null
+        && !commentParticipantSubsetRepository.existsByBacklogItemIdAndEmployeeId(
+            command.getBacklogItemId(), command.getAuthorEmployeeId())) {
+      commentParticipantSubsetRepository.save(
+          CommentParticipantSubset.of(
+              snowflakeIdGenerator.nextIdValue(),
+              command.getBacklogItemId(),
+              command.getAuthorEmployeeId(),
+              command.getAuthorName(),
+              authorEmail,
+              LocalDateTime.now(clock)));
+    }
   }
 }
