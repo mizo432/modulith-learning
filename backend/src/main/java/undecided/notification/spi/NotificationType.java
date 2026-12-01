@@ -12,6 +12,9 @@ public enum NotificationType {
   /** コメントが削除された通知 */
   COMMENT_DELETED,
 
+  /** メンションされた通知 */
+  MENTION,
+
   /** バックログアイテムが分割された通知 */
   BACKLOG_ITEM_SPLIT,
 

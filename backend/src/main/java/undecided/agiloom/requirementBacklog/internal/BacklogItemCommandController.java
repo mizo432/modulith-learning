@@ -255,6 +255,7 @@ class BacklogItemCommandController {
                 .authorName(request.getAuthorName())
                 .body(request.getBody())
                 .parentCommentId(request.getParentCommentId())
+                .mentionedEmployeeIds(request.getMentionedEmployeeIds())
                 .build());
     BacklogItemComment comment =
         backlogItemQueryService
