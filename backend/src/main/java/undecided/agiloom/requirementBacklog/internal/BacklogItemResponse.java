@@ -30,6 +30,9 @@ class BacklogItemResponse {
   private QualityCategory qualityCategory;
   private String qualityCategoryLabel;
   private Integer storyPoint;
+  private String businessRuleContent;
+  private String businessRuleException;
+  private String businessRuleAcceptanceCriteria;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
   private List<BacklogItemAttachmentResponse> attachments;

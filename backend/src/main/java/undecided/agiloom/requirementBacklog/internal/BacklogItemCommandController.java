@@ -34,6 +34,7 @@ class BacklogItemCommandController {
   private final SetBacklogHierarchyCommandService setBacklogHierarchyCommandService;
   private final RemoveBacklogHierarchyCommandService removeBacklogHierarchyCommandService;
   private final BacklogHierarchyQueryService backlogHierarchyQueryService;
+  private final RegisterBusinessRuleCommandService registerBusinessRuleCommandService;
 
   BacklogItemCommandController(
       CreateBacklogItemCommandService createBacklogItemCommandService,
@@ -54,7 +55,8 @@ class BacklogItemCommandController {
       BacklogItemDependencyQueryService backlogItemDependencyQueryService,
       SetBacklogHierarchyCommandService setBacklogHierarchyCommandService,
       RemoveBacklogHierarchyCommandService removeBacklogHierarchyCommandService,
-      BacklogHierarchyQueryService backlogHierarchyQueryService) {
+      BacklogHierarchyQueryService backlogHierarchyQueryService,
+      RegisterBusinessRuleCommandService registerBusinessRuleCommandService) {
     this.createBacklogItemCommandService = createBacklogItemCommandService;
     this.updateBacklogItemCommandService = updateBacklogItemCommandService;
     this.changeBacklogItemStatusCommandService = changeBacklogItemStatusCommandService;
@@ -74,6 +76,7 @@ class BacklogItemCommandController {
     this.setBacklogHierarchyCommandService = setBacklogHierarchyCommandService;
     this.removeBacklogHierarchyCommandService = removeBacklogHierarchyCommandService;
     this.backlogHierarchyQueryService = backlogHierarchyQueryService;
+    this.registerBusinessRuleCommandService = registerBusinessRuleCommandService;
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/attachments")
@@ -349,6 +352,22 @@ class BacklogItemCommandController {
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
     return ResponseEntity.ok(backlogItemDependencyQueryService.getDependencies(id));
+  }
+
+  @PostMapping("/api/v1/backlog-items/{backlogItemId}/business-rule")
+  ResponseEntity<BacklogItemResponse> registerBusinessRule(
+      @PathVariable String backlogItemId,
+      @Valid @RequestBody RegisterBusinessRuleRequest request) {
+    BacklogItem item =
+        registerBusinessRuleCommandService.execute(
+            RegisterBusinessRuleCommand.builder()
+                .backlogItemId(SnowflakeId.of(Long.parseLong(backlogItemId)))
+                .content(request.getContent())
+                .exception(request.getException())
+                .acceptanceCriteria(request.getAcceptanceCriteria())
+                .actorEmployeeId(request.getActorEmployeeId())
+                .build());
+    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(item));
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/hierarchy/children")
