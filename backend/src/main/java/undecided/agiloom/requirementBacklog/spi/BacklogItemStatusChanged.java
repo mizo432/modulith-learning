@@ -6,9 +6,10 @@ import undecided.supporting.snowflake.SnowflakeId;
 /**
  * バックログアイテムの状態遷移イベント。
  *
- * <p>ロングタームイベントパターンにより、状態遷移の履歴はこのイベントで担保します。
- * Spring Modulith のイベント発行ログ（JDBC）に永続化されるため、
- * 専用の監査ログは持ちません（Issue #572 の決定）。
+ * <p>状態遷移の履歴は、requirementBacklog の BacklogItemChangeHistoryEventListener が
+ * このイベントを受けて変更履歴テーブルへ記録することで担保します（Issue #824）。
+ * Issue #572 では Spring Modulith のイベント発行ログ（JDBC）で担保する決定でしたが、
+ * 本イベントにはリスナーが無く発行ログに行が作られないため、方式を変更しました。
  * 他事業領域が状態を必要とする場合は、このイベントを受けて自領域のサブセットを保持します。
  *
  * @param backlogItemId バックログアイテムID

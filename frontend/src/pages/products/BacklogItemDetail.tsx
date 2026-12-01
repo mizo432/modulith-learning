@@ -55,6 +55,7 @@ import BacklogHierarchySection from './BacklogHierarchySection';
 import BusinessRuleSection from './BusinessRuleSection';
 import AcceptanceCriterionSection from './AcceptanceCriterionSection';
 import RefinementSection from './RefinementSection';
+import ChangeHistorySection from './ChangeHistorySection';
 
 const REFRESH_INTERVAL = 30000; // 30秒
 
@@ -1100,6 +1101,9 @@ const BacklogItemDetail: React.FC = () => {
           onSuccess={handleSectionSuccess}
           onError={handleSectionError}
         />
+
+        {/* 変更履歴セクション（Issue #824、UC-BL-020）：ステータス変更とスプリント割当変更の履歴を表示 */}
+        <ChangeHistorySection backlogItemId={backlogItemId ?? ''} />
 
         <ItemMetaLine item={item} />
       </Paper>
