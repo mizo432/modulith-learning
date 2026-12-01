@@ -4,6 +4,7 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   Dialog,
   DialogActions,
@@ -12,6 +13,7 @@ import {
   Divider,
   FormControl,
   FormControlLabel,
+  FormGroup,
   IconButton,
   InputLabel,
   List,
@@ -105,6 +107,7 @@ const BacklogItemDetail: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [commentBody, setCommentBody] = useState('');
+  const [selectedMentionIds, setSelectedMentionIds] = useState<string[]>([]);
   const [commentAuthorName, setCommentAuthorName] = useState(
     auth.username ?? '',
   );
@@ -311,8 +314,18 @@ const BacklogItemDetail: React.FC = () => {
   const shouldSkipRefresh = isCommentInputActive || (valueInput !== null && item?.value !== valueInput) || isEditingStoryPoint;
   useAutoRefresh(load, REFRESH_INTERVAL, shouldSkipRefresh, isVisible);
 
+  const mentionCandidates = (team?.memberEmployeeIds ?? []).filter(
+    (memberId) => memberId !== auth.employeeId,
+  );
+
+  const toggleMention = (employeeId: string) => {
+    setSelectedMentionIds((prev) =>
+      prev.includes(employeeId) ? prev.filter((id) => id !== employeeId) : [...prev, employeeId],
+    );
+  };
+
   const buildCommentRequest = (parentCommentId?: string) => {
-    const request: { authorName: string; body: string; parentCommentId?: string; authorEmployeeId?: string } = {
+    const request: { authorName: string; body: string; parentCommentId?: string; authorEmployeeId?: string; mentionedEmployeeIds?: string[] } = {
       authorName: commentAuthorName,
       body: parentCommentId ? replyBody : commentBody,
     };
@@ -320,6 +333,9 @@ const BacklogItemDetail: React.FC = () => {
       request.parentCommentId = parentCommentId;
     } else {
       request.authorEmployeeId = auth.employeeId ?? undefined;
+      if (selectedMentionIds.length > 0) {
+        request.mentionedEmployeeIds = [...selectedMentionIds];
+      }
     }
     return request;
   };
@@ -330,6 +346,7 @@ const BacklogItemDetail: React.FC = () => {
       setReplyingTo(null);
     } else {
       setCommentBody('');
+      setSelectedMentionIds([]);
     }
   };
 
@@ -1211,6 +1228,9 @@ const BacklogItemDetail: React.FC = () => {
           onAuthorNameChange={setCommentAuthorName}
           body={commentBody}
           onBodyChange={setCommentBody}
+          mentionCandidates={mentionCandidates}
+          selectedMentions={selectedMentionIds}
+          onToggleMention={toggleMention}
           onSubmit={() => handleAddComment()}
         />
       </Paper>
@@ -1225,8 +1245,11 @@ const CommentForm: React.FC<{
   onAuthorNameChange: (value: string) => void;
   body: string;
   onBodyChange: (value: string) => void;
+  mentionCandidates: string[];
+  selectedMentions: string[];
+  onToggleMention: (employeeId: string) => void;
   onSubmit: () => void;
-}> = ({authorName, onAuthorNameChange, body, onBodyChange, onSubmit}) => (
+}> = ({authorName, onAuthorNameChange, body, onBodyChange, mentionCandidates, selectedMentions, onToggleMention, onSubmit}) => (
   <Box sx={{mt: 2}}>
     <TextField
       label="投稿者名"
@@ -1247,6 +1270,27 @@ const CommentForm: React.FC<{
       onChange={(e) => onBodyChange(e.target.value)}
       data-testid="comment-textarea"
     />
+    {mentionCandidates.length > 0 && (
+      <Box sx={{mt: 1}}>
+        <Typography variant="body2" sx={{mb: 0.5}}>
+          メンション先
+        </Typography>
+        <FormGroup row>
+          {mentionCandidates.map((memberId) => (
+            <FormControlLabel
+              key={memberId}
+              control={
+                <Checkbox
+                  checked={selectedMentions.includes(memberId)}
+                  onChange={() => onToggleMention(memberId)}
+                />
+              }
+              label={memberId}
+            />
+          ))}
+        </FormGroup>
+      </Box>
+    )}
     <Button variant="contained" onClick={onSubmit} disabled={!body || !authorName}>
       コメントを送信
     </Button>

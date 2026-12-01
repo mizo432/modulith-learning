@@ -75,6 +75,8 @@ export interface AddBacklogItemCommentRequest {
   body: string;
   /** 親コメントのID（返信の場合）。 */
   parentCommentId?: string;
+  /** メンション先の従業員ID一覧（UC-BL-017）。 */
+  mentionedEmployeeIds?: string[];
 }
 
 export interface UpdateBacklogItemRequest {
