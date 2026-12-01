@@ -172,6 +172,22 @@ export interface CompleteBacklogRefinementRequest {
   actorEmployeeId: string;
 }
 
+/** 変更履歴の種別（UC-BL-020） */
+export type BacklogItemChangeType = 'STATUS_CHANGE' | 'SPRINT_ASSIGNMENT';
+
+/** バックログ項目の変更履歴（UC-BL-020） */
+export interface BacklogItemChangeHistory {
+  id: string;
+  backlogItemId: string;
+  changeType: BacklogItemChangeType;
+  fromStatus?: BacklogItemStatus | null;
+  toStatus?: BacklogItemStatus | null;
+  previousSprintId?: string | null;
+  sprintId?: string | null;
+  actorEmployeeId: string;
+  occurredAt: string;
+}
+
 /** 業務ルール登録リクエスト（UC-BL-014） */
 export interface RegisterBusinessRuleRequest {
   content: string;
@@ -222,6 +238,12 @@ const backlogItemService = {
   /** 受入条件一覧を取得する（UC-BL-015） */
   async getAcceptanceCriteria(backlogItemId: string): Promise<AcceptanceCriterion[]> {
     const response = await api.get(`/v1/backlog-items/${backlogItemId}/acceptance-criteria`);
+    return response.data;
+  },
+
+  /** 変更履歴を取得する（UC-BL-020） */
+  async getChangeHistory(backlogItemId: string): Promise<BacklogItemChangeHistory[]> {
+    const response = await api.get(`/v1/backlog-items/${backlogItemId}/change-history`);
     return response.data;
   },
 
