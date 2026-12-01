@@ -37,11 +37,12 @@ import backlogItemService, {
   BacklogItemAttachment,
   BacklogItemComment,
   BacklogItemDependencies,
+  BacklogItemDependencyEntry,
   BacklogItemStatus,
 } from '../../services/backlogItemService';
 import scrumTeamService, {ScrumTeam} from '../../services/scrumTeamService';
 import sprintService from '../../services/sprintService';
-import {valueToColor, VALUE_MIN, VALUE_MAX, valueToQualityCategory, qualityCategoryToLabel, qualityCategoryToTooltip, QUALITY_CATEGORY_STYLES} from '../../utils/valueColor';
+import {valueToColor, VALUE_MIN, VALUE_MAX, valueToQualityCategory, qualityCategoryToLabel, qualityCategoryToTooltip, QUALITY_CATEGORY_STYLES, QualityCategory} from '../../utils/valueColor';
 import {STORY_POINT_VALUES, getStoryPointDescription} from '../../utils/storyPoints';
 import {useIsVisible} from '../../hooks/useIsVisible';
 import {useAutoRefresh} from '../../hooks/useAutoRefresh';
@@ -704,28 +705,12 @@ const BacklogItemDetail: React.FC = () => {
       <Paper sx={{p: 3, mb: 3}}>
         <Box sx={{display: 'flex', alignItems: 'center', gap: 2, mb: 2}}>
           <Typography variant="h5">{item.title}</Typography>
-          <Chip
-            label={item.statusLabel || STATUS_LABELS[item.status]}
-            color={STATUS_COLORS[item.status]}
-            size="small"
-          />
+          <ItemStatusChip status={item.status} statusLabel={item.statusLabel} />
           {item.qualityCategory && (
-            <Tooltip
-              title={qualityCategoryToTooltip(item.qualityCategory)}
-              arrow
-              enterDelay={300}
-            >
-              <Chip
-                label={item.qualityCategoryLabel || qualityCategoryToLabel(item.qualityCategory)}
-                size="small"
-                tabIndex={0}
-                sx={{
-                  backgroundColor: QUALITY_CATEGORY_STYLES[item.qualityCategory]?.backgroundColor,
-                  color: QUALITY_CATEGORY_STYLES[item.qualityCategory]?.color,
-                  fontWeight: 'medium',
-                }}
-              />
-            </Tooltip>
+            <QualityCategoryChip
+              category={item.qualityCategory}
+              label={item.qualityCategoryLabel}
+            />
           )}
         </Box>
         <Typography variant="body1" sx={{whiteSpace: 'pre-wrap', mb: 2}}>
@@ -781,24 +766,7 @@ const BacklogItemDetail: React.FC = () => {
               {(() => {
                 const cat = valueToQualityCategory(valueInput);
                 if (cat === null) return '―';
-                return (
-                  <Tooltip
-                    title={qualityCategoryToTooltip(cat)}
-                    arrow
-                    enterDelay={300}
-                  >
-                    <Chip
-                      label={qualityCategoryToLabel(cat)}
-                      size="small"
-                      tabIndex={0}
-                      sx={{
-                        backgroundColor: QUALITY_CATEGORY_STYLES[cat]?.backgroundColor,
-                        color: QUALITY_CATEGORY_STYLES[cat]?.color,
-                        fontWeight: 'medium',
-                      }}
-                    />
-                  </Tooltip>
-                );
+                return <QualityCategoryChip category={cat} />;
               })()}
             </Box>
           </Box>
@@ -1036,59 +1004,18 @@ const BacklogItemDetail: React.FC = () => {
           <Typography variant="body2" sx={{mt: 1}}>
             依存先
           </Typography>
-          {dependencies && dependencies.dependencies.length > 0 ? (
-            <List dense>
-              {dependencies.dependencies.map((entry) => (
-                <ListItem
-                  key={entry.backlogItemId}
-                  secondaryAction={
-                    isPoOrSm ? (
-                      <IconButton
-                        edge="end"
-                        aria-label="依存を削除"
-                        data-testid={`remove-dependency-${entry.backlogItemId}`}
-                        onClick={() => handleRemoveDependency(entry.backlogItemId)}
-                      >
-                        <DeleteIcon />
-                      </IconButton>
-                    ) : undefined
-                  }
-                >
-                  <ListItemText primary={entry.title} />
-                  <Chip
-                    label={entry.statusLabel}
-                    color={entry.satisfied ? 'success' : 'default'}
-                    size="small"
-                  />
-                </ListItem>
-              ))}
-            </List>
-          ) : (
-            <Typography variant="body2" color="text.secondary">
-              依存先はありません。
-            </Typography>
-          )}
+          <DependencyEntryList
+            entries={dependencies?.dependencies ?? []}
+            emptyText="依存先はありません。"
+            onRemove={isPoOrSm ? handleRemoveDependency : undefined}
+          />
           <Typography variant="body2" sx={{mt: 2}}>
             依存元
           </Typography>
-          {dependencies && dependencies.dependents.length > 0 ? (
-            <List dense>
-              {dependencies.dependents.map((entry) => (
-                <ListItem key={entry.backlogItemId}>
-                  <ListItemText primary={entry.title} />
-                  <Chip
-                    label={entry.statusLabel}
-                    color={entry.satisfied ? 'success' : 'default'}
-                    size="small"
-                  />
-                </ListItem>
-              ))}
-            </List>
-          ) : (
-            <Typography variant="body2" color="text.secondary">
-              依存元はありません。
-            </Typography>
-          )}
+          <DependencyEntryList
+            entries={dependencies?.dependents ?? []}
+            emptyText="依存元はありません。"
+          />
           {isPoOrSm && (
             <Box sx={{display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mt: 2}}>
               <FormControl size="small" sx={{minWidth: 240}}>
@@ -1307,6 +1234,79 @@ const BacklogItemDetail: React.FC = () => {
         </Box>
       </Paper>
     </Box>
+  );
+};
+
+/* --- 表示用サブコンポーネント（Issue #819 の Tidy First で抽出） --- */
+
+const ItemStatusChip: React.FC<{status: BacklogItemStatus; statusLabel?: string}> = ({
+  status,
+  statusLabel,
+}) => (
+  <Chip
+    label={statusLabel || STATUS_LABELS[status]}
+    color={STATUS_COLORS[status]}
+    size="small"
+  />
+);
+
+const QualityCategoryChip: React.FC<{category: QualityCategory; label?: string}> = ({
+  category,
+  label,
+}) => (
+  <Tooltip title={qualityCategoryToTooltip(category)} arrow enterDelay={300}>
+    <Chip
+      label={label || qualityCategoryToLabel(category)}
+      size="small"
+      tabIndex={0}
+      sx={{
+        backgroundColor: QUALITY_CATEGORY_STYLES[category]?.backgroundColor,
+        color: QUALITY_CATEGORY_STYLES[category]?.color,
+        fontWeight: 'medium',
+      }}
+    />
+  </Tooltip>
+);
+
+const DependencyEntryList: React.FC<{
+  entries: BacklogItemDependencyEntry[];
+  emptyText: string;
+  onRemove?: (backlogItemId: string) => void;
+}> = ({entries, emptyText, onRemove}) => {
+  if (entries.length === 0) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        {emptyText}
+      </Typography>
+    );
+  }
+  return (
+    <List dense>
+      {entries.map((entry) => (
+        <ListItem
+          key={entry.backlogItemId}
+          secondaryAction={
+            onRemove ? (
+              <IconButton
+                edge="end"
+                aria-label="依存を削除"
+                data-testid={`remove-dependency-${entry.backlogItemId}`}
+                onClick={() => onRemove(entry.backlogItemId)}
+              >
+                <DeleteIcon />
+              </IconButton>
+            ) : undefined
+          }
+        >
+          <ListItemText primary={entry.title} />
+          <Chip
+            label={entry.statusLabel}
+            color={entry.satisfied ? 'success' : 'default'}
+            size="small"
+          />
+        </ListItem>
+      ))}
+    </List>
   );
 };
 

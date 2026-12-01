@@ -90,3 +90,9 @@ BacklogItemDetail.tsx（1585行）に階層セクションを追加する前に�
 ## 見込み
 
 約3時間（2026-12-01 09:32 開始）
+
+## Tidy First 実施内容（FE着手時に確定・実施）
+BacklogItemDetail.tsx から表示部品を3件抽出した（描画結果は不変、既存テストで確認する）。
+1. ItemStatusChip: ステータスチップ（STATUS_LABELS／STATUS_COLORS の適用）
+2. QualityCategoryChip: 品質カテゴリチップ（Tooltip付き）。ヘッダーと Value セクションの2箇所で重複していた描画を統一
+3. DependencyEntryList: 依存先・依存元で重複していた一覧描画（削除ボタン付き／なし）を統一
