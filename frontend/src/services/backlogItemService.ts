@@ -34,6 +34,8 @@ export interface BacklogItem {
   businessRuleException?: string | null;
   /** 業務ルールの受入条件（UC-BL-014）。 */
   businessRuleAcceptanceCriteria?: string | null;
+  /** リファインメント完了日時（UC-BL-018）。未実施の場合は null。 */
+  refinedAt?: string | null;
 }
 
 export interface BacklogItemAttachment {
@@ -165,6 +167,11 @@ export interface DefineAcceptanceCriterionRequest {
   actorEmployeeId: string;
 }
 
+/** リファインメント完了リクエスト（UC-BL-018） */
+export interface CompleteBacklogRefinementRequest {
+  actorEmployeeId: string;
+}
+
 /** 業務ルール登録リクエスト（UC-BL-014） */
 export interface RegisterBusinessRuleRequest {
   content: string;
@@ -198,6 +205,17 @@ const backlogItemService = {
       `/v1/backlog-items/${backlogItemId}/business-rule`,
       request,
     );
+    return response.data;
+  },
+
+  /** リファインメントを完了する（UC-BL-018） */
+  async completeRefinement(
+    backlogItemId: string,
+    actorEmployeeId: string,
+  ): Promise<BacklogItem> {
+    const response = await api.post(`/v1/backlog-items/${backlogItemId}/refinement`, {
+      actorEmployeeId,
+    });
     return response.data;
   },
 

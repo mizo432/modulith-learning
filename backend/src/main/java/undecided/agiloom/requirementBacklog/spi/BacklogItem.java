@@ -124,6 +124,10 @@ public class BacklogItem {
   @Column(name = "business_rule_acceptance_criteria", columnDefinition = "TEXT")
   protected String businessRuleAcceptanceCriteria;
 
+  /** リファインメント完了日時（UC-BL-018）。未実施の場合はnull。 */
+  @Column(name = "refined_at")
+  protected LocalDateTime refinedAt;
+
   /** 作成日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
   protected LocalDateTime createdAt;
@@ -378,6 +382,21 @@ public class BacklogItem {
   }
 
   /**
+   * リファインメントを完了します（UC-BL-018）。
+   *
+   * <p>リファインメント完了日時を記録します。既に完了している場合も、
+   * 新しい日時で上書きします（リファインメントは反復して行う作業のため）。
+   * 完了できる主体の判定は呼び出し側（コマンドサービス）がサブセットの保持する
+   * メンバー情報と照合して事前に行います。
+   *
+   * @param now 完了日時
+   */
+  public void completeRefinement(@NonNull LocalDateTime now) {
+    this.refinedAt = now;
+    this.updatedAt = now;
+  }
+
+  /**
    * Valueの範囲を検証します。
    *
    * <p>nullの場合は通過します（必須チェックは対象外）。
@@ -430,6 +449,7 @@ public class BacklogItem {
       String businessRuleContent,
       String businessRuleException,
       String businessRuleAcceptanceCriteria,
+      LocalDateTime refinedAt,
       LocalDateTime createdAt,
       LocalDateTime updatedAt) {
     BacklogItem item = new BacklogItem();
@@ -448,6 +468,7 @@ public class BacklogItem {
     item.businessRuleContent = businessRuleContent;
     item.businessRuleException = businessRuleException;
     item.businessRuleAcceptanceCriteria = businessRuleAcceptanceCriteria;
+    item.refinedAt = refinedAt;
     if (createdAt == null) {
       throw new IllegalArgumentException("createdAt must not be null");
     }

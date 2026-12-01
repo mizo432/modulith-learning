@@ -38,6 +38,7 @@ class BacklogItemCommandController {
   private final BacklogHierarchyQueryService backlogHierarchyQueryService;
   private final RegisterBusinessRuleCommandService registerBusinessRuleCommandService;
   private final DefineAcceptanceCriterionCommandService defineAcceptanceCriterionCommandService;
+  private final CompleteBacklogRefinementCommandService completeBacklogRefinementCommandService;
 
   BacklogItemCommandController(
       CreateBacklogItemCommandService createBacklogItemCommandService,
@@ -60,7 +61,8 @@ class BacklogItemCommandController {
       RemoveBacklogHierarchyCommandService removeBacklogHierarchyCommandService,
       BacklogHierarchyQueryService backlogHierarchyQueryService,
       RegisterBusinessRuleCommandService registerBusinessRuleCommandService,
-      DefineAcceptanceCriterionCommandService defineAcceptanceCriterionCommandService) {
+      DefineAcceptanceCriterionCommandService defineAcceptanceCriterionCommandService,
+      CompleteBacklogRefinementCommandService completeBacklogRefinementCommandService) {
     this.createBacklogItemCommandService = createBacklogItemCommandService;
     this.updateBacklogItemCommandService = updateBacklogItemCommandService;
     this.changeBacklogItemStatusCommandService = changeBacklogItemStatusCommandService;
@@ -82,6 +84,7 @@ class BacklogItemCommandController {
     this.backlogHierarchyQueryService = backlogHierarchyQueryService;
     this.registerBusinessRuleCommandService = registerBusinessRuleCommandService;
     this.defineAcceptanceCriterionCommandService = defineAcceptanceCriterionCommandService;
+    this.completeBacklogRefinementCommandService = completeBacklogRefinementCommandService;
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/attachments")
@@ -158,8 +161,7 @@ class BacklogItemCommandController {
             .build();
 
     SnowflakeId id = createBacklogItemCommandService.execute(command);
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @PatchMapping("/api/v1/backlog-items/{backlogItemId}")
@@ -178,14 +180,18 @@ class BacklogItemCommandController {
                     : null)
             .value(request.getValue())
             .build());
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @DeleteMapping("/api/v1/backlog-items/{backlogItemId}")
   ResponseEntity<Void> deleteBacklogItem(@PathVariable String backlogItemId) {
     updateBacklogItemCommandService.delete(SnowflakeId.of(Long.parseLong(backlogItemId)));
     return ResponseEntity.noContent().build();
+  }
+
+  private BacklogItemResponse findItemResponse(SnowflakeId id) {
+    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
+    return backlogItemResponseConverter.toBacklogItemResponse(backlogItem);
   }
 
   @PatchMapping("/api/v1/backlog-items/{backlogItemId}/status")
@@ -199,8 +205,7 @@ class BacklogItemCommandController {
             .targetStatus(request.getStatus())
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @PatchMapping("/api/v1/backlog-items/{backlogItemId}/estimate")
@@ -214,8 +219,7 @@ class BacklogItemCommandController {
             .storyPoint(request.getStoryPoint())
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/split")
@@ -313,8 +317,7 @@ class BacklogItemCommandController {
             .sprintId(SnowflakeId.of(Long.parseLong(request.getSprintId())))
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @DeleteMapping("/api/v1/backlog-items/{backlogItemId}/sprint-assignment")
@@ -327,8 +330,7 @@ class BacklogItemCommandController {
             .backlogItemId(id)
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/dependencies")
@@ -392,6 +394,19 @@ class BacklogItemCommandController {
                 .build());
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(AcceptanceCriterionResponse.from(criterion));
+  }
+
+  @PostMapping("/api/v1/backlog-items/{backlogItemId}/refinement")
+  ResponseEntity<BacklogItemResponse> completeRefinement(
+      @PathVariable String backlogItemId,
+      @Valid @RequestBody CompleteBacklogRefinementRequest request) {
+    BacklogItem item =
+        completeBacklogRefinementCommandService.execute(
+            CompleteBacklogRefinementCommand.builder()
+                .backlogItemId(SnowflakeId.of(Long.parseLong(backlogItemId)))
+                .actorEmployeeId(request.getActorEmployeeId())
+                .build());
+    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(item));
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/hierarchy/children")

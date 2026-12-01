@@ -108,6 +108,7 @@ class BacklogItemMigrationMediumTest {
               "parent_item_id",
               "priority",
               "quality_category",
+              "refined_at",
               "scrum_team_id",
               "sprint_id",
               "status",
@@ -199,6 +200,15 @@ class BacklogItemMigrationMediumTest {
           .contains("ADD COLUMN business_rule_content TEXT")
           .contains("ADD COLUMN business_rule_exception TEXT")
           .contains("ADD COLUMN business_rule_acceptance_criteria TEXT");
+    }
+
+    @Test
+    @DisplayName("Flywayマイグレーションスクリプトにリファインメント完了日時のカラムが定義されていること")
+    void shouldMigrationScriptDefineRefinedAtColumn() {
+      String script =
+          readClasspathResource(
+              "db/migration/ag/V20261201210000__add_refined_at_to_backlog_items.sql");
+      assertThat(script).contains("ADD COLUMN refined_at TIMESTAMP");
     }
 
     private String readClasspathResource(String path) {

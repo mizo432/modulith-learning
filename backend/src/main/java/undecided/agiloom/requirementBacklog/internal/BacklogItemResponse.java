@@ -33,6 +33,7 @@ class BacklogItemResponse {
   private String businessRuleContent;
   private String businessRuleException;
   private String businessRuleAcceptanceCriteria;
+  private LocalDateTime refinedAt;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
   private List<BacklogItemAttachmentResponse> attachments;
