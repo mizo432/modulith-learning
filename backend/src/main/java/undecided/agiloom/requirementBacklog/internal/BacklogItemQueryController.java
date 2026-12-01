@@ -39,7 +39,7 @@ class BacklogItemQueryController {
   List<BacklogItemResponse> getBacklogItems(
       @PathVariable String scrumTeamId,
       @RequestParam(required = false) BacklogItemStatus status) {
-    SnowflakeId teamId = SnowflakeId.of(Long.parseLong(scrumTeamId));
+    SnowflakeId teamId = idOf(scrumTeamId);
     return backlogItemQueryService.findByScrumTeamId(teamId, status).stream()
         .map(backlogItemResponseConverter::toBacklogItemResponse)
         .toList();
@@ -48,7 +48,7 @@ class BacklogItemQueryController {
   @GetMapping("/api/v1/backlog-items/{backlogItemId}")
   @Transactional(readOnly = true)
   BacklogItemResponse getBacklogItem(@PathVariable String backlogItemId) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     BacklogItem backlogItem =
         backlogItemQueryService
             .findById(id)
@@ -62,9 +62,9 @@ class BacklogItemQueryController {
   @Transactional(readOnly = true)
   List<BacklogItemAttachmentResponse> getAttachments(
       @PathVariable String backlogItemId, @RequestParam("actorEmployeeId") String actorEmployeeId) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     return backlogItemQueryService.findAttachments(
-        id, SnowflakeId.of(Long.parseLong(actorEmployeeId)));
+        id, idOf(actorEmployeeId));
   }
 
   @GetMapping("/api/v1/backlog-items/{backlogItemId}/attachments/{documentId}/download")
@@ -75,9 +75,9 @@ class BacklogItemQueryController {
       @RequestParam("actorEmployeeId") String actorEmployeeId) {
     undecided.generic.documentMgmt.spi.DocumentContent content =
         backlogItemQueryService.downloadAttachment(
-            SnowflakeId.of(Long.parseLong(backlogItemId)),
-            SnowflakeId.of(Long.parseLong(documentId)),
-            SnowflakeId.of(Long.parseLong(actorEmployeeId)));
+            idOf(backlogItemId),
+            idOf(documentId),
+            idOf(actorEmployeeId));
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.parseMediaType(content.contentType()));
     headers.setContentDisposition(
@@ -93,24 +93,24 @@ class BacklogItemQueryController {
       @PathVariable String documentId,
       @RequestParam("actorEmployeeId") String actorEmployeeId) {
     return backlogItemQueryService.findAttachmentVersions(
-        SnowflakeId.of(Long.parseLong(backlogItemId)),
-        SnowflakeId.of(Long.parseLong(documentId)),
-        SnowflakeId.of(Long.parseLong(actorEmployeeId)));
+        idOf(backlogItemId),
+        idOf(documentId),
+        idOf(actorEmployeeId));
   }
 
   @GetMapping("/api/v1/backlog-items/{backlogItemId}/assignable-sprints")
   @Transactional(readOnly = true)
   List<AssignableSprintResponse> getAssignableSprints(
       @PathVariable String backlogItemId, @RequestParam String actorEmployeeId) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     return backlogItemQueryService.findAssignableSprints(
-        id, SnowflakeId.of(Long.parseLong(actorEmployeeId)));
+        id, idOf(actorEmployeeId));
   }
 
   @GetMapping("/api/v1/backlog-items/{backlogItemId}/comments")
   @Transactional(readOnly = true)
   List<BacklogItemCommentResponse> getComments(@PathVariable String backlogItemId) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     return backlogItemQueryService.findComments(id).stream()
         .map(backlogItemResponseConverter::toCommentResponse)
         .toList();
@@ -119,23 +119,27 @@ class BacklogItemQueryController {
   @GetMapping("/api/v1/backlog-items/{backlogItemId}/dependencies")
   @Transactional(readOnly = true)
   BacklogItemDependenciesResponse getDependencies(@PathVariable String backlogItemId) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     return backlogItemDependencyQueryService.getDependencies(id);
   }
 
   @GetMapping("/api/v1/backlog-items/{backlogItemId}/hierarchy")
   @Transactional(readOnly = true)
   BacklogHierarchyResponse getHierarchy(@PathVariable String backlogItemId) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     return backlogHierarchyQueryService.getHierarchy(id);
   }
 
   @GetMapping("/api/v1/backlog-items/{backlogItemId}/acceptance-criteria")
   @Transactional(readOnly = true)
   List<AcceptanceCriterionResponse> getAcceptanceCriteria(@PathVariable String backlogItemId) {
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    SnowflakeId id = idOf(backlogItemId);
     return acceptanceCriterionQueryService.findByBacklogItemId(id).stream()
         .map(AcceptanceCriterionResponse::from)
         .toList();
+  }
+
+  private static SnowflakeId idOf(String value) {
+    return SnowflakeId.of(Long.parseLong(value));
   }
 }
