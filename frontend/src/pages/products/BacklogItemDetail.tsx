@@ -49,6 +49,7 @@ import {useAutoRefresh} from '../../hooks/useAutoRefresh';
 import {useAuth} from '../../contexts/AuthContext';
 import {useToast} from '../../contexts/ToastContext';
 import {MarkdownComment} from '../../components/MarkdownComment';
+import BacklogHierarchySection from './BacklogHierarchySection';
 
 const REFRESH_INTERVAL = 30000; // 30秒
 
@@ -1044,6 +1045,22 @@ const BacklogItemDetail: React.FC = () => {
             </Box>
           )}
         </Box>
+
+        {/* バックログ階層セクション（Issue #819、UC-BL-011）：親・子を表示し、編集はチームメンバー */}
+        <BacklogHierarchySection
+          backlogItemId={backlogItemId ?? ''}
+          teamItems={teamItems}
+          actorEmployeeId={auth.employeeId ?? null}
+          canEdit={isTeamMember}
+          onSuccess={(message) => {
+            setError(null);
+            setSuccessMessage(message);
+          }}
+          onError={(message) => {
+            setSuccessMessage(null);
+            setError(message);
+          }}
+        />
 
         <Typography variant="body2" color="text.secondary">
           優先度：{item.priority ?? '-'} ／ 作成者：{item.creatorName} ／ 作成日時：
