@@ -5,9 +5,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import undecided.agiloom.requirementBacklog.spi.AcceptanceCriterion;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemComment;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -35,6 +37,7 @@ class BacklogItemCommandController {
   private final RemoveBacklogHierarchyCommandService removeBacklogHierarchyCommandService;
   private final BacklogHierarchyQueryService backlogHierarchyQueryService;
   private final RegisterBusinessRuleCommandService registerBusinessRuleCommandService;
+  private final DefineAcceptanceCriterionCommandService defineAcceptanceCriterionCommandService;
 
   BacklogItemCommandController(
       CreateBacklogItemCommandService createBacklogItemCommandService,
@@ -56,7 +59,8 @@ class BacklogItemCommandController {
       SetBacklogHierarchyCommandService setBacklogHierarchyCommandService,
       RemoveBacklogHierarchyCommandService removeBacklogHierarchyCommandService,
       BacklogHierarchyQueryService backlogHierarchyQueryService,
-      RegisterBusinessRuleCommandService registerBusinessRuleCommandService) {
+      RegisterBusinessRuleCommandService registerBusinessRuleCommandService,
+      DefineAcceptanceCriterionCommandService defineAcceptanceCriterionCommandService) {
     this.createBacklogItemCommandService = createBacklogItemCommandService;
     this.updateBacklogItemCommandService = updateBacklogItemCommandService;
     this.changeBacklogItemStatusCommandService = changeBacklogItemStatusCommandService;
@@ -77,6 +81,7 @@ class BacklogItemCommandController {
     this.removeBacklogHierarchyCommandService = removeBacklogHierarchyCommandService;
     this.backlogHierarchyQueryService = backlogHierarchyQueryService;
     this.registerBusinessRuleCommandService = registerBusinessRuleCommandService;
+    this.defineAcceptanceCriterionCommandService = defineAcceptanceCriterionCommandService;
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/attachments")
@@ -368,6 +373,24 @@ class BacklogItemCommandController {
                 .actorEmployeeId(request.getActorEmployeeId())
                 .build());
     return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(item));
+  }
+
+  @PostMapping("/api/v1/backlog-items/{backlogItemId}/acceptance-criteria")
+  ResponseEntity<AcceptanceCriterionResponse> defineAcceptanceCriterion(
+      @PathVariable String backlogItemId,
+      @Valid @RequestBody DefineAcceptanceCriterionRequest request) {
+    AcceptanceCriterion criterion =
+        defineAcceptanceCriterionCommandService.execute(
+            DefineAcceptanceCriterionCommand.builder()
+                .backlogItemId(SnowflakeId.of(Long.parseLong(backlogItemId)))
+                .conditionName(request.getConditionName())
+                .description(request.getDescription())
+                .scenario(request.getScenario())
+                .expectedResult(request.getExpectedResult())
+                .actorEmployeeId(request.getActorEmployeeId())
+                .build());
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(AcceptanceCriterionResponse.from(criterion));
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/hierarchy/children")
