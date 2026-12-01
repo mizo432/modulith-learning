@@ -54,6 +54,7 @@ import {MarkdownComment} from '../../components/MarkdownComment';
 import BacklogHierarchySection from './BacklogHierarchySection';
 import BusinessRuleSection from './BusinessRuleSection';
 import AcceptanceCriterionSection from './AcceptanceCriterionSection';
+import RefinementSection from './RefinementSection';
 
 const REFRESH_INTERVAL = 30000; // 30秒
 
@@ -1085,6 +1086,17 @@ const BacklogItemDetail: React.FC = () => {
           backlogItemId={backlogItemId ?? ''}
           actorEmployeeId={auth.employeeId ?? null}
           canEdit={isTeamMember}
+          onSuccess={handleSectionSuccess}
+          onError={handleSectionError}
+        />
+
+        {/* リファインメントセクション（Issue #823、UC-BL-018）：完了状態を表示し、完了はチームメンバー */}
+        <RefinementSection
+          backlogItemId={backlogItemId ?? ''}
+          refinedAt={item.refinedAt}
+          actorEmployeeId={auth.employeeId ?? null}
+          canEdit={isTeamMember}
+          onCompleted={(updated) => setItem(updated)}
           onSuccess={handleSectionSuccess}
           onError={handleSectionError}
         />
