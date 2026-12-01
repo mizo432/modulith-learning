@@ -80,6 +80,10 @@ const STATUS_COLORS: Record<BacklogItemStatus, 'warning' | 'success' | 'info' | 
   DONE: 'success',
 };
 
+/** APIエラーの詳細メッセージを取り出す。無ければ fallback を返す。 */
+const errorDetailOf = (err: any, fallback: string): string =>
+  err?.response?.data?.detail ?? fallback;
+
 const BacklogItemDetail: React.FC = () => {
   const {productId, scrumTeamId, backlogItemId} = useParams<{
     productId: string;
@@ -284,7 +288,7 @@ const BacklogItemDetail: React.FC = () => {
       await load();
     } catch (err: any) {
       console.error('Failed to split backlog item:', err);
-      setError(err?.response?.data?.detail ?? 'バックログアイテムの分割に失敗しました。');
+      setError(errorDetailOf(err, 'バックログアイテムの分割に失敗しました。'));
       setSplitDialogOpen(false);
     }
   };
@@ -330,7 +334,7 @@ const BacklogItemDetail: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Failed to add comment:', err);
-      setError(err?.response?.data?.detail ?? 'コメントの追加に失敗しました。');
+      setError(errorDetailOf(err, 'コメントの追加に失敗しました。'));
     }
   };
 
@@ -349,7 +353,7 @@ const BacklogItemDetail: React.FC = () => {
       setEditBody('');
     } catch (err: any) {
       console.error('Failed to update comment:', err);
-      setError(err?.response?.data?.detail ?? 'コメントの更新に失敗しました。');
+      setError(errorDetailOf(err, 'コメントの更新に失敗しました。'));
     }
   };
 
@@ -363,7 +367,7 @@ const BacklogItemDetail: React.FC = () => {
       setComments((prev) => prev.filter((c) => c.id !== commentId));
     } catch (err: any) {
       console.error('Failed to delete comment:', err);
-      setError(err?.response?.data?.detail ?? 'コメントの削除に失敗しました。');
+      setError(errorDetailOf(err, 'コメントの削除に失敗しました。'));
     }
   };
 
@@ -384,7 +388,7 @@ const BacklogItemDetail: React.FC = () => {
       await load();
     } catch (err: any) {
       console.error('Failed to upload attachment:', err);
-      setError(err?.response?.data?.detail ?? '添付ファイルのアップロードに失敗しました。');
+      setError(errorDetailOf(err, '添付ファイルのアップロードに失敗しました。'));
     }
   };
 
@@ -402,7 +406,7 @@ const BacklogItemDetail: React.FC = () => {
       await load();
     } catch (err: any) {
       console.error('Failed to delete attachment:', err);
-      setError(err?.response?.data?.detail ?? '添付ファイルの削除に失敗しました。');
+      setError(errorDetailOf(err, '添付ファイルの削除に失敗しました。'));
     }
   };
 
@@ -425,7 +429,7 @@ const BacklogItemDetail: React.FC = () => {
       URL.revokeObjectURL(url);
     } catch (err: any) {
       console.error('Failed to download attachment:', err);
-      setError(err?.response?.data?.detail ?? '添付ファイルのダウンロードに失敗しました。');
+      setError(errorDetailOf(err, '添付ファイルのダウンロードに失敗しました。'));
     }
   };
 
@@ -644,7 +648,7 @@ const BacklogItemDetail: React.FC = () => {
       setSuccessMessage('依存関係を追加しました。');
     } catch (err: any) {
       console.error('Failed to add dependency:', err);
-      setError(err?.response?.data?.detail ?? '依存関係の追加に失敗しました。');
+      setError(errorDetailOf(err, '依存関係の追加に失敗しました。'));
     }
   };
 
@@ -662,7 +666,7 @@ const BacklogItemDetail: React.FC = () => {
       setSuccessMessage('依存関係を削除しました。');
     } catch (err: any) {
       console.error('Failed to remove dependency:', err);
-      setError(err?.response?.data?.detail ?? '依存関係の削除に失敗しました。');
+      setError(errorDetailOf(err, '依存関係の削除に失敗しました。'));
     }
   };
 
@@ -858,14 +862,7 @@ const BacklogItemDetail: React.FC = () => {
                   key={sp}
                   value={String(sp)}
                   control={<Radio size="small" />}
-                  label={
-                    <Box component="span" sx={{display: 'flex', alignItems: 'center', gap: 1}}>
-                      <Typography component="span" variant="body2">{sp}</Typography>
-                      <Typography component="span" variant="body2" color="text.secondary">
-                        {getStoryPointDescription(sp)}
-                      </Typography>
-                    </Box>
-                  }
+                  label={<StoryPointOptionLabel storyPoint={sp} />}
                 />
               ))}
             </RadioGroup>
@@ -913,34 +910,12 @@ const BacklogItemDetail: React.FC = () => {
               sx={{mt: 1, mb: 2, width: 140}}
             />
             {splitChildren.map((child, index) => (
-              <Box key={index} sx={{display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap'}}>
-                <TextField
-                  label={`タイトル ${index + 1}`}
-                  value={child.title}
-                  onChange={(e) => updateSplitChild(index, {title: e.target.value})}
-                  size="small"
-                  sx={{flex: 1, minWidth: 200}}
-                />
-                <FormControl size="small" sx={{minWidth: 150}}>
-                  <InputLabel id={`split-sp-label-${index}`}>StoryPoint</InputLabel>
-                  <Select
-                    labelId={`split-sp-label-${index}`}
-                    label="StoryPoint"
-                    value={child.storyPoint === '' ? '' : String(child.storyPoint)}
-                    onChange={(e) =>
-                      updateSplitChild(index, {
-                        storyPoint: e.target.value === '' ? '' : Number(e.target.value),
-                      })
-                    }
-                  >
-                    {STORY_POINT_VALUES.map((sp) => (
-                      <MenuItem key={sp} value={String(sp)}>
-                        {sp}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              </Box>
+              <SplitChildRow
+                key={index}
+                index={index}
+                child={child}
+                onChange={(patch) => updateSplitChild(index, patch)}
+              />
             ))}
             <Typography variant="body2" sx={{mt: 1}}>
               合計 {splitTotal} / 元のStoryPoint {parentStoryPoint}
@@ -1248,6 +1223,50 @@ const BacklogItemDetail: React.FC = () => {
 };
 
 /* --- 表示用サブコンポーネント（Issue #819 の Tidy First で抽出） --- */
+
+const StoryPointOptionLabel: React.FC<{storyPoint: number}> = ({storyPoint}) => (
+  <Box component="span" sx={{display: 'flex', alignItems: 'center', gap: 1}}>
+    <Typography component="span" variant="body2">{storyPoint}</Typography>
+    <Typography component="span" variant="body2" color="text.secondary">
+      {getStoryPointDescription(storyPoint)}
+    </Typography>
+  </Box>
+);
+
+interface SplitChildRowProps {
+  index: number;
+  child: {title: string; storyPoint: number | ''};
+  onChange: (patch: Partial<{title: string; storyPoint: number | ''}>) => void;
+}
+
+const SplitChildRow: React.FC<SplitChildRowProps> = ({index, child, onChange}) => (
+  <Box sx={{display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap'}}>
+    <TextField
+      label={`タイトル ${index + 1}`}
+      value={child.title}
+      onChange={(e) => onChange({title: e.target.value})}
+      size="small"
+      sx={{flex: 1, minWidth: 200}}
+    />
+    <FormControl size="small" sx={{minWidth: 150}}>
+      <InputLabel id={`split-sp-label-${index}`}>StoryPoint</InputLabel>
+      <Select
+        labelId={`split-sp-label-${index}`}
+        label="StoryPoint"
+        value={child.storyPoint === '' ? '' : String(child.storyPoint)}
+        onChange={(e) =>
+          onChange({storyPoint: e.target.value === '' ? '' : Number(e.target.value)})
+        }
+      >
+        {STORY_POINT_VALUES.map((sp) => (
+          <MenuItem key={sp} value={String(sp)}>
+            {sp}
+          </MenuItem>
+        ))}
+      </Select>
+    </FormControl>
+  </Box>
+);
 
 const ItemMetaLine: React.FC<{item: BacklogItem}> = ({item}) => (
   <Typography variant="body2" color="text.secondary">

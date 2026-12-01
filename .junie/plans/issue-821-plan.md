@@ -54,3 +54,9 @@ BacklogItemDetail.tsx は #819/#820 で肥大化しているため、振る舞�
 - 対象 medium（AcceptanceCriterionMediumTest）をローカル実行。全体 medium は CI で確認
 - frontend: CI=true ./gradlew :frontend:npmBuild（npmTest 込み）
 - package-lock.json の差分は戻してからコミットする
+
+## Tidy First実施内容（フロントエンド）
+- StoryPointOptionLabel を抽出（StoryPoint選択肢のラベル表示）
+- SplitChildRow を抽出（分割ダイアログの子項目行）
+- errorDetailOf ヘルパーを抽出し、APIエラー詳細の取得を9箇所で共通化
+- いずれも振る舞い不変。Detail系テスト4 suites / 124 tests が変更前後で全PASS
