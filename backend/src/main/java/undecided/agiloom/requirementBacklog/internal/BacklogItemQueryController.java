@@ -19,16 +19,19 @@ class BacklogItemQueryController {
   private final BacklogItemResponseConverter backlogItemResponseConverter;
   private final BacklogItemDependencyQueryService backlogItemDependencyQueryService;
   private final BacklogHierarchyQueryService backlogHierarchyQueryService;
+  private final AcceptanceCriterionQueryService acceptanceCriterionQueryService;
 
   BacklogItemQueryController(
       BacklogItemQueryService backlogItemQueryService,
       BacklogItemResponseConverter backlogItemResponseConverter,
       BacklogItemDependencyQueryService backlogItemDependencyQueryService,
-      BacklogHierarchyQueryService backlogHierarchyQueryService) {
+      BacklogHierarchyQueryService backlogHierarchyQueryService,
+      AcceptanceCriterionQueryService acceptanceCriterionQueryService) {
     this.backlogItemQueryService = backlogItemQueryService;
     this.backlogItemResponseConverter = backlogItemResponseConverter;
     this.backlogItemDependencyQueryService = backlogItemDependencyQueryService;
     this.backlogHierarchyQueryService = backlogHierarchyQueryService;
+    this.acceptanceCriterionQueryService = acceptanceCriterionQueryService;
   }
 
   @GetMapping("/api/v1/scrum-teams/{scrumTeamId}/backlog-items")
@@ -125,5 +128,14 @@ class BacklogItemQueryController {
   BacklogHierarchyResponse getHierarchy(@PathVariable String backlogItemId) {
     SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
     return backlogHierarchyQueryService.getHierarchy(id);
+  }
+
+  @GetMapping("/api/v1/backlog-items/{backlogItemId}/acceptance-criteria")
+  @Transactional(readOnly = true)
+  List<AcceptanceCriterionResponse> getAcceptanceCriteria(@PathVariable String backlogItemId) {
+    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    return acceptanceCriterionQueryService.findByBacklogItemId(id).stream()
+        .map(AcceptanceCriterionResponse::from)
+        .toList();
   }
 }
