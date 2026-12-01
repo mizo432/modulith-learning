@@ -18,14 +18,17 @@ class BacklogItemQueryController {
   private final BacklogItemQueryService backlogItemQueryService;
   private final BacklogItemResponseConverter backlogItemResponseConverter;
   private final BacklogItemDependencyQueryService backlogItemDependencyQueryService;
+  private final BacklogHierarchyQueryService backlogHierarchyQueryService;
 
   BacklogItemQueryController(
       BacklogItemQueryService backlogItemQueryService,
       BacklogItemResponseConverter backlogItemResponseConverter,
-      BacklogItemDependencyQueryService backlogItemDependencyQueryService) {
+      BacklogItemDependencyQueryService backlogItemDependencyQueryService,
+      BacklogHierarchyQueryService backlogHierarchyQueryService) {
     this.backlogItemQueryService = backlogItemQueryService;
     this.backlogItemResponseConverter = backlogItemResponseConverter;
     this.backlogItemDependencyQueryService = backlogItemDependencyQueryService;
+    this.backlogHierarchyQueryService = backlogHierarchyQueryService;
   }
 
   @GetMapping("/api/v1/scrum-teams/{scrumTeamId}/backlog-items")
@@ -115,5 +118,12 @@ class BacklogItemQueryController {
   BacklogItemDependenciesResponse getDependencies(@PathVariable String backlogItemId) {
     SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
     return backlogItemDependencyQueryService.getDependencies(id);
+  }
+
+  @GetMapping("/api/v1/backlog-items/{backlogItemId}/hierarchy")
+  @Transactional(readOnly = true)
+  BacklogHierarchyResponse getHierarchy(@PathVariable String backlogItemId) {
+    SnowflakeId id = SnowflakeId.of(Long.parseLong(backlogItemId));
+    return backlogHierarchyQueryService.getHierarchy(id);
   }
 }
