@@ -97,6 +97,9 @@ class BacklogItemMigrationMediumTest {
     void shouldBacklogItemsHaveExpectedColumns() {
       assertThat(columns("backlog_items"))
           .containsExactly(
+              "business_rule_acceptance_criteria",
+              "business_rule_content",
+              "business_rule_exception",
               "created_at",
               "creator_employee_id",
               "creator_name",
@@ -184,6 +187,18 @@ class BacklogItemMigrationMediumTest {
       assertThat(script)
           .contains("ADD COLUMN version INTEGER")
           .contains("DEFAULT 0");
+    }
+
+    @Test
+    @DisplayName("Flywayマイグレーションスクリプトに業務ルールのカラムが定義されていること")
+    void shouldMigrationScriptDefineBusinessRuleColumns() {
+      String script =
+          readClasspathResource(
+              "db/migration/ag/V20261201110000__add_business_rule_columns_to_backlog_items.sql");
+      assertThat(script)
+          .contains("ADD COLUMN business_rule_content TEXT")
+          .contains("ADD COLUMN business_rule_exception TEXT")
+          .contains("ADD COLUMN business_rule_acceptance_criteria TEXT");
     }
 
     private String readClasspathResource(String path) {
