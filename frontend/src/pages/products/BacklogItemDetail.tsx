@@ -51,6 +51,7 @@ import {useToast} from '../../contexts/ToastContext';
 import {MarkdownComment} from '../../components/MarkdownComment';
 import BacklogHierarchySection from './BacklogHierarchySection';
 import BusinessRuleSection from './BusinessRuleSection';
+import AcceptanceCriterionSection from './AcceptanceCriterionSection';
 
 const REFRESH_INTERVAL = 30000; // 30秒
 
@@ -1051,6 +1052,15 @@ const BacklogItemDetail: React.FC = () => {
           actorEmployeeId={auth.employeeId ?? null}
           canEdit={isTeamMember}
           onRegistered={(updated) => setItem(updated)}
+          onSuccess={handleSectionSuccess}
+          onError={handleSectionError}
+        />
+
+        {/* 受入条件セクション（Issue #821、UC-BL-015）：定義済み条件を表示し、定義はチームメンバー */}
+        <AcceptanceCriterionSection
+          backlogItemId={backlogItemId ?? ''}
+          actorEmployeeId={auth.employeeId ?? null}
+          canEdit={isTeamMember}
           onSuccess={handleSectionSuccess}
           onError={handleSectionError}
         />

@@ -142,6 +142,27 @@ export interface SplitBacklogItemResponse {
   children: BacklogItem[];
 }
 
+/** 受入条件（UC-BL-015、INF-BL-02） */
+export interface AcceptanceCriterion {
+  id: string;
+  backlogItemId: string;
+  conditionName: string;
+  description: string;
+  scenario?: string | null;
+  expectedResult?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 受入条件定義リクエスト（UC-BL-015） */
+export interface DefineAcceptanceCriterionRequest {
+  conditionName: string;
+  description: string;
+  scenario?: string;
+  expectedResult?: string;
+  actorEmployeeId: string;
+}
+
 /** 業務ルール登録リクエスト（UC-BL-014） */
 export interface RegisterBusinessRuleRequest {
   content: string;
@@ -173,6 +194,24 @@ const backlogItemService = {
   ): Promise<BacklogItem> {
     const response = await api.post(
       `/v1/backlog-items/${backlogItemId}/business-rule`,
+      request,
+    );
+    return response.data;
+  },
+
+  /** 受入条件一覧を取得する（UC-BL-015） */
+  async getAcceptanceCriteria(backlogItemId: string): Promise<AcceptanceCriterion[]> {
+    const response = await api.get(`/v1/backlog-items/${backlogItemId}/acceptance-criteria`);
+    return response.data;
+  },
+
+  /** 受入条件を定義する（UC-BL-015） */
+  async defineAcceptanceCriterion(
+    backlogItemId: string,
+    request: DefineAcceptanceCriterionRequest,
+  ): Promise<AcceptanceCriterion> {
+    const response = await api.post(
+      `/v1/backlog-items/${backlogItemId}/acceptance-criteria`,
       request,
     );
     return response.data;
