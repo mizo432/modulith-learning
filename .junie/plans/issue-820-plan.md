@@ -42,3 +42,10 @@
 
 ## Tidy First（FE、実装前の整理）
 BacklogItemDetail.tsx に対して、振る舞いを変えない整理を3回行い、既存テスト全通過で不変を確認してから業務ルールセクションを実装する（#819 で実施した3抽出とは別の箇所）
+
+## Tidy First 実施内容（フロントエンド、実装前）
+BacklogItemDetail.tsx へ、振る舞いを変えない整理を3件実施した。
+1. 添付ファイルの行表示を AttachmentListItem コンポーネントへ抽出（削除可否とダウンロード／削除ハンドラを props 化）
+2. 項目メタ情報（優先度・作成者・作成日時・関連スプリント）の表示を ItemMetaLine コンポーネントへ抽出
+3. セクション共通の成功／失敗ハンドラを handleSectionSuccess／handleSectionError として名前付き化し、階層セクションのインライン定義を置き換え（業務ルールセクションでも共用）
+検証は BacklogItemDetail 系の既存テストが無変更で通ることで行う。
