@@ -20,18 +20,21 @@ class BacklogItemQueryController {
   private final BacklogItemDependencyQueryService backlogItemDependencyQueryService;
   private final BacklogHierarchyQueryService backlogHierarchyQueryService;
   private final AcceptanceCriterionQueryService acceptanceCriterionQueryService;
+  private final BacklogItemChangeHistoryQueryService changeHistoryQueryService;
 
   BacklogItemQueryController(
       BacklogItemQueryService backlogItemQueryService,
       BacklogItemResponseConverter backlogItemResponseConverter,
       BacklogItemDependencyQueryService backlogItemDependencyQueryService,
       BacklogHierarchyQueryService backlogHierarchyQueryService,
-      AcceptanceCriterionQueryService acceptanceCriterionQueryService) {
+      AcceptanceCriterionQueryService acceptanceCriterionQueryService,
+      BacklogItemChangeHistoryQueryService changeHistoryQueryService) {
     this.backlogItemQueryService = backlogItemQueryService;
     this.backlogItemResponseConverter = backlogItemResponseConverter;
     this.backlogItemDependencyQueryService = backlogItemDependencyQueryService;
     this.backlogHierarchyQueryService = backlogHierarchyQueryService;
     this.acceptanceCriterionQueryService = acceptanceCriterionQueryService;
+    this.changeHistoryQueryService = changeHistoryQueryService;
   }
 
   @GetMapping("/api/v1/scrum-teams/{scrumTeamId}/backlog-items")
@@ -136,6 +139,15 @@ class BacklogItemQueryController {
     SnowflakeId id = idOf(backlogItemId);
     return acceptanceCriterionQueryService.findByBacklogItemId(id).stream()
         .map(AcceptanceCriterionResponse::from)
+        .toList();
+  }
+
+  @GetMapping("/api/v1/backlog-items/{backlogItemId}/change-history")
+  @Transactional(readOnly = true)
+  List<BacklogItemChangeHistoryResponse> getChangeHistory(@PathVariable String backlogItemId) {
+    SnowflakeId id = idOf(backlogItemId);
+    return changeHistoryQueryService.findByBacklogItemId(id).stream()
+        .map(BacklogItemChangeHistoryResponse::from)
         .toList();
   }
 

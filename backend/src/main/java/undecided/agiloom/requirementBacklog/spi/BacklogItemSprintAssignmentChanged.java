@@ -8,8 +8,9 @@ import undecided.supporting.snowflake.SnowflakeId;
  * バックログアイテムのスプリント割り当て変更イベント（Issue #525）。
  *
  * <p>割り当て・割り当て先の変更・割り当て解除のたびに発行します。状態は変わりません
- * （割り当ては状態遷移ではない。Issue #717 の決定）。ロングタームイベントパターンにより
- * 履歴はこのイベントで担保します（Issue #572 の決定）。
+ * （割り当ては状態遷移ではない。Issue #717 の決定）。割り当ての履歴は、
+ * requirementBacklog の BacklogItemChangeHistoryEventListener がこのイベントを受けて
+ * 変更履歴テーブルへ記録することで担保します（Issue #824）。
  *
  * @param backlogItemId バックログアイテムID
  * @param scrumTeamId 所属するスクラムチームID
