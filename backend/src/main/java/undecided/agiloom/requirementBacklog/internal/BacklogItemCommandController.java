@@ -158,8 +158,7 @@ class BacklogItemCommandController {
             .build();
 
     SnowflakeId id = createBacklogItemCommandService.execute(command);
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @PatchMapping("/api/v1/backlog-items/{backlogItemId}")
@@ -178,14 +177,18 @@ class BacklogItemCommandController {
                     : null)
             .value(request.getValue())
             .build());
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @DeleteMapping("/api/v1/backlog-items/{backlogItemId}")
   ResponseEntity<Void> deleteBacklogItem(@PathVariable String backlogItemId) {
     updateBacklogItemCommandService.delete(SnowflakeId.of(Long.parseLong(backlogItemId)));
     return ResponseEntity.noContent().build();
+  }
+
+  private BacklogItemResponse findItemResponse(SnowflakeId id) {
+    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
+    return backlogItemResponseConverter.toBacklogItemResponse(backlogItem);
   }
 
   @PatchMapping("/api/v1/backlog-items/{backlogItemId}/status")
@@ -199,8 +202,7 @@ class BacklogItemCommandController {
             .targetStatus(request.getStatus())
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @PatchMapping("/api/v1/backlog-items/{backlogItemId}/estimate")
@@ -214,8 +216,7 @@ class BacklogItemCommandController {
             .storyPoint(request.getStoryPoint())
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/split")
@@ -313,8 +314,7 @@ class BacklogItemCommandController {
             .sprintId(SnowflakeId.of(Long.parseLong(request.getSprintId())))
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @DeleteMapping("/api/v1/backlog-items/{backlogItemId}/sprint-assignment")
@@ -327,8 +327,7 @@ class BacklogItemCommandController {
             .backlogItemId(id)
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
-    BacklogItem backlogItem = backlogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(backlogItemResponseConverter.toBacklogItemResponse(backlogItem));
+    return ResponseEntity.ok(findItemResponse(id));
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/dependencies")
