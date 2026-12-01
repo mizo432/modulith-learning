@@ -31,6 +31,9 @@ class BacklogItemCommandController {
   private final AddBacklogItemDependencyCommandService addBacklogItemDependencyCommandService;
   private final RemoveBacklogItemDependencyCommandService removeBacklogItemDependencyCommandService;
   private final BacklogItemDependencyQueryService backlogItemDependencyQueryService;
+  private final SetBacklogHierarchyCommandService setBacklogHierarchyCommandService;
+  private final RemoveBacklogHierarchyCommandService removeBacklogHierarchyCommandService;
+  private final BacklogHierarchyQueryService backlogHierarchyQueryService;
 
   BacklogItemCommandController(
       CreateBacklogItemCommandService createBacklogItemCommandService,
@@ -48,7 +51,10 @@ class BacklogItemCommandController {
       DetachDocumentCommandService detachDocumentCommandService,
       AddBacklogItemDependencyCommandService addBacklogItemDependencyCommandService,
       RemoveBacklogItemDependencyCommandService removeBacklogItemDependencyCommandService,
-      BacklogItemDependencyQueryService backlogItemDependencyQueryService) {
+      BacklogItemDependencyQueryService backlogItemDependencyQueryService,
+      SetBacklogHierarchyCommandService setBacklogHierarchyCommandService,
+      RemoveBacklogHierarchyCommandService removeBacklogHierarchyCommandService,
+      BacklogHierarchyQueryService backlogHierarchyQueryService) {
     this.createBacklogItemCommandService = createBacklogItemCommandService;
     this.updateBacklogItemCommandService = updateBacklogItemCommandService;
     this.changeBacklogItemStatusCommandService = changeBacklogItemStatusCommandService;
@@ -65,6 +71,9 @@ class BacklogItemCommandController {
     this.addBacklogItemDependencyCommandService = addBacklogItemDependencyCommandService;
     this.removeBacklogItemDependencyCommandService = removeBacklogItemDependencyCommandService;
     this.backlogItemDependencyQueryService = backlogItemDependencyQueryService;
+    this.setBacklogHierarchyCommandService = setBacklogHierarchyCommandService;
+    this.removeBacklogHierarchyCommandService = removeBacklogHierarchyCommandService;
+    this.backlogHierarchyQueryService = backlogHierarchyQueryService;
   }
 
   @PostMapping("/api/v1/backlog-items/{backlogItemId}/attachments")
@@ -340,5 +349,37 @@ class BacklogItemCommandController {
             .actorEmployeeId(request.getActorEmployeeId())
             .build());
     return ResponseEntity.ok(backlogItemDependencyQueryService.getDependencies(id));
+  }
+
+  @PostMapping("/api/v1/backlog-items/{backlogItemId}/hierarchy/children")
+  ResponseEntity<BacklogHierarchyResponse> setHierarchy(
+      @PathVariable String backlogItemId,
+      @Valid @RequestBody SetBacklogHierarchyRequest request) {
+    SnowflakeId parentId = SnowflakeId.of(Long.parseLong(backlogItemId));
+    setBacklogHierarchyCommandService.execute(
+        SetBacklogHierarchyCommand.builder()
+            .parentItemId(parentId)
+            .childItemIds(
+                request.getChildItemIds().stream()
+                    .map(childId -> SnowflakeId.of(Long.parseLong(childId)))
+                    .toList())
+            .actorEmployeeId(request.getActorEmployeeId())
+            .build());
+    return ResponseEntity.ok(backlogHierarchyQueryService.getHierarchy(parentId));
+  }
+
+  @DeleteMapping("/api/v1/backlog-items/{backlogItemId}/hierarchy/children/{childItemId}")
+  ResponseEntity<BacklogHierarchyResponse> removeHierarchy(
+      @PathVariable String backlogItemId,
+      @PathVariable String childItemId,
+      @Valid @RequestBody RemoveBacklogHierarchyRequest request) {
+    SnowflakeId parentId = SnowflakeId.of(Long.parseLong(backlogItemId));
+    removeBacklogHierarchyCommandService.execute(
+        RemoveBacklogHierarchyCommand.builder()
+            .parentItemId(parentId)
+            .childItemId(SnowflakeId.of(Long.parseLong(childItemId)))
+            .actorEmployeeId(request.getActorEmployeeId())
+            .build());
+    return ResponseEntity.ok(backlogHierarchyQueryService.getHierarchy(parentId));
   }
 }
