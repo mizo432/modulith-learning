@@ -2,6 +2,7 @@ package undecided.agiloom.requirementBacklog.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
@@ -42,7 +43,7 @@ class FetchSourceControlCandidatesQueryServiceTest {
     service =
         new FetchSourceControlCandidatesQueryService(
             backlogItemRepository, scrumTeamSubsetRepository, settingRepository, gitHubClient);
-    when(backlogItemRepository.findById(ITEM_ID))
+    lenient().when(backlogItemRepository.findById(ITEM_ID))
         .thenReturn(
             Optional.of(
                 BacklogItem.builder()
@@ -53,7 +54,7 @@ class FetchSourceControlCandidatesQueryServiceTest {
                     .createdAt(NOW)
                     .updatedAt(NOW)
                     .build()));
-    when(scrumTeamSubsetRepository.findById(TEAM_ID))
+    lenient().when(scrumTeamSubsetRepository.findById(TEAM_ID))
         .thenReturn(
             Optional.of(
                 ScrumTeamSubset.builder()
@@ -62,7 +63,7 @@ class FetchSourceControlCandidatesQueryServiceTest {
                     .memberEmployeeIds(List.of(MEMBER_ID))
                     .updatedAt(NOW)
                     .build()));
-    when(settingRepository.findByScrumTeamId(TEAM_ID))
+    lenient().when(settingRepository.findByScrumTeamId(TEAM_ID))
         .thenReturn(
             Optional.of(
                 SourceControlRepositorySetting.builder()

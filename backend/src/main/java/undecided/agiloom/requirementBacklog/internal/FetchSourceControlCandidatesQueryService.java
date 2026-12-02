@@ -2,7 +2,9 @@ package undecided.agiloom.requirementBacklog.internal;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import undecided.agiloom.requirementBacklog.spi.BacklogItem;
 import undecided.agiloom.requirementBacklog.spi.SourceControlLinkType;
+import undecided.agiloom.requirementBacklog.spi.SourceControlRepositorySetting;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -33,6 +35,38 @@ class FetchSourceControlCandidatesQueryService {
 
   SourceControlCandidatesResponse fetch(
       SnowflakeId backlogItemId, SourceControlLinkType linkType, SnowflakeId actorEmployeeId) {
-    throw new UnsupportedOperationException("Not implemented yet");
+    BacklogItem backlogItem =
+        backlogItemRepository
+            .findById(backlogItemId)
+            .orElseThrow(
+                () -> new IllegalArgumentException("BacklogItem not found: " + backlogItemId));
+    ScrumTeamSubset scrumTeam =
+        scrumTeamSubsetRepository
+            .findById(backlogItem.getScrumTeamId())
+            .orElseThrow(
+                () ->
+                    new IllegalArgumentException(
+                        "ScrumTeam not found: " + backlogItem.getScrumTeamId()));
+    if (!scrumTeam.isTeamMember(actorEmployeeId)) {
+      throw new BacklogItemPermissionDeniedException(
+          "Only team members can fetch source control candidates");
+    }
+    SourceControlRepositorySetting setting =
+        settingRepository
+            .findByScrumTeamId(backlogItem.getScrumTeamId())
+            .orElseThrow(
+                () ->
+                    new IllegalArgumentException(
+                        "Source control repository setting not found for scrum team: "
+                            + backlogItem.getScrumTeamId()));
+    return SourceControlCandidatesResponse.builder()
+        .candidates(
+            gitHubClient
+                .listCandidates(
+                    setting.getOwner(), setting.getRepository(), setting.getAccessToken(), linkType)
+                .stream()
+                .map(SourceControlCandidateResponse::from)
+                .toList())
+        .build();
   }
 }

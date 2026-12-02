@@ -25,6 +25,18 @@ class SourceControlRepositorySettingQueryService {
 
   SourceControlRepositorySettingResponse getSetting(
       SnowflakeId scrumTeamId, SnowflakeId actorEmployeeId) {
-    throw new UnsupportedOperationException("Not implemented yet");
+    ScrumTeamSubset scrumTeam =
+        scrumTeamSubsetRepository
+            .findById(scrumTeamId)
+            .orElseThrow(
+                () -> new IllegalArgumentException("ScrumTeam not found: " + scrumTeamId));
+    if (!scrumTeam.isTeamMember(actorEmployeeId)) {
+      throw new BacklogItemPermissionDeniedException(
+          "Only team members can view source control repository settings");
+    }
+    return settingRepository
+        .findByScrumTeamId(scrumTeamId)
+        .map(SourceControlRepositorySettingResponse::from)
+        .orElseGet(() -> SourceControlRepositorySettingResponse.notConfigured(scrumTeamId));
   }
 }
