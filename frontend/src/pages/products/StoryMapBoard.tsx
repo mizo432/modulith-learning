@@ -28,6 +28,7 @@ import storyMapService, {
 } from '../../services/storyMapService';
 import scrumTeamService, {ScrumTeam} from '../../services/scrumTeamService';
 import backlogItemService, {BacklogItem} from '../../services/backlogItemService';
+import personaService, {Persona} from '../../services/personaService';
 import {useAuth} from '../../contexts/AuthContext';
 
 const STATUS_OPTIONS: { value: StoryMapStatus; label: string }[] = [
@@ -63,6 +64,8 @@ const StoryMapBoard: React.FC = () => {
   const [maps, setMaps] = useState<StoryMap[]>([]);
   const [selectedMapId, setSelectedMapId] = useState<string>('');
   const [tree, setTree] = useState<StoryMapTree | null>(null);
+  const [personas, setPersonas] = useState<Persona[]>([]);
+  const [personaToAdd, setPersonaToAdd] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const [mapDialogOpen, setMapDialogOpen] = useState(false);
@@ -75,6 +78,7 @@ const StoryMapBoard: React.FC = () => {
   const [activityName, setActivityName] = useState('');
   const [activityDescription, setActivityDescription] = useState('');
   const [editingActivityId, setEditingActivityId] = useState<string | null>(null);
+  const [activityPersonaId, setActivityPersonaId] = useState('');
 
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [taskName, setTaskName] = useState('');
@@ -134,6 +138,16 @@ const StoryMapBoard: React.FC = () => {
       })
       .catch((err) => setError(errorMessage(err)));
   }, [actor, loadMaps, productId, scrumTeamId]);
+
+  useEffect(() => {
+    if (!actor) {
+      return;
+    }
+    Promise.resolve()
+      .then(() => personaService.getPersonas())
+      .then((loaded) => setPersonas(loaded))
+      .catch(() => setPersonas([]));
+  }, [actor]);
 
   const runMutation = async (operation: () => Promise<void>) => {
     try {
@@ -205,10 +219,31 @@ const StoryMapBoard: React.FC = () => {
     });
   };
 
+  const personaName = (personaId: string): string =>
+    personas.find((persona) => String(persona.id) === personaId)?.name ?? personaId;
+
+  const addMapPersona = async () => {
+    if (!tree || !personaToAdd) return;
+    await runMutation(async () => {
+      const updated = await storyMapService.setPersona(tree.id, personaToAdd, actor);
+      setTree(updated);
+      setPersonaToAdd('');
+    });
+  };
+
+  const removeMapPersona = async (personaId: string) => {
+    if (!tree) return;
+    await runMutation(async () => {
+      const updated = await storyMapService.removePersona(tree.id, personaId, actor);
+      setTree(updated);
+    });
+  };
+
   const openAddActivity = () => {
     setEditingActivityId(null);
     setActivityName('');
     setActivityDescription('');
+    setActivityPersonaId('');
     setActivityDialogOpen(true);
   };
 
@@ -216,6 +251,7 @@ const StoryMapBoard: React.FC = () => {
     setEditingActivityId(activity.id);
     setActivityName(activity.name);
     setActivityDescription(activity.description ?? '');
+    setActivityPersonaId(activity.personaId ?? '');
     setActivityDialogOpen(true);
   };
 
@@ -226,12 +262,14 @@ const StoryMapBoard: React.FC = () => {
         await storyMapService.updateActivity(editingActivityId, {
           name: activityName,
           description: activityDescription || null,
+          personaId: activityPersonaId || null,
           actorEmployeeId: actor,
         });
       } else {
         await storyMapService.addActivity(tree.id, {
           name: activityName,
           description: activityDescription || null,
+          personaId: activityPersonaId || null,
           actorEmployeeId: actor,
         });
       }
@@ -408,6 +446,49 @@ const StoryMapBoard: React.FC = () => {
       </Stack>
 
       {tree && (
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{mb: 2}}>
+          <Typography variant="body2">対象Persona：</Typography>
+          {(tree.personaIds ?? []).map((personaId) => (
+            <Chip
+              key={personaId}
+              size="small"
+              label={personaName(personaId)}
+              onDelete={canEdit ? () => removeMapPersona(personaId) : undefined}
+            />
+          ))}
+          {(tree.personaIds ?? []).length === 0 && (
+            <Typography variant="body2" color="text.secondary">
+              未設定
+            </Typography>
+          )}
+          {canEdit && (
+            <>
+              <FormControl size="small" sx={{minWidth: 200}}>
+                <InputLabel id="map-persona-label">追加するPersona</InputLabel>
+                <Select
+                  labelId="map-persona-label"
+                  label="追加するPersona"
+                  value={personaToAdd}
+                  onChange={(e) => setPersonaToAdd(e.target.value)}
+                >
+                  {personas
+                    .filter((persona) => !(tree.personaIds ?? []).includes(String(persona.id)))
+                    .map((persona) => (
+                      <MenuItem key={persona.id} value={String(persona.id)}>
+                        {persona.name}
+                      </MenuItem>
+                    ))}
+                </Select>
+              </FormControl>
+              <Button variant="outlined" onClick={addMapPersona} disabled={!personaToAdd}>
+                Personaを設定
+              </Button>
+            </>
+          )}
+        </Stack>
+      )}
+
+      {tree && (
         <Box sx={{display: 'flex', gap: 2, overflowX: 'auto', pb: 2}}>
           {tree.activities.map((activity, activityIndex) => (
             <Paper key={activity.id} sx={{minWidth: 300, p: 2}} variant="outlined">
@@ -446,6 +527,11 @@ const StoryMapBoard: React.FC = () => {
                 <Typography variant="body2" color="text.secondary">
                   {activity.description}
                 </Typography>
+              )}
+              {activity.personaId && (
+                <Box sx={{mt: 0.5}}>
+                  <Chip size="small" label={`Persona: ${personaName(activity.personaId)}`} />
+                </Box>
               )}
               <Stack spacing={2} sx={{mt: 1}}>
                 {activity.tasks.map((task, taskIndex) => (
@@ -621,6 +707,22 @@ const StoryMapBoard: React.FC = () => {
               multiline
               minRows={2}
             />
+            <FormControl fullWidth>
+              <InputLabel id="activity-persona-label">Persona</InputLabel>
+              <Select
+                labelId="activity-persona-label"
+                label="Persona"
+                value={activityPersonaId}
+                onChange={(e) => setActivityPersonaId(e.target.value)}
+              >
+                <MenuItem value="">設定しない</MenuItem>
+                {personas.map((persona) => (
+                  <MenuItem key={persona.id} value={String(persona.id)}>
+                    {persona.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
           </Stack>
         </DialogContent>
         <DialogActions>

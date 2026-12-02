@@ -80,6 +80,7 @@ export interface StoryMapActivityNode {
 
 /** Story Mapツリー（SCR-007） */
 export interface StoryMapTree extends StoryMap {
+  personaIds: string[];
   activities: StoryMapActivityNode[];
 }
 
@@ -268,6 +269,31 @@ const storyMapService = {
     const response = await api.post(`/v1/story-map-tasks/${taskId}/stories/reorder`, {
       orderedIds,
       actorEmployeeId,
+    });
+    return response.data;
+  },
+
+  /** Story MapにPersonaを設定する（設定後のツリーを返す、UC-BL-023 Persona設定） */
+  async setPersona(
+    storyMapId: string,
+    personaId: string,
+    actorEmployeeId: string,
+  ): Promise<StoryMapTree> {
+    const response = await api.post(`/v1/story-maps/${storyMapId}/personas`, {
+      personaId,
+      actorEmployeeId,
+    });
+    return response.data;
+  },
+
+  /** Story MapのPersona設定を解除する（解除後のツリーを返す） */
+  async removePersona(
+    storyMapId: string,
+    personaId: string,
+    actorEmployeeId: string,
+  ): Promise<StoryMapTree> {
+    const response = await api.delete(`/v1/story-maps/${storyMapId}/personas`, {
+      data: {personaId, actorEmployeeId},
     });
     return response.data;
   },
