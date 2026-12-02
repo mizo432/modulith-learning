@@ -57,6 +57,7 @@ import AcceptanceCriterionSection from './AcceptanceCriterionSection';
 import RefinementSection from './RefinementSection';
 import ChangeHistorySection from './ChangeHistorySection';
 import BacklogItemRelationSection from './BacklogItemRelationSection';
+import SourceControlLinkSection from './SourceControlLinkSection';
 
 const REFRESH_INTERVAL = 30000; // 30秒
 
@@ -1110,6 +1111,15 @@ const BacklogItemDetail: React.FC = () => {
         <BacklogItemRelationSection
           backlogItemId={backlogItemId ?? ''}
           teamItems={teamItems}
+          actorEmployeeId={auth.employeeId ?? null}
+          canEdit={isTeamMember}
+          onSuccess={handleSectionSuccess}
+          onError={handleSectionError}
+        />
+
+        {/* ソース管理情報セクション（Issue #828、UC-BL-025）：コミット・ブランチ・PRを手動登録で関連付け、編集はチームメンバー */}
+        <SourceControlLinkSection
+          backlogItemId={backlogItemId ?? ''}
           actorEmployeeId={auth.employeeId ?? null}
           canEdit={isTeamMember}
           onSuccess={handleSectionSuccess}
