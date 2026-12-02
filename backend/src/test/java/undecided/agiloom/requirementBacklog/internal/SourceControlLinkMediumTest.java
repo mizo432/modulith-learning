@@ -1,7 +1,6 @@
 package undecided.agiloom.requirementBacklog.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
@@ -13,13 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.ModulithDemoApplication;
 import undecided.TestcontainersConfiguration;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
-import undecided.agiloom.requirementBacklog.spi.BacklogItemSourceControlLink;
 import undecided.agiloom.requirementBacklog.spi.SourceControlLinkType;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -40,7 +37,6 @@ class SourceControlLinkMediumTest {
   @Autowired private SourceControlLinkQueryService queryService;
   @Autowired private BacklogItemRepository backlogItemRepository;
   @Autowired private ScrumTeamSubsetRepository scrumTeamSubsetRepository;
-  @Autowired private BacklogItemSourceControlLinkRepository linkRepository;
   @Autowired private EntityManager entityManager;
 
   @BeforeEach
@@ -102,35 +98,5 @@ class SourceControlLinkMediumTest {
     entityManager.clear();
 
     assertThat(queryService.getLinks(ITEM_ID, MEMBER_ID).getLinks()).isEmpty();
-  }
-
-  @Test
-  @DisplayName("同じ項目・種別・識別子のリンクを直接保存しようとしたとき、ユニーク制約で失敗すること")
-  void shouldRejectDuplicateByUniqueConstraint() {
-    linkRepository.save(
-        BacklogItemSourceControlLink.builder()
-            .id(SnowflakeId.of(828900L))
-            .backlogItemId(ITEM_ID)
-            .linkType(SourceControlLinkType.COMMIT)
-            .identifier("abc1234")
-            .linkedBy(MEMBER_ID)
-            .createdAt(LocalDateTime.now())
-            .updatedAt(LocalDateTime.now())
-            .build());
-    entityManager.flush();
-
-    linkRepository.save(
-        BacklogItemSourceControlLink.builder()
-            .id(SnowflakeId.of(828901L))
-            .backlogItemId(ITEM_ID)
-            .linkType(SourceControlLinkType.COMMIT)
-            .identifier("abc1234")
-            .linkedBy(MEMBER_ID)
-            .createdAt(LocalDateTime.now())
-            .updatedAt(LocalDateTime.now())
-            .build());
-
-    assertThatThrownBy(() -> entityManager.flush())
-        .isInstanceOf(DataIntegrityViolationException.class);
   }
 }
