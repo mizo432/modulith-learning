@@ -34,6 +34,7 @@ import scrumTeamService, {ScrumTeam} from '../../services/scrumTeamService';
 import UndecidedItemSection from './UndecidedItemSection';
 import RegisteredIssueSection from './RegisteredIssueSection';
 import FeedbackSection from './FeedbackSection';
+import DecisionSection from './DecisionSection';
 import {valueToColor, valueToBackgroundColor, qualityCategoryToLabel, qualityCategoryToTooltip, QualityCategory} from '../../utils/valueColor';
 import {useIsVisible} from '../../hooks/useIsVisible';
 import {useAutoRefresh} from '../../hooks/useAutoRefresh';
@@ -229,6 +230,20 @@ const BacklogItemList: React.FC = () => {
     (team.poEmployeeId === currentEmployeeId || team.smEmployeeId === currentEmployeeId);
   const isPo =
     !!currentEmployeeId && !!team && team.poEmployeeId === currentEmployeeId;
+  const deciderCandidates: {employeeId: string; label: string}[] = [];
+  if (team) {
+    const addCandidate = (employeeId?: string, label?: string) => {
+      if (
+        employeeId &&
+        !deciderCandidates.some(c => c.employeeId === employeeId)
+      ) {
+        deciderCandidates.push({employeeId, label: label ?? employeeId});
+      }
+    };
+    addCandidate(team.poEmployeeId, team.poName);
+    addCandidate(team.smEmployeeId, team.smName);
+    (team.memberEmployeeIds ?? []).forEach(id => addCandidate(id));
+  }
 
   const loadItems = useCallback(async () => {
     if (!scrumTeamId) return;
@@ -554,6 +569,13 @@ const BacklogItemList: React.FC = () => {
       <FeedbackSection
         scrumTeamId={scrumTeamId ?? ''}
         currentEmployeeId={currentEmployeeId}
+      />
+
+      <DecisionSection
+        scrumTeamId={scrumTeamId ?? ''}
+        currentEmployeeId={currentEmployeeId}
+        isPo={isPo}
+        deciderCandidates={deciderCandidates}
       />
     </Box>
   );
