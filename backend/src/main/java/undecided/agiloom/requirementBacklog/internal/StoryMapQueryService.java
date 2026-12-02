@@ -103,7 +103,7 @@ class StoryMapQueryService {
                                             .toList()))
                             .toList()))
             .toList();
-    return new StoryMapTreeData(storyMap, activityNodes);
+    return new StoryMapTreeData(storyMap, List.of(), activityNodes);
   }
 
   /** Story MapをIDで取得します。存在しない場合は例外をスローします。 */
