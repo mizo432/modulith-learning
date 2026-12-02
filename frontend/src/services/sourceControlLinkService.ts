@@ -15,6 +15,20 @@ export interface SourceControlLink {
   createdAt: string;
 }
 
+/** ES-03から取得した関連付け候補1件分（Issue #1131） */
+export interface SourceControlCandidate {
+  linkType: SourceControlLinkType;
+  linkTypeLabel: string;
+  identifier: string;
+  title: string | null;
+  url: string | null;
+}
+
+/** ES-03から取得した関連付け候補の一覧（Issue #1131） */
+export interface SourceControlCandidates {
+  candidates: SourceControlCandidate[];
+}
+
 /** バックログアイテムのソース管理情報リンク一覧（UC-BL-025） */
 export interface BacklogItemSourceControlLinks {
   backlogItemId: string;
@@ -49,6 +63,19 @@ const sourceControlLinkService = {
       title,
       actorEmployeeId,
     });
+    return response.data;
+  },
+
+  /** ES-03（ソース管理システム）から関連付け候補を取得する（Issue #1131） */
+  async fetchCandidates(
+    backlogItemId: string,
+    linkType: SourceControlLinkType,
+    actorEmployeeId: string,
+  ): Promise<SourceControlCandidates> {
+    const response = await api.get(
+      `/v1/backlog-items/${backlogItemId}/source-control-candidates`,
+      {params: {linkType, actorEmployeeId}},
+    );
     return response.data;
   },
 
