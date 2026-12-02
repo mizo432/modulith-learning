@@ -342,6 +342,14 @@ const BacklogItemList: React.FC = () => {
           >
             フィーチャー
           </Button>
+          <Button
+            variant="outlined"
+            onClick={() =>
+              navigate(`/products/${productId}/scrum-teams/${scrumTeamId}/story-maps`)
+            }
+          >
+            ストーリーマップ
+          </Button>
           <Button variant="contained" onClick={() => setFormOpen(true)}>
             アイテムを追加
           </Button>
