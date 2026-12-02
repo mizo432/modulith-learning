@@ -22,10 +22,10 @@ public class PersonaQueryService {
   }
 
   public Optional<Persona> findById(@NonNull SnowflakeId id) {
-    throw new UnsupportedOperationException("not implemented");
+    return personaRepository.findById(id);
   }
 
   public List<Persona> findAll(Pageable pageable) {
-    throw new UnsupportedOperationException("not implemented");
+    return personaRepository.findAll(pageable).getContent();
   }
 }
