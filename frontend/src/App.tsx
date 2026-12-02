@@ -27,6 +27,7 @@ import BacklogItemList from './pages/products/BacklogItemList';
 import BacklogItemDetail from './pages/products/BacklogItemDetail';
 import FeatureList from './pages/products/FeatureList';
 import FeatureDetail from './pages/products/FeatureDetail';
+import StoryMapBoard from './pages/products/StoryMapBoard';
 import JobLaunchPage from './pages/JobLaunchPage';
 import {AuthProvider, useAuth} from './contexts/AuthContext';
 import {ToastProvider} from './contexts/ToastContext';
@@ -218,6 +219,12 @@ const AppContent = () => {
               <Route path="/products/:productId/scrum-teams/:scrumTeamId/features/:featureId" element={
                                                                                           <ProtectedRoute>
                                                                                            <FeatureDetail/>
+                                                                                         </ProtectedRoute>
+                                                                                       }/>
+              {/* Story Map routes */}
+              <Route path="/products/:productId/scrum-teams/:scrumTeamId/story-maps" element={
+                                                                                          <ProtectedRoute>
+                                                                                           <StoryMapBoard/>
                                                                                          </ProtectedRoute>
                                                                                        }/>
               {/* Job manual launch route - admin only */}
