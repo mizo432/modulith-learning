@@ -28,6 +28,7 @@ import BacklogItemDetail from './pages/products/BacklogItemDetail';
 import FeatureList from './pages/products/FeatureList';
 import FeatureDetail from './pages/products/FeatureDetail';
 import StoryMapBoard from './pages/products/StoryMapBoard';
+import PersonaList from './pages/products/PersonaList';
 import JobLaunchPage from './pages/JobLaunchPage';
 import {AuthProvider, useAuth} from './contexts/AuthContext';
 import {ToastProvider} from './contexts/ToastContext';
@@ -227,6 +228,12 @@ const AppContent = () => {
                                                                                            <StoryMapBoard/>
                                                                                          </ProtectedRoute>
                                                                                        }/>
+              {/* Persona management routes */}
+              <Route path="/personas" element={
+                                         <ProtectedRoute>
+                                          <PersonaList/>
+                                        </ProtectedRoute>
+                                      }/>
               {/* Job manual launch route - admin only */}
               <Route path="/jobs/launch" element={
                                           <AdminRoute>
