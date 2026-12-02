@@ -150,9 +150,18 @@ const FeatureList: React.FC = () => {
         <Typography variant="h5">
           フィーチャー{team ? `（${team.name}）` : ''}
         </Typography>
-        <Button variant="contained" onClick={openCreateForm}>
-          フィーチャーを追加
-        </Button>
+        <Box sx={{display: 'flex', gap: 1}}>
+          <Button
+            variant="outlined"
+            onClick={() =>
+              navigate(`/products/${productId}/scrum-teams/${scrumTeamId}/feature-dashboard`)
+            }>
+            ダッシュボード
+          </Button>
+          <Button variant="contained" onClick={openCreateForm}>
+            フィーチャーを追加
+          </Button>
+        </Box>
       </Box>
 
       {error && (

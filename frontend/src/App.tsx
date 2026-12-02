@@ -28,6 +28,7 @@ import BacklogItemDetail from './pages/products/BacklogItemDetail';
 import FeatureList from './pages/products/FeatureList';
 import FeatureDetail from './pages/products/FeatureDetail';
 import StoryMapBoard from './pages/products/StoryMapBoard';
+import FeatureDashboard from './pages/products/FeatureDashboard';
 import PersonaList from './pages/products/PersonaList';
 import JobLaunchPage from './pages/JobLaunchPage';
 import {AuthProvider, useAuth} from './contexts/AuthContext';
@@ -220,6 +221,11 @@ const AppContent = () => {
               <Route path="/products/:productId/scrum-teams/:scrumTeamId/features/:featureId" element={
                                                                                           <ProtectedRoute>
                                                                                            <FeatureDetail/>
+                                                                                         </ProtectedRoute>
+                                                                                       }/>
+              <Route path="/products/:productId/scrum-teams/:scrumTeamId/feature-dashboard" element={
+                                                                                          <ProtectedRoute>
+                                                                                           <FeatureDashboard/>
                                                                                          </ProtectedRoute>
                                                                                        }/>
               {/* Story Map routes */}

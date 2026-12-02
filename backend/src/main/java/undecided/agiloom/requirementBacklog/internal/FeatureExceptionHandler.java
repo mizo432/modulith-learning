@@ -19,7 +19,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * </ul>
  */
 @RestControllerAdvice(
-    assignableTypes = {FeatureCommandController.class, FeatureQueryController.class})
+    assignableTypes = {
+      FeatureCommandController.class,
+      FeatureQueryController.class,
+      FeatureDashboardQueryController.class
+    })
 class FeatureExceptionHandler {
 
   @ExceptionHandler(BacklogItemPermissionDeniedException.class)

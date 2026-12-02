@@ -1,0 +1,200 @@
+package undecided.agiloom.requirementBacklog.internal;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import undecided.agiloom.requirementBacklog.spi.BacklogItem;
+import undecided.agiloom.requirementBacklog.spi.BacklogItemRelation;
+import undecided.agiloom.requirementBacklog.spi.BacklogItemRelationType;
+import undecided.agiloom.requirementBacklog.spi.BacklogItemStatus;
+import undecided.agiloom.requirementBacklog.spi.Feature;
+import undecided.agiloom.requirementBacklog.spi.FeatureBacklogItem;
+import undecided.agiloom.requirementBacklog.spi.FeatureStatus;
+import undecided.supporting.snowflake.SnowflakeId;
+
+/**
+ * Featureダッシュボードの集計クエリサービス（UC-BL-026、INF-BL-22）。
+ *
+ * <p>集計は読み取り時に計算し、永続化しない。参照権限はチームメンバーとステークホルダー（ACT-02〜ACT-05）。
+ *
+ * <p>価値の実現状況は Feature Goal の実体が存在しないため Feature の状態から導出し、スコアは持たない。
+ * 依存関係は項目関連付け（INF-BL-07）のうち種別が依存で、関連元が Feature 配下の項目であるものを数え、
+ * 未解決は関連先の項目が完了していないものとする。
+ */
+@Service
+@Transactional(readOnly = true)
+class FeatureDashboardQueryService {
+
+  private final ScrumTeamSubsetRepository scrumTeamSubsetRepository;
+  private final FeatureRepository featureRepository;
+  private final FeatureBacklogItemRepository featureBacklogItemRepository;
+  private final BacklogItemRepository backlogItemRepository;
+  private final BacklogItemRelationRepository backlogItemRelationRepository;
+
+  FeatureDashboardQueryService(
+      @NonNull ScrumTeamSubsetRepository scrumTeamSubsetRepository,
+      @NonNull FeatureRepository featureRepository,
+      @NonNull FeatureBacklogItemRepository featureBacklogItemRepository,
+      @NonNull BacklogItemRepository backlogItemRepository,
+      @NonNull BacklogItemRelationRepository backlogItemRelationRepository) {
+    this.scrumTeamSubsetRepository = scrumTeamSubsetRepository;
+    this.featureRepository = featureRepository;
+    this.featureBacklogItemRepository = featureBacklogItemRepository;
+    this.backlogItemRepository = backlogItemRepository;
+    this.backlogItemRelationRepository = backlogItemRelationRepository;
+  }
+
+  /**
+   * チームのFeatureダッシュボード集計を取得します。
+   *
+   * @param scrumTeamId スクラムチームID
+   * @param actorEmployeeId 取得する従業員のID
+   * @return ダッシュボード集計
+   * @throws IllegalArgumentException チームが存在しない場合
+   * @throws BacklogItemPermissionDeniedException メンバーでもステークホルダーでもない場合
+   */
+  public FeatureDashboardData getDashboard(
+      @NonNull SnowflakeId scrumTeamId, @NonNull SnowflakeId actorEmployeeId) {
+    ScrumTeamSubset team =
+        scrumTeamSubsetRepository
+            .findById(scrumTeamId)
+            .orElseThrow(
+                () -> new IllegalArgumentException("Scrum team not found: " + scrumTeamId));
+    if (!team.isTeamMember(actorEmployeeId) && !team.isStakeholder(actorEmployeeId)) {
+      throw new BacklogItemPermissionDeniedException(
+          "Only team members or stakeholders can view the feature dashboard");
+    }
+    List<Feature> features = featureRepository.findByScrumTeamId(scrumTeamId);
+    List<FeatureDashboardEntry> entries = features.stream().map(this::toEntry).toList();
+    int planned = 0;
+    int inProgress = 0;
+    int done = 0;
+    for (Feature feature : features) {
+      switch (feature.getStatus()) {
+        case PLANNED -> planned++;
+        case IN_PROGRESS -> inProgress++;
+        case DONE -> done++;
+      }
+    }
+    return new FeatureDashboardData(
+        scrumTeamId, features.size(), planned, inProgress, done, entries);
+  }
+
+  private FeatureDashboardEntry toEntry(Feature feature) {
+    List<FeatureBacklogItem> associations =
+        featureBacklogItemRepository.findByFeatureId(feature.getId());
+    List<SnowflakeId> itemIds =
+        associations.stream().map(FeatureBacklogItem::getBacklogItemId).toList();
+    Map<SnowflakeId, BacklogItem> itemById = new HashMap<>();
+    if (!itemIds.isEmpty()) {
+      backlogItemRepository.findAllById(itemIds).forEach(item -> itemById.put(item.getId(), item));
+    }
+    int total = 0;
+    int completed = 0;
+    int inProgress = 0;
+    for (SnowflakeId itemId : itemIds) {
+      BacklogItem item = itemById.get(itemId);
+      if (item == null) {
+        continue;
+      }
+      total++;
+      if (item.getStatus() == BacklogItemStatus.DONE) {
+        completed++;
+      } else if (item.getStatus() == BacklogItemStatus.IN_PROGRESS) {
+        inProgress++;
+      }
+    }
+    int pending = total - completed - inProgress;
+
+    List<BacklogItemRelation> dependencies = new ArrayList<>();
+    for (SnowflakeId itemId : itemIds) {
+      for (BacklogItemRelation relation :
+          backlogItemRelationRepository.findBySourceItemId(itemId)) {
+        if (relation.getRelationType() == BacklogItemRelationType.DEPENDENCY) {
+          dependencies.add(relation);
+        }
+      }
+    }
+    Set<SnowflakeId> missingTargetIds =
+        dependencies.stream()
+            .map(BacklogItemRelation::getTargetItemId)
+            .filter(targetId -> !itemById.containsKey(targetId))
+            .collect(Collectors.toSet());
+    if (!missingTargetIds.isEmpty()) {
+      backlogItemRepository
+          .findAllById(missingTargetIds)
+          .forEach(item -> itemById.put(item.getId(), item));
+    }
+    int unresolved = 0;
+    for (BacklogItemRelation dependency : dependencies) {
+      BacklogItem target = itemById.get(dependency.getTargetItemId());
+      if (target == null || target.getStatus() != BacklogItemStatus.DONE) {
+        unresolved++;
+      }
+    }
+
+    String valueRealizationStatus =
+        switch (feature.getStatus()) {
+          case PLANNED -> "未実現";
+          case IN_PROGRESS -> "実現中";
+          case DONE -> "実現済み";
+        };
+    String releaseReadinessStatus;
+    if (total > 0 && completed == total && unresolved == 0) {
+      releaseReadinessStatus = "提供準備完了";
+    } else if (total > 0 && completed == total) {
+      releaseReadinessStatus = "依存関係の解決待ち";
+    } else {
+      releaseReadinessStatus = "準備中";
+    }
+    return new FeatureDashboardEntry(
+        feature.getId(),
+        feature.getName(),
+        feature.getStatus(),
+        total,
+        completed,
+        inProgress,
+        pending,
+        valueRealizationStatus,
+        null,
+        releaseReadinessStatus,
+        null,
+        dependencies.size(),
+        unresolved,
+        feature.getUpdatedAt());
+  }
+
+  /** ダッシュボード全体の集計データ。 */
+  public record FeatureDashboardData(
+      SnowflakeId scrumTeamId,
+      int totalFeatureCount,
+      int plannedFeatureCount,
+      int inProgressFeatureCount,
+      int doneFeatureCount,
+      List<FeatureDashboardEntry> features) {}
+
+  /** Feature単位の集計データ（INF-BL-22）。 */
+  public record FeatureDashboardEntry(
+      SnowflakeId featureId,
+      String featureName,
+      FeatureStatus status,
+      int storyTotalCount,
+      int storyCompletedCount,
+      int storyInProgressCount,
+      int storyPendingCount,
+      String valueRealizationStatus,
+      @Nullable Double valueRealizationScore,
+      String releaseReadinessStatus,
+      @Nullable Double releaseReadinessScore,
+      int dependencyCount,
+      int unresolvedDependencyCount,
+      LocalDateTime updatedAt) {}
+}
