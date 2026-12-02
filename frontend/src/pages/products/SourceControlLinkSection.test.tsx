@@ -3,6 +3,7 @@ import {render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SourceControlLinkSection from './SourceControlLinkSection';
 import sourceControlLinkService from '../../services/sourceControlLinkService';
+import sourceControlSettingService from '../../services/sourceControlSettingService';
 
 jest.mock('../../services/sourceControlLinkService', () => ({
   __esModule: true,
@@ -10,8 +11,43 @@ jest.mock('../../services/sourceControlLinkService', () => ({
     getLinks: jest.fn(),
     addLink: jest.fn(),
     removeLink: jest.fn(),
+    fetchCandidates: jest.fn(),
   },
 }));
+
+jest.mock('../../services/sourceControlSettingService', () => ({
+  __esModule: true,
+  default: {
+    getSetting: jest.fn(),
+    saveSetting: jest.fn(),
+  },
+}));
+
+const configuredSetting = {
+  scrumTeamId: 'team-100',
+  owner: 'mizo432',
+  repository: 'modulith-learning',
+  tokenConfigured: true,
+};
+
+const notConfiguredSetting = {
+  scrumTeamId: 'team-100',
+  owner: null,
+  repository: null,
+  tokenConfigured: false,
+};
+
+const commitCandidates = {
+  candidates: [
+    {
+      linkType: 'COMMIT',
+      linkTypeLabel: 'コミット',
+      identifier: 'abc123',
+      title: 'feat: ES-03から取得する',
+      url: 'https://github.com/mizo432/modulith-learning/commit/abc123',
+    },
+  ],
+};
 
 const emptyLinks = {backlogItemId: 'item-100', links: []};
 
@@ -44,6 +80,7 @@ const filledLinks = {
 function renderSection(canEdit = true) {
   const props = {
     backlogItemId: 'item-100',
+    scrumTeamId: 'team-100',
     actorEmployeeId: 'emp-1',
     canEdit,
     onSuccess: jest.fn(),
@@ -56,6 +93,7 @@ function renderSection(canEdit = true) {
 describe('SourceControlLinkSection（UC-BL-025）', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (sourceControlSettingService.getSetting as jest.Mock).mockResolvedValue(configuredSetting);
   });
 
   test('セクションを表示したとき、リンクの一覧（種別ラベル・識別子・タイトル）が表示される', async () => {
@@ -143,5 +181,103 @@ describe('SourceControlLinkSection（UC-BL-025）', () => {
     (sourceControlLinkService.getLinks as jest.Mock).mockRejectedValue(new Error('network'));
     renderSection();
     expect(await screen.findByText('関連付けられたソース管理情報はありません。')).toBeInTheDocument();
+  });
+
+  test('ES-03から取得を押したとき、候補一覧が表示される', async () => {
+    (sourceControlLinkService.getLinks as jest.Mock).mockResolvedValue(emptyLinks);
+    (sourceControlLinkService.fetchCandidates as jest.Mock).mockResolvedValue(commitCandidates);
+    renderSection();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', {name: '取得'}));
+    expect(await screen.findByText('abc123')).toBeInTheDocument();
+    expect(screen.getByText('feat: ES-03から取得する')).toBeInTheDocument();
+    expect(sourceControlLinkService.fetchCandidates).toHaveBeenCalledWith('item-100', 'COMMIT', 'emp-1');
+  });
+
+  test('候補の関連付けるを押したとき、候補の識別子・タイトル・URLで関連付けAPIが呼ばれる', async () => {
+    (sourceControlLinkService.getLinks as jest.Mock).mockResolvedValue(emptyLinks);
+    (sourceControlLinkService.fetchCandidates as jest.Mock).mockResolvedValue(commitCandidates);
+    (sourceControlLinkService.addLink as jest.Mock).mockResolvedValue({
+      backlogItemId: 'item-100',
+      links: [
+        {
+          linkId: 'link-10',
+          linkType: 'COMMIT',
+          linkTypeLabel: 'コミット',
+          identifier: 'abc123',
+          url: 'https://github.com/mizo432/modulith-learning/commit/abc123',
+          title: 'feat: ES-03から取得する',
+          linkedBy: 'emp-1',
+          createdAt: '2026-12-02T15:00:00',
+        },
+      ],
+    });
+    const props = renderSection();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', {name: '取得'}));
+    await user.click(await screen.findByTestId('link-candidate-abc123'));
+    await waitFor(() =>
+      expect(sourceControlLinkService.addLink).toHaveBeenCalledWith(
+        'item-100',
+        'COMMIT',
+        'abc123',
+        'https://github.com/mizo432/modulith-learning/commit/abc123',
+        'feat: ES-03から取得する',
+        'emp-1',
+      ),
+    );
+    expect(props.onSuccess).toHaveBeenCalledWith('ソース管理情報を関連付けました。');
+  });
+
+  test('取得に失敗したとき、エラーメッセージと再試行ボタンが表示され、再試行すると候補が表示される', async () => {
+    (sourceControlLinkService.getLinks as jest.Mock).mockResolvedValue(emptyLinks);
+    (sourceControlLinkService.fetchCandidates as jest.Mock)
+      .mockRejectedValueOnce({
+        response: {data: {detail: 'ソース管理システムへの接続に失敗しました。時間をおいて再試行してください。'}},
+      })
+      .mockResolvedValue(commitCandidates);
+    renderSection();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', {name: '取得'}));
+    expect(
+      await screen.findByText('ソース管理システムへの接続に失敗しました。時間をおいて再試行してください。'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: '再試行'}));
+    expect(await screen.findByText('abc123')).toBeInTheDocument();
+  });
+
+  test('リポジトリ設定ダイアログで保存したとき、設定APIが呼ばれる', async () => {
+    (sourceControlLinkService.getLinks as jest.Mock).mockResolvedValue(emptyLinks);
+    (sourceControlSettingService.getSetting as jest.Mock).mockResolvedValue(notConfiguredSetting);
+    (sourceControlSettingService.saveSetting as jest.Mock).mockResolvedValue({
+      scrumTeamId: 'team-100',
+      owner: 'mizo432',
+      repository: 'modulith-learning',
+      tokenConfigured: false,
+    });
+    const props = renderSection();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', {name: 'リポジトリ設定'}));
+    await user.type(await screen.findByLabelText('オーナー'), 'mizo432');
+    await user.type(screen.getByLabelText('リポジトリ'), 'modulith-learning');
+    await user.click(screen.getByRole('button', {name: '保存'}));
+    await waitFor(() =>
+      expect(sourceControlSettingService.saveSetting).toHaveBeenCalledWith(
+        'team-100',
+        'mizo432',
+        'modulith-learning',
+        null,
+        'emp-1',
+      ),
+    );
+    expect(props.onSuccess).toHaveBeenCalledWith('リポジトリ設定を保存しました。');
+  });
+
+  test('リポジトリ設定が未登録のとき、未登録の注記が表示され取得ボタンが無効になる', async () => {
+    (sourceControlLinkService.getLinks as jest.Mock).mockResolvedValue(emptyLinks);
+    (sourceControlSettingService.getSetting as jest.Mock).mockResolvedValue(notConfiguredSetting);
+    renderSection();
+    expect(await screen.findByText(/リポジトリ設定が未登録です/)).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: '取得'})).toBeDisabled();
   });
 });
