@@ -28,7 +28,7 @@ class DecisionQueryService {
    * @return 意思決定一覧（作成日時の降順）
    */
   public List<Decision> findByScrumTeamId(@NonNull SnowflakeId scrumTeamId) {
-    return List.of();
+    return decisionRepository.findByScrumTeamId(scrumTeamId);
   }
 
   /**
@@ -38,6 +38,6 @@ class DecisionQueryService {
    * @return 意思決定（存在する場合）
    */
   public Optional<Decision> findById(@NonNull SnowflakeId decisionId) {
-    return Optional.empty();
+    return decisionRepository.findById(decisionId);
   }
 }
