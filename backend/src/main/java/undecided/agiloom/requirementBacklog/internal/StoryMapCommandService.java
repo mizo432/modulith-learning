@@ -29,6 +29,7 @@ class StoryMapCommandService {
   private final StoryMapActivityRepository storyMapActivityRepository;
   private final StoryMapTaskRepository storyMapTaskRepository;
   private final StoryMapStoryRepository storyMapStoryRepository;
+  private final StoryMapPersonaRepository storyMapPersonaRepository;
   private final StoryMapSupport support;
   private final SnowflakeIdGenerator snowflakeIdGenerator;
   private final ApplicationEventPublisher eventPublisher;
@@ -39,6 +40,7 @@ class StoryMapCommandService {
       @NonNull StoryMapActivityRepository storyMapActivityRepository,
       @NonNull StoryMapTaskRepository storyMapTaskRepository,
       @NonNull StoryMapStoryRepository storyMapStoryRepository,
+      @NonNull StoryMapPersonaRepository storyMapPersonaRepository,
       @NonNull StoryMapSupport support,
       @NonNull SnowflakeIdGenerator snowflakeIdGenerator,
       @NonNull ApplicationEventPublisher eventPublisher,
@@ -47,6 +49,7 @@ class StoryMapCommandService {
     this.storyMapActivityRepository = storyMapActivityRepository;
     this.storyMapTaskRepository = storyMapTaskRepository;
     this.storyMapStoryRepository = storyMapStoryRepository;
+    this.storyMapPersonaRepository = storyMapPersonaRepository;
     this.support = support;
     this.snowflakeIdGenerator = snowflakeIdGenerator;
     this.eventPublisher = eventPublisher;
@@ -113,6 +116,7 @@ class StoryMapCommandService {
       storyMapTaskRepository.deleteByActivityIdIn(activityIds);
     }
     storyMapActivityRepository.deleteByStoryMapId(storyMap.getId());
+    storyMapPersonaRepository.deleteByStoryMapId(storyMap.getId());
     storyMapRepository.delete(storyMap);
     publishUpdated(storyMap, command.actorEmployeeId(), LocalDateTime.now(clock));
   }

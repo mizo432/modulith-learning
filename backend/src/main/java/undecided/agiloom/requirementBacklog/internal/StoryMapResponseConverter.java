@@ -137,6 +137,8 @@ class StoryMapResponseConverter {
         .updatedByEmployeeId(String.valueOf(map.getUpdatedByEmployeeId()))
         .createdAt(map.getCreatedAt())
         .updatedAt(map.getUpdatedAt())
+        .personaIds(
+            data.personas().stream().map(persona -> String.valueOf(persona.getPersonaId())).toList())
         .activities(activities)
         .build();
   }

@@ -47,6 +47,7 @@ class StoryMapQueryServiceTest {
   @Mock private StoryMapActivityRepository storyMapActivityRepository;
   @Mock private StoryMapTaskRepository storyMapTaskRepository;
   @Mock private StoryMapStoryRepository storyMapStoryRepository;
+  @Mock private StoryMapPersonaRepository storyMapPersonaRepository;
   @Mock private BacklogItemRepository backlogItemRepository;
   @Mock private StoryMapSupport support;
 
@@ -61,6 +62,7 @@ class StoryMapQueryServiceTest {
             storyMapActivityRepository,
             storyMapTaskRepository,
             storyMapStoryRepository,
+            storyMapPersonaRepository,
             backlogItemRepository,
             support);
     map =
@@ -85,6 +87,7 @@ class StoryMapQueryServiceTest {
     when(support.requireTeam(TEAM_ID)).thenReturn(team);
     when(support.requireMap(MAP_ID)).thenReturn(map);
     when(storyMapRepository.findByScrumTeamIdOrderByCreatedAtAsc(TEAM_ID)).thenReturn(List.of(map));
+    when(storyMapPersonaRepository.findByStoryMapIdOrderByCreatedAtAsc(MAP_ID)).thenReturn(List.of());
   }
 
   @Test

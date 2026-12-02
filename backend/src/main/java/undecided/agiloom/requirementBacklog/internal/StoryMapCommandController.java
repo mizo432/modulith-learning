@@ -23,6 +23,7 @@ class StoryMapCommandController {
   private final StoryMapActivityCommandService storyMapActivityCommandService;
   private final StoryMapTaskCommandService storyMapTaskCommandService;
   private final StoryMapStoryCommandService storyMapStoryCommandService;
+  private final StoryMapPersonaCommandService storyMapPersonaCommandService;
   private final StoryMapQueryService storyMapQueryService;
   private final StoryMapResponseConverter converter;
 
@@ -31,12 +32,14 @@ class StoryMapCommandController {
       StoryMapActivityCommandService storyMapActivityCommandService,
       StoryMapTaskCommandService storyMapTaskCommandService,
       StoryMapStoryCommandService storyMapStoryCommandService,
+      StoryMapPersonaCommandService storyMapPersonaCommandService,
       StoryMapQueryService storyMapQueryService,
       StoryMapResponseConverter converter) {
     this.storyMapCommandService = storyMapCommandService;
     this.storyMapActivityCommandService = storyMapActivityCommandService;
     this.storyMapTaskCommandService = storyMapTaskCommandService;
     this.storyMapStoryCommandService = storyMapStoryCommandService;
+    this.storyMapPersonaCommandService = storyMapPersonaCommandService;
     this.storyMapQueryService = storyMapQueryService;
     this.converter = converter;
   }
@@ -245,6 +248,33 @@ class StoryMapCommandController {
             .actorEmployeeId(actor)
             .build());
     return ResponseEntity.ok(converter.toTreeResponse(storyMapQueryService.getTreeByTaskId(idOf(taskId), actor)));
+  }
+
+  @PostMapping("/story-maps/{storyMapId}/personas")
+  ResponseEntity<StoryMapTreeResponse> setPersona(
+      @PathVariable String storyMapId, @Valid @RequestBody SetStoryMapPersonaRequest request) {
+    SnowflakeId actor = idOf(request.getActorEmployeeId());
+    storyMapPersonaCommandService.execute(
+        SetStoryMapPersonaCommand.builder()
+            .storyMapId(idOf(storyMapId))
+            .personaId(idOf(request.getPersonaId()))
+            .actorEmployeeId(actor)
+            .build());
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(converter.toTreeResponse(storyMapQueryService.getTree(idOf(storyMapId), actor)));
+  }
+
+  @DeleteMapping("/story-maps/{storyMapId}/personas")
+  ResponseEntity<StoryMapTreeResponse> removePersona(
+      @PathVariable String storyMapId, @Valid @RequestBody RemoveStoryMapPersonaRequest request) {
+    SnowflakeId actor = idOf(request.getActorEmployeeId());
+    storyMapPersonaCommandService.execute(
+        RemoveStoryMapPersonaCommand.builder()
+            .storyMapId(idOf(storyMapId))
+            .personaId(idOf(request.getPersonaId()))
+            .actorEmployeeId(actor)
+            .build());
+    return ResponseEntity.ok(converter.toTreeResponse(storyMapQueryService.getTree(idOf(storyMapId), actor)));
   }
 
   private static SnowflakeId idOf(String value) {

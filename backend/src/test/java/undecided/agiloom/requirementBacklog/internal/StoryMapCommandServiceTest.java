@@ -51,6 +51,7 @@ class StoryMapCommandServiceTest {
   @Mock private StoryMapActivityRepository storyMapActivityRepository;
   @Mock private StoryMapTaskRepository storyMapTaskRepository;
   @Mock private StoryMapStoryRepository storyMapStoryRepository;
+  @Mock private StoryMapPersonaRepository storyMapPersonaRepository;
   @Mock private StoryMapSupport support;
   @Mock private SnowflakeIdGenerator snowflakeIdGenerator;
   @Mock private ApplicationEventPublisher eventPublisher;
@@ -66,6 +67,7 @@ class StoryMapCommandServiceTest {
             storyMapActivityRepository,
             storyMapTaskRepository,
             storyMapStoryRepository,
+            storyMapPersonaRepository,
             support,
             snowflakeIdGenerator,
             eventPublisher,
