@@ -1120,6 +1120,7 @@ const BacklogItemDetail: React.FC = () => {
         {/* ソース管理情報セクション（Issue #828、UC-BL-025）：コミット・ブランチ・PRを手動登録で関連付け、編集はチームメンバー */}
         <SourceControlLinkSection
           backlogItemId={backlogItemId ?? ''}
+          scrumTeamId={scrumTeamId ?? ''}
           actorEmployeeId={auth.employeeId ?? null}
           canEdit={isTeamMember}
           onSuccess={handleSectionSuccess}
