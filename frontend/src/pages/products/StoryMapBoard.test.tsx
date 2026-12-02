@@ -6,6 +6,7 @@ import StoryMapBoard from './StoryMapBoard';
 import storyMapService from '../../services/storyMapService';
 import scrumTeamService from '../../services/scrumTeamService';
 import backlogItemService from '../../services/backlogItemService';
+import personaService from '../../services/personaService';
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
@@ -50,6 +51,8 @@ jest.mock('../../services/storyMapService', () => ({
     moveStory: jest.fn(),
     removeStory: jest.fn(),
     reorderStories: jest.fn(),
+    setPersona: jest.fn(),
+    removePersona: jest.fn(),
   },
 }));
 
@@ -64,6 +67,15 @@ jest.mock('../../services/backlogItemService', () => ({
   __esModule: true,
   default: {
     getBacklogItemsByTeam: jest.fn(),
+  },
+}));
+
+jest.mock('../../services/personaService', () => ({
+  __esModule: true,
+  default: {
+    getPersonas: jest.fn(),
+    getPersona: jest.fn(),
+    createPersona: jest.fn(),
   },
 }));
 
@@ -94,6 +106,7 @@ const mockMap = {
 
 const mockTree = {
   ...mockMap,
+  personaIds: [] as string[],
   activities: [
     {
       id: 'activity-1',
@@ -156,6 +169,29 @@ const mockItems = [
   },
 ];
 
+const mockPersonas = [
+  {
+    id: 101,
+    name: '初心者ユーザー',
+    userProfile: '初めて購入する人',
+    createdAt: '2026-01-01T00:00:00',
+    updatedAt: '2026-01-01T00:00:00',
+  },
+  {
+    id: 102,
+    name: '熟練ユーザー',
+    userProfile: '何度も購入している人',
+    createdAt: '2026-01-01T00:00:00',
+    updatedAt: '2026-01-01T00:00:00',
+  },
+];
+
+const mockTreeWithPersona = {
+  ...mockTree,
+  personaIds: ['101'],
+  activities: [{...mockTree.activities[0], personaId: '101'}, mockTree.activities[1]],
+};
+
 const renderBoard = () =>
   render(
     <MemoryRouter initialEntries={['/products/product-1/scrum-teams/team-1/story-maps']}>
@@ -175,6 +211,7 @@ describe('StoryMapBoard（UC-BL-023 第1段）', () => {
     (backlogItemService.getBacklogItemsByTeam as jest.Mock).mockResolvedValue(mockItems);
     (storyMapService.listStoryMaps as jest.Mock).mockResolvedValue([mockMap]);
     (storyMapService.getStoryMapTree as jest.Mock).mockResolvedValue(mockTree);
+    (personaService.getPersonas as jest.Mock).mockResolvedValue(mockPersonas);
   });
 
   it('ツリーが表示されたとき、Activity・Task・Storyカードが順序どおりに表示されること', async () => {
@@ -258,5 +295,77 @@ describe('StoryMapBoard（UC-BL-023 第1段）', () => {
     expect(screen.queryByRole('button', {name: 'マップを作成'})).not.toBeInTheDocument();
     expect(screen.queryByRole('button', {name: 'Activityを追加'})).not.toBeInTheDocument();
     expect(screen.queryByRole('button', {name: 'Storyを配置'})).not.toBeInTheDocument();
+  });
+});
+
+describe('StoryMapBoard Persona設定（UC-BL-023 Persona設定）', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (scrumTeamService.getScrumTeamById as jest.Mock).mockResolvedValue(mockTeam);
+    (backlogItemService.getBacklogItemsByTeam as jest.Mock).mockResolvedValue(mockItems);
+    (storyMapService.listStoryMaps as jest.Mock).mockResolvedValue([mockMap]);
+    (personaService.getPersonas as jest.Mock).mockResolvedValue(mockPersonas);
+  });
+
+  it('ツリーにPersonaが設定されているとき、Persona名のチップとActivityのPersonaチップが表示されること', async () => {
+    (storyMapService.getStoryMapTree as jest.Mock).mockResolvedValue(mockTreeWithPersona);
+    renderBoard();
+
+    expect(await screen.findByText('初心者ユーザー')).toBeInTheDocument();
+    expect(screen.getByText('Persona: 初心者ユーザー')).toBeInTheDocument();
+  });
+
+  it('Personaを設定したとき、設定APIが呼ばれ更新後のツリーが表示されること', async () => {
+    const user = userEvent.setup();
+    (storyMapService.getStoryMapTree as jest.Mock).mockResolvedValue(mockTree);
+    (storyMapService.setPersona as jest.Mock).mockResolvedValue({...mockTree, personaIds: ['102']});
+    renderBoard();
+    await screen.findByText('探す');
+
+    fireEvent.mouseDown(screen.getByLabelText('追加するPersona'));
+    await user.click(await screen.findByRole('option', {name: '熟練ユーザー'}));
+    await user.click(screen.getByRole('button', {name: 'Personaを設定'}));
+
+    await waitFor(() =>
+      expect(storyMapService.setPersona).toHaveBeenCalledWith('map-1', '102', 'emp-1'),
+    );
+    expect(await screen.findByText('熟練ユーザー')).toBeInTheDocument();
+  });
+
+  it('Personaチップを削除したとき、解除APIが呼ばれること', async () => {
+    (storyMapService.getStoryMapTree as jest.Mock).mockResolvedValue(mockTreeWithPersona);
+    (storyMapService.removePersona as jest.Mock).mockResolvedValue(mockTree);
+    renderBoard();
+
+    const chipLabel = await screen.findByText('初心者ユーザー');
+    const chip = chipLabel.closest('.MuiChip-root');
+    const deleteIcon = chip?.querySelector('.MuiChip-deleteIcon');
+    expect(deleteIcon).not.toBeNull();
+    fireEvent.click(deleteIcon as Element);
+
+    await waitFor(() =>
+      expect(storyMapService.removePersona).toHaveBeenCalledWith('map-1', '101', 'emp-1'),
+    );
+  });
+
+  it('Activity追加ダイアログでPersonaを選んだとき、追加APIにpersonaIdが含まれること', async () => {
+    const user = userEvent.setup();
+    (storyMapService.getStoryMapTree as jest.Mock).mockResolvedValue(mockTree);
+    (storyMapService.addActivity as jest.Mock).mockResolvedValue({id: 'activity-3'});
+    renderBoard();
+    await screen.findByText('探す');
+
+    await user.click(screen.getByRole('button', {name: 'Activityを追加'}));
+    await user.type(screen.getByLabelText('Activity名'), '届ける');
+    fireEvent.mouseDown(screen.getByLabelText('Persona'));
+    await user.click(await screen.findByRole('option', {name: '初心者ユーザー'}));
+    await user.click(screen.getByRole('button', {name: '保存'}));
+
+    await waitFor(() =>
+      expect(storyMapService.addActivity).toHaveBeenCalledWith(
+        'map-1',
+        expect.objectContaining({name: '届ける', personaId: '101', actorEmployeeId: 'emp-1'}),
+      ),
+    );
   });
 });

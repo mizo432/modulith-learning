@@ -29,6 +29,7 @@ class StoryMapQueryService {
   private final StoryMapActivityRepository storyMapActivityRepository;
   private final StoryMapTaskRepository storyMapTaskRepository;
   private final StoryMapStoryRepository storyMapStoryRepository;
+  private final StoryMapPersonaRepository storyMapPersonaRepository;
   private final BacklogItemRepository backlogItemRepository;
   private final StoryMapSupport support;
 
@@ -37,12 +38,14 @@ class StoryMapQueryService {
       @NonNull StoryMapActivityRepository storyMapActivityRepository,
       @NonNull StoryMapTaskRepository storyMapTaskRepository,
       @NonNull StoryMapStoryRepository storyMapStoryRepository,
+      @NonNull StoryMapPersonaRepository storyMapPersonaRepository,
       @NonNull BacklogItemRepository backlogItemRepository,
       @NonNull StoryMapSupport support) {
     this.storyMapRepository = storyMapRepository;
     this.storyMapActivityRepository = storyMapActivityRepository;
     this.storyMapTaskRepository = storyMapTaskRepository;
     this.storyMapStoryRepository = storyMapStoryRepository;
+    this.storyMapPersonaRepository = storyMapPersonaRepository;
     this.backlogItemRepository = backlogItemRepository;
     this.support = support;
   }
@@ -103,7 +106,10 @@ class StoryMapQueryService {
                                             .toList()))
                             .toList()))
             .toList();
-    return new StoryMapTreeData(storyMap, activityNodes);
+    return new StoryMapTreeData(
+        storyMap,
+        storyMapPersonaRepository.findByStoryMapIdOrderByCreatedAtAsc(storyMapId),
+        activityNodes);
   }
 
   /** Story MapをIDで取得します。存在しない場合は例外をスローします。 */

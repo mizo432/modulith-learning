@@ -26,6 +26,7 @@ class StoryMapTreeResponse {
   private String updatedByEmployeeId;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
+  private List<String> personaIds;
   private List<ActivityNode> activities;
 
   @Data
