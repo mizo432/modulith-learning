@@ -1,5 +1,6 @@
 package undecided.agiloom.requirementBacklog.internal;
 
+import java.time.LocalDateTime;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
@@ -51,6 +52,12 @@ class StoryMapSupport {
   void requireViewer(@NonNull StoryMap storyMap, @NonNull SnowflakeId actorEmployeeId) {
     ScrumTeamSubset team = requireTeam(storyMap.getScrumTeamId());
     requireViewer(team, actorEmployeeId);
+  }
+
+  /** マップの最終更新情報を記録します（配下の変更時に使用）。 */
+  void touchMap(@NonNull StoryMap storyMap, @NonNull SnowflakeId actorEmployeeId, @NonNull LocalDateTime now) {
+    storyMap.touch(actorEmployeeId, now);
+    storyMapRepository.save(storyMap);
   }
 
   /** 操作者がチームの参照権限を持つことを確認します。 */

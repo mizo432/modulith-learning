@@ -1,14 +1,26 @@
 package undecided.agiloom.requirementBacklog.internal;
 
 import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.jspecify.annotations.NonNull;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import undecided.agiloom.requirementBacklog.spi.StoryMap;
+import undecided.agiloom.requirementBacklog.spi.StoryMapActivity;
+import undecided.agiloom.requirementBacklog.spi.StoryMapStatus;
+import undecided.agiloom.requirementBacklog.spi.StoryMapTask;
+import undecided.agiloom.requirementBacklog.spi.StoryMapUpdated;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;
 
-/** Story Mapコマンドサービス（UC-BL-023 第1段）。マップの作成・更新・削除を扱います。 */
+/**
+ * Story Mapコマンドサービス（UC-BL-023 第1段）。
+ *
+ * <p>マップの作成・更新・削除を扱います。作成と編集はチームメンバーのみ可能です。
+ * 変更のたびに EVT-BL-022「Story Mapが更新された」を発行します。
+ */
 @Service
 @Transactional
 class StoryMapCommandService {
@@ -41,15 +53,91 @@ class StoryMapCommandService {
     this.clock = clock;
   }
 
+  /** Story Mapを作成します。初期状態は DRAFT です。 */
   public SnowflakeId execute(@NonNull CreateStoryMapCommand command) {
-    throw new UnsupportedOperationException("not implemented yet");
+    validateMapName(command.mapName());
+    validateDescription(command.description());
+    ScrumTeamSubset team = support.requireTeam(command.scrumTeamId());
+    if (!team.isTeamMember(command.actorEmployeeId())) {
+      throw new BacklogItemPermissionDeniedException("Only team members can create a story map");
+    }
+    LocalDateTime now = LocalDateTime.now(clock);
+    StoryMap storyMap =
+        StoryMap.builder()
+            .id(snowflakeIdGenerator.nextIdValue())
+            .scrumTeamId(command.scrumTeamId())
+            .productId(command.productId())
+            .mapName(command.mapName())
+            .description(command.description())
+            .creatorEmployeeId(command.actorEmployeeId())
+            .status(StoryMapStatus.DRAFT)
+            .createdAt(now)
+            .updatedAt(now)
+            .updatedByEmployeeId(command.actorEmployeeId())
+            .build();
+    storyMap = storyMapRepository.save(storyMap);
+    publishUpdated(storyMap, command.actorEmployeeId(), now);
+    return storyMap.getId();
   }
 
+  /** Story Mapの名称・説明・状態を更新します。 */
   public void execute(@NonNull UpdateStoryMapCommand command) {
-    throw new UnsupportedOperationException("not implemented yet");
+    validateMapName(command.mapName());
+    validateDescription(command.description());
+    StoryMap storyMap = support.requireMap(command.storyMapId());
+    support.requireEditor(storyMap, command.actorEmployeeId());
+    LocalDateTime now = LocalDateTime.now(clock);
+    storyMap.update(
+        command.mapName(),
+        command.description(),
+        command.status(),
+        command.actorEmployeeId(),
+        now);
+    storyMapRepository.save(storyMap);
+    publishUpdated(storyMap, command.actorEmployeeId(), now);
   }
 
+  /** Story Mapを配下のActivity・Task・配置ごと削除します。 */
   public void execute(@NonNull DeleteStoryMapCommand command) {
-    throw new UnsupportedOperationException("not implemented yet");
+    StoryMap storyMap = support.requireMap(command.storyMapId());
+    support.requireEditor(storyMap, command.actorEmployeeId());
+    List<StoryMapActivity> activities =
+        storyMapActivityRepository.findByStoryMapIdOrderByDisplayOrderAsc(storyMap.getId());
+    List<SnowflakeId> activityIds = activities.stream().map(StoryMapActivity::getId).toList();
+    if (!activityIds.isEmpty()) {
+      List<StoryMapTask> tasks = storyMapTaskRepository.findByActivityIdIn(activityIds);
+      List<SnowflakeId> taskIds = tasks.stream().map(StoryMapTask::getId).toList();
+      if (!taskIds.isEmpty()) {
+        storyMapStoryRepository.deleteByTaskIdIn(taskIds);
+      }
+      storyMapTaskRepository.deleteByActivityIdIn(activityIds);
+    }
+    storyMapActivityRepository.deleteByStoryMapId(storyMap.getId());
+    storyMapRepository.delete(storyMap);
+    publishUpdated(storyMap, command.actorEmployeeId(), LocalDateTime.now(clock));
+  }
+
+  private void validateMapName(String mapName) {
+    if (mapName.isBlank()) {
+      throw new IllegalArgumentException("Story map name must not be empty");
+    }
+    if (mapName.length() > StoryMap.MAP_NAME_MAX_LENGTH) {
+      throw new IllegalArgumentException(
+          "Story map name must not exceed " + StoryMap.MAP_NAME_MAX_LENGTH + " characters");
+    }
+  }
+
+  private void validateDescription(String description) {
+    if (description != null && description.length() > StoryMap.DESCRIPTION_MAX_LENGTH) {
+      throw new IllegalArgumentException(
+          "Story map description must not exceed "
+              + StoryMap.DESCRIPTION_MAX_LENGTH
+              + " characters");
+    }
+  }
+
+  private void publishUpdated(StoryMap storyMap, SnowflakeId actorEmployeeId, LocalDateTime now) {
+    eventPublisher.publishEvent(
+        new StoryMapUpdated(storyMap.getId(), storyMap.getScrumTeamId(), actorEmployeeId, now));
   }
 }

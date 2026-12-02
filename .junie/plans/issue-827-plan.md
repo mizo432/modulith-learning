@@ -45,9 +45,9 @@
 ### API（Command／Query 分離）
 
 - POST /api/v1/story-maps → 201 StoryMapResponse
-- PUT /api/v1/story-maps/{mapId} → 200 StoryMapResponse（名称・説明・状態の更新）
+- PUT /api/v1/story-maps/{mapId} → 200 StoryMapTreeResponse（名称・説明・状態の更新。更新後のボード表示にそのまま使えるようツリーを返す）
 - DELETE /api/v1/story-maps/{mapId}（ボディに actorEmployeeId）→ 204。配下の配置・Task・Activity も削除
-- GET /api/v1/story-maps?scrumTeamId= → 200 List<StoryMapResponse>（Query）
+- GET /api/v1/story-maps?scrumTeamId=&actorEmployeeId= → 200 List<StoryMapResponse>（Query）
 - GET /api/v1/story-maps/{mapId}?actorEmployeeId= → 200 StoryMapTreeResponse（Query）
 - POST /api/v1/story-maps/{mapId}/activities → 201 StoryMapActivityResponse（displayOrder は末尾に自動採番）
 - PUT /api/v1/story-map-activities/{activityId} → 200（名称・説明・personaId）

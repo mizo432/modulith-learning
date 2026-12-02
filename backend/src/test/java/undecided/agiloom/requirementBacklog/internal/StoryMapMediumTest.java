@@ -62,6 +62,7 @@ class StoryMapMediumTest {
             .storyPoint(3)
             .scrumTeamId(TEAM_ID)
             .creatorEmployeeId(PO_ID)
+            .creatorName("テストPO")
             .createdAt(LocalDateTime.now())
             .updatedAt(LocalDateTime.now())
             .build());
