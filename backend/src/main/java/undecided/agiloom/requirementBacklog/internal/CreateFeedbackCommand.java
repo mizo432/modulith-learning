@@ -3,6 +3,7 @@ package undecided.agiloom.requirementBacklog.internal;
 import lombok.Builder;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import undecided.agiloom.requirementBacklog.spi.FeedbackCategory;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -14,4 +15,5 @@ record CreateFeedbackCommand(
     @NonNull String content,
     @Nullable Integer rating,
     @Nullable SnowflakeId problemId,
+    @Nullable FeedbackCategory category,
     @NonNull SnowflakeId actorEmployeeId) {}

@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import undecided.ModulithDemoApplication;
 import undecided.TestcontainersConfiguration;
 import undecided.agiloom.requirementBacklog.spi.Feedback;
+import undecided.agiloom.requirementBacklog.spi.FeedbackCategory;
 import undecided.agiloom.requirementBacklog.spi.FeedbackStatus;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -100,5 +101,23 @@ class FeedbackMediumTest {
     Feedback updated = queryService.findById(id).orElseThrow();
     assertThat(updated.getStatus()).isEqualTo(FeedbackStatus.HANDLED);
     assertThat(updated.getHandlingReason()).isEqualTo("対応完了");
+  }
+
+  @Test
+  @DisplayName("カテゴリを指定して登録したフィードバックを再取得したとき、カテゴリが永続化されていること")
+  void shouldPersistCategory() {
+    SnowflakeId id =
+        createService.execute(
+            CreateFeedbackCommand.builder()
+                .scrumTeamId(TEAM_ID)
+                .content("印刷レイアウトを改善してほしい")
+                .category(FeedbackCategory.IMPROVEMENT)
+                .actorEmployeeId(MEMBER_ID)
+                .build());
+    entityManager.flush();
+    entityManager.clear();
+
+    Feedback saved = queryService.findById(id).orElseThrow();
+    assertThat(saved.getCategory()).isEqualTo(FeedbackCategory.IMPROVEMENT);
   }
 }

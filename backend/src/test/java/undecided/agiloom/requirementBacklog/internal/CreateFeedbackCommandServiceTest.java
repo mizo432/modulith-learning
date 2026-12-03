@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
 import undecided.agiloom.requirementBacklog.spi.Feedback;
+import undecided.agiloom.requirementBacklog.spi.FeedbackCategory;
 import undecided.agiloom.requirementBacklog.spi.FeedbackRegistered;
 import undecided.agiloom.requirementBacklog.spi.FeedbackStatus;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -130,6 +131,29 @@ class CreateFeedbackCommandServiceTest {
       assertThat(saved.getStatus()).isEqualTo(FeedbackStatus.NEW);
       assertThat(saved.getRating()).isNull();
       assertThat(saved.getProblemId()).isNull();
+      assertThat(saved.getCategory()).isNull();
+    }
+
+    @Test
+    @DisplayName("カテゴリを指定して登録したとき、カテゴリが保存されEVT-BL-003にカテゴリが含まれること")
+    void shouldCreateWithCategory() {
+      service.execute(
+          CreateFeedbackCommand.builder()
+              .scrumTeamId(TEAM_ID)
+              .content("画面の反応が遅い")
+              .category(FeedbackCategory.BUG_REPORT)
+              .actorEmployeeId(MEMBER_ID)
+              .build());
+
+      ArgumentCaptor<Feedback> captor = ArgumentCaptor.forClass(Feedback.class);
+      verify(feedbackRepository).save(captor.capture());
+      assertThat(captor.getValue().getCategory()).isEqualTo(FeedbackCategory.BUG_REPORT);
+
+      ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
+      verify(eventPublisher).publishEvent(eventCaptor.capture());
+      assertThat(eventCaptor.getValue()).isInstanceOf(FeedbackRegistered.class);
+      FeedbackRegistered event = (FeedbackRegistered) eventCaptor.getValue();
+      assertThat(event.category()).isEqualTo(FeedbackCategory.BUG_REPORT);
     }
 
     @Test

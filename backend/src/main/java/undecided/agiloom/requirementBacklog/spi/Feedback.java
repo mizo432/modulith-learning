@@ -18,7 +18,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 /**
  * フィードバック（UC-BL-004、INF-BL-03）。
  *
- * <p>利用者からの意見・評価です。内容、評価（任意）、関連する課題（任意）、状態を持ちます。
+ * <p>利用者からの意見・評価です。内容、分類（任意）、評価（任意）、関連する課題（任意）、状態を持ちます。
  * 状態は登録時は「新規」で、遷移は UC-BL-005 で扱います。
  */
 @Entity
@@ -43,6 +43,11 @@ public class Feedback {
 
   @Column(name = "problem_id")
   private SnowflakeId problemId;
+
+  /** 分類（VAR-BL-08）。任意項目です。DBにはコード値のみを保持する（ADR-003）。 */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "category", length = 30)
+  private FeedbackCategory category;
 
   /** 状態（区分値）。DBにはコード値のみを保持する（ADR-003）。 */
   @Enumerated(EnumType.STRING)
@@ -75,6 +80,7 @@ public class Feedback {
       @NonNull String content,
       @Nullable Integer rating,
       @Nullable SnowflakeId problemId,
+      @Nullable FeedbackCategory category,
       @Nullable String handlingReason,
       @Nullable FeedbackStatus status,
       @NonNull SnowflakeId submitterEmployeeId,
@@ -86,6 +92,7 @@ public class Feedback {
     feedback.content = content;
     feedback.rating = rating;
     feedback.problemId = problemId;
+    feedback.category = category;
     feedback.handlingReason = handlingReason;
     feedback.status = status != null ? status : FeedbackStatus.NEW;
     feedback.submitterEmployeeId = submitterEmployeeId;
@@ -107,6 +114,18 @@ public class Feedback {
       @NonNull LocalDateTime updatedAt) {
     this.status = Objects.requireNonNull(status);
     this.handlingReason = handlingReason;
+    this.updatedAt = Objects.requireNonNull(updatedAt);
+  }
+
+  /**
+   * 分類を更新します（UC-BL-005）。null を指定すると分類がクリアされます。
+   *
+   * @param category 新しい分類（任意）
+   * @param updatedAt 更新日時
+   */
+  public void updateCategory(
+      @Nullable FeedbackCategory category, @NonNull LocalDateTime updatedAt) {
+    this.category = category;
     this.updatedAt = Objects.requireNonNull(updatedAt);
   }
 }

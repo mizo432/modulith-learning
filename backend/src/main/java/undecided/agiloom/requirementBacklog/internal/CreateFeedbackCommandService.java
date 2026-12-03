@@ -88,6 +88,7 @@ class CreateFeedbackCommandService {
             feedback.getContent(),
             feedback.getSubmitterEmployeeId(),
             feedback.getRating(),
+            feedback.getCategory(),
             now));
     return feedback.getId();
   }
