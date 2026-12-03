@@ -3,6 +3,7 @@ package undecided.agiloom.requirementBacklog.internal;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import undecided.agiloom.requirementBacklog.spi.FeedbackCategory;
 import undecided.agiloom.requirementBacklog.spi.FeedbackStatus;
 
 /**
@@ -18,4 +19,6 @@ class UpdateFeedbackRequest {
   @NotNull private FeedbackStatus status;
 
   private String handlingReason;
+
+  private FeedbackCategory category;
 }

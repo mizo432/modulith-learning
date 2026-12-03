@@ -40,6 +40,7 @@ class FeedbackCommandController {
                 request.getProblemId() == null || request.getProblemId().isBlank()
                     ? null
                     : SnowflakeId.of(Long.parseLong(request.getProblemId())))
+            .category(request.getCategory())
             .actorEmployeeId(SnowflakeId.of(Long.parseLong(request.getActorEmployeeId())))
             .build();
 
@@ -56,6 +57,7 @@ class FeedbackCommandController {
             .feedbackId(SnowflakeId.of(Long.parseLong(feedbackId)))
             .status(request.getStatus())
             .handlingReason(request.getHandlingReason())
+            .category(request.getCategory())
             .actorEmployeeId(SnowflakeId.of(Long.parseLong(request.getActorEmployeeId())))
             .build();
 

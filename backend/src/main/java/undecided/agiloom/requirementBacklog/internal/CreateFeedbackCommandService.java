@@ -76,6 +76,7 @@ class CreateFeedbackCommandService {
             .content(command.content())
             .rating(command.rating())
             .problemId(command.problemId())
+            .category(command.category())
             .submitterEmployeeId(command.actorEmployeeId())
             .createdAt(now)
             .updatedAt(now)

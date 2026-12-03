@@ -19,6 +19,7 @@ class FeedbackResponseConverter {
             feedback.getProblemId() != null
                 ? String.valueOf(feedback.getProblemId().value())
                 : null)
+        .category(feedback.getCategory() != null ? feedback.getCategory().name() : null)
         .status(feedback.getStatus().name())
         .handlingReason(feedback.getHandlingReason())
         .submitterEmployeeId(String.valueOf(feedback.getSubmitterEmployeeId().value()))

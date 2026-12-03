@@ -17,6 +17,7 @@ class FeedbackResponse {
   private String content;
   private Integer rating;
   private String problemId;
+  private String category;
   private String status;
   private String handlingReason;
   private String submitterEmployeeId;

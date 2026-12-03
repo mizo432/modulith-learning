@@ -72,6 +72,7 @@ class UpdateFeedbackCommandService {
 
     LocalDateTime now = LocalDateTime.now(clock);
     feedback.updateStatus(command.status(), command.handlingReason(), now);
+    feedback.updateCategory(command.category(), now);
     feedback = feedbackRepository.save(feedback);
     eventPublisher.publishEvent(
         new FeedbackUpdated(
