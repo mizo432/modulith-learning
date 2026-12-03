@@ -1,6 +1,7 @@
 package undecided;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -13,6 +14,8 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.library.dependencies.SliceAssignment;
+import com.tngtech.archunit.library.dependencies.SliceIdentifier;
 import jakarta.persistence.Entity;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -188,6 +191,44 @@ class ArchitectureTest {
             .areAnnotatedWith(PatchMapping.class)
             .should(new ReturnResponseTypeCondition())
             .because("PATCHメソッドは正常系で204 No Contentを返すためにResponseEntityを返すべきです");
+  }
+
+  @AnalyzeClasses(
+      packages = "undecided",
+      importOptions = {ImportOption.DoNotIncludeTests.class})
+  static class PackageCycleTest {
+    @ArchTest
+    static final ArchRule packages_should_be_free_of_cycles =
+        slices()
+            .assignedFrom(
+                new SliceAssignment() {
+                  @Override
+                  public SliceIdentifier getIdentifierOf(JavaClass javaClass) {
+                    String packageName = javaClass.getPackageName();
+                    // 既知の循環が残る relationshipMgmt の spi.party 配下は、解消されるまで
+                    // 1つのスライスとして扱う（解消は #1139・#1140 で対応する）。
+                    // この範囲と範囲外との間の循環は引き続き検出される
+                    if (packageName.startsWith(
+                        "undecided.association.relationshipMgmt.spi.party")) {
+                      return SliceIdentifier.of(
+                          "undecided.association.relationshipMgmt.spi.party");
+                    }
+                    if (packageName.startsWith(
+                        "undecided.association.relationshipMgmt.personRole.spi.employee")) {
+                      return SliceIdentifier.of(
+                          "undecided.association.relationshipMgmt.personRole.spi.employee");
+                    }
+                    return SliceIdentifier.of(packageName);
+                  }
+
+                  @Override
+                  public String getDescription() {
+                    return "package";
+                  }
+                })
+            .should()
+            .beFreeOfCycles()
+            .because("パッケージ間の循環参照は設計の境界を壊すため禁止する");
   }
 
   private static class ReturnResponseTypeCondition extends ArchCondition<JavaMethod> {
