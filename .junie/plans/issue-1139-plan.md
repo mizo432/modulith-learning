@@ -40,3 +40,9 @@ relationshipMgmt の spi.party 親パッケージと子パッケージ（org／o
 
 - ArchitectureTest が成功すること
 - バックエンド small 全体が成功すること（ベースライン 2746 件・失敗 0・スキップ 1）
+
+## 実施結果（2026-12-03）
+
+- ArchitectureTest の畳み込みを bankAccount／contact／phoneNumber のサブツリーだけに狭めたところ、循環6件が検出され失敗することを確認した（Red。他のテストは全て成功）
+- OrgQuery を spi.party.org へ、OrgUnitQuery を spi.party.orgUnit へ、CreateOrgCommand を spi.party.org.dto へ、CreateOrgUnitCommand を spi.party.orgUnit.dto へ移動し、参照側5ファイルの import を追随させた
+- 検証（実測）：バックエンド small 全体 2746 件・失敗 0・スキップ 1（循環検査を含む）。medium は party パッケージ配下 26 件・失敗 0（CreateOrgCommandServiceMediumTest、OrganizationQueryServiceMediumTest を含む）
