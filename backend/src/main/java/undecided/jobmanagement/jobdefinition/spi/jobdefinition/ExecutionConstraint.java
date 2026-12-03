@@ -1,30 +1,32 @@
 package undecided.jobmanagement.jobdefinition.spi.jobdefinition;
 
 import jakarta.persistence.Embeddable;
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 
 @Embeddable
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ExecutionConstraint {
 
-  private Integer maxConcurrentExecutions;
-  private Integer timeoutSeconds;
+  private @Nullable Integer maxConcurrentExecutions;
+  private @Nullable Integer timeoutSeconds;
 
-  public ExecutionConstraint(Integer maxConcurrentExecutions, Integer timeoutSeconds) {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected ExecutionConstraint() {}
+
+  public ExecutionConstraint(@Nullable Integer maxConcurrentExecutions, @Nullable Integer timeoutSeconds) {
     this.maxConcurrentExecutions = maxConcurrentExecutions;
     this.timeoutSeconds = timeoutSeconds;
   }
 
-  public static ExecutionConstraint of(Integer maxConcurrentExecutions, Integer timeoutSeconds) {
+  public static ExecutionConstraint of(@Nullable Integer maxConcurrentExecutions, @Nullable Integer timeoutSeconds) {
     return new ExecutionConstraint(maxConcurrentExecutions, timeoutSeconds);
   }
 
-  public Integer getMaxConcurrentExecutions() {
+  public @Nullable Integer getMaxConcurrentExecutions() {
     return maxConcurrentExecutions;
   }
 
-  public Integer getTimeoutSeconds() {
+  public @Nullable Integer getTimeoutSeconds() {
     return timeoutSeconds;
   }
 

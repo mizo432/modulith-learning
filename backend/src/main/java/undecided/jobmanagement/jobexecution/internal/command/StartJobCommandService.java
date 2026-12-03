@@ -10,7 +10,9 @@ import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.jspecify.annotations.Nullable;
 import undecided.jobmanagement.jobdefinition.internal.repository.JobDefinitionRepository;
+import undecided.jobmanagement.jobdefinition.spi.jobdefinition.ExecutionConstraint;
 import undecided.jobmanagement.jobdefinition.spi.jobdefinition.JobDefinition;
 import undecided.jobmanagement.jobexecution.internal.BatchJobResolver;
 import undecided.jobmanagement.jobexecution.internal.JobDefinitionNotFoundException;
@@ -52,7 +54,7 @@ public class StartJobCommandService implements StartJobCommand {
 
   @Override
   public void startJob(JobExecutionDTO jobExecutionDTO) {
-    requireAdmin(jobExecutionDTO.getActorEmployeeId());
+    String actorEmployeeId = requireAdmin(jobExecutionDTO.getActorEmployeeId());
 
     JobDefinition definition =
         jobDefinitionRepository
@@ -99,15 +101,18 @@ public class StartJobCommandService implements StartJobCommand {
     execution.setCreatedBy(
         jobExecutionDTO.getCreatedBy() != null
             ? jobExecutionDTO.getCreatedBy()
-            : jobExecutionDTO.getActorEmployeeId());
+            : actorEmployeeId);
     jobExecutionRepository.save(execution);
 
     eventPublisher.publishEvent(
-        new JobManuallyStarted(executionId, jobExecutionDTO.getJobCode(), jobExecutionDTO.getActorEmployeeId()));
+        new JobManuallyStarted(executionId, jobExecutionDTO.getJobCode(), actorEmployeeId));
     jobExecutionRunner.execute(execution.getId(), job, parameters);
   }
 
-  private void requireAdmin(String actorEmployeeId) {
+  private String requireAdmin(@Nullable String actorEmployeeId) {
+    if (actorEmployeeId == null) {
+      throw new JobPermissionDeniedException("ジョブを起動する権限がありません");
+    }
     SnowflakeId actorId;
     try {
       actorId = SnowflakeId.of(Long.parseLong(actorEmployeeId));
@@ -117,6 +122,7 @@ public class StartJobCommandService implements StartJobCommand {
     if (!adminEmployeeSubsetRepository.existsById(actorId)) {
       throw new JobPermissionDeniedException("ジョブを起動する権限がありません");
     }
+    return actorEmployeeId;
   }
 
   private String resolveExecutionId(JobExecutionDTO jobExecutionDTO) {
@@ -129,14 +135,17 @@ public class StartJobCommandService implements StartJobCommand {
   }
 
   private int maxConcurrentExecutions(JobDefinition definition) {
-    if (definition.getExecutionConstraint() != null
-        && definition.getExecutionConstraint().getMaxConcurrentExecutions() != null) {
-      return definition.getExecutionConstraint().getMaxConcurrentExecutions();
+    ExecutionConstraint constraint = definition.getExecutionConstraint();
+    if (constraint != null) {
+      Integer maxConcurrentExecutions = constraint.getMaxConcurrentExecutions();
+      if (maxConcurrentExecutions != null) {
+        return maxConcurrentExecutions;
+      }
     }
     return DEFAULT_MAX_CONCURRENT_EXECUTIONS;
   }
 
-  private JobParameters parseParameters(String parametersText) {
+  private JobParameters parseParameters(@Nullable String parametersText) {
     JobParametersBuilder builder = new JobParametersBuilder();
     if (parametersText == null || parametersText.isBlank()) {
       return builder.toJobParameters();
