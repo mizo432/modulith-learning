@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import undecided.agiloom.requirementBacklog.spi.FeedbackCategory;
 
 @Data
 @Builder
@@ -15,5 +16,6 @@ class CreateFeedbackRequest {
   @NotBlank private String content;
   private Integer rating;
   private String problemId;
+  private FeedbackCategory category;
   @NotBlank private String actorEmployeeId;
 }

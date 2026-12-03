@@ -11,6 +11,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * @param content フィードバックの内容
  * @param submitterEmployeeId 提出した従業員ID（操作者）
  * @param rating 評価値（任意）
+ * @param category 分類（任意、VAR-BL-08）
  * @param occurredAt 発生日時
  */
 public record FeedbackRegistered(
@@ -19,4 +20,5 @@ public record FeedbackRegistered(
     String content,
     SnowflakeId submitterEmployeeId,
     Integer rating,
+    FeedbackCategory category,
     LocalDateTime occurredAt) {}

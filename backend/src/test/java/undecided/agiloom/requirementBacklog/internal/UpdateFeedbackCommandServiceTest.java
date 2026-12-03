@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
 import undecided.agiloom.requirementBacklog.spi.Feedback;
+import undecided.agiloom.requirementBacklog.spi.FeedbackCategory;
 import undecided.agiloom.requirementBacklog.spi.FeedbackStatus;
 import undecided.agiloom.requirementBacklog.spi.FeedbackUpdated;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -111,6 +112,44 @@ class UpdateFeedbackCommandServiceTest {
       assertThat(event.handlingReason()).isEqualTo("次回スプリントで対応する");
       assertThat(event.actorEmployeeId()).isEqualTo(MEMBER_ID);
       assertThat(event.occurredAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("カテゴリを指定して更新したとき、カテゴリが更新されること")
+    void shouldUpdateCategory() {
+      service.execute(
+          UpdateFeedbackCommand.builder()
+              .feedbackId(FEEDBACK_ID)
+              .status(FeedbackStatus.CLASSIFIED)
+              .category(FeedbackCategory.FEATURE_REQUEST)
+              .actorEmployeeId(MEMBER_ID)
+              .build());
+
+      ArgumentCaptor<Feedback> captor = ArgumentCaptor.forClass(Feedback.class);
+      verify(feedbackRepository).save(captor.capture());
+      assertThat(captor.getValue().getCategory()).isEqualTo(FeedbackCategory.FEATURE_REQUEST);
+    }
+
+    @Test
+    @DisplayName("カテゴリが設定済みのフィードバックをカテゴリ未指定で更新したとき、カテゴリがクリアされること")
+    void shouldClearCategory() {
+      Feedback categorized =
+          Feedback.builder()
+              .id(FEEDBACK_ID)
+              .scrumTeamId(TEAM_ID)
+              .content("画面の反応が遅い")
+              .category(FeedbackCategory.QUESTION)
+              .submitterEmployeeId(MEMBER_ID)
+              .createdAt(LocalDateTime.now())
+              .updatedAt(LocalDateTime.now())
+              .build();
+      when(feedbackRepository.findById(FEEDBACK_ID)).thenReturn(Optional.of(categorized));
+
+      service.execute(command(FeedbackStatus.CLASSIFIED, "分類した", MEMBER_ID));
+
+      ArgumentCaptor<Feedback> captor = ArgumentCaptor.forClass(Feedback.class);
+      verify(feedbackRepository).save(captor.capture());
+      assertThat(captor.getValue().getCategory()).isNull();
     }
 
     @Test

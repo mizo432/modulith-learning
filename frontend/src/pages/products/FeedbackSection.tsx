@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import feedbackService, {
   Feedback,
+  FeedbackCategory,
   FeedbackStatus,
 } from '../../services/feedbackService';
 import registeredIssueService, {
@@ -30,6 +31,14 @@ const STATUS_LABELS: Record<FeedbackStatus, string> = {
   NEW: '新規',
   CLASSIFIED: '分類済み',
   HANDLED: '対応済み',
+};
+
+const CATEGORY_LABELS: Record<FeedbackCategory, string> = {
+  FEATURE_REQUEST: '機能要望',
+  BUG_REPORT: '不具合報告',
+  IMPROVEMENT: '改善提案',
+  QUESTION: '質問',
+  OTHER: 'その他',
 };
 
 const FormDialogActions: React.FC<{
@@ -61,6 +70,29 @@ const StatusSelectField: React.FC<{
     {(Object.keys(STATUS_LABELS) as FeedbackStatus[]).map((key) => (
       <MenuItem key={key} value={key}>
         {STATUS_LABELS[key]}
+      </MenuItem>
+    ))}
+  </TextField>
+);
+
+const CategorySelectField: React.FC<{
+  category: FeedbackCategory | '';
+  onCategoryChange: (value: FeedbackCategory | '') => void;
+}> = ({category, onCategoryChange}) => (
+  <TextField
+    label="分類"
+    value={category}
+    onChange={(e) =>
+      onCategoryChange(e.target.value as FeedbackCategory | '')
+    }
+    fullWidth
+    select
+    sx={{mb: 2}}
+  >
+    <MenuItem value="">未設定</MenuItem>
+    {(Object.keys(CATEGORY_LABELS) as FeedbackCategory[]).map((key) => (
+      <MenuItem key={key} value={key}>
+        {CATEGORY_LABELS[key]}
       </MenuItem>
     ))}
   </TextField>
@@ -117,6 +149,7 @@ const FeedbackTable: React.FC<{
           <TableCell>内容</TableCell>
           <TableCell>評価</TableCell>
           <TableCell>状態</TableCell>
+          <TableCell>分類</TableCell>
           <TableCell>判断理由</TableCell>
           <TableCell>関連課題</TableCell>
           <TableCell>提出者</TableCell>
@@ -130,6 +163,9 @@ const FeedbackTable: React.FC<{
             <TableCell>{feedback.content}</TableCell>
             <TableCell>{feedback.rating ?? ''}</TableCell>
             <TableCell>{STATUS_LABELS[feedback.status]}</TableCell>
+            <TableCell>
+              {feedback.category ? CATEGORY_LABELS[feedback.category] : ''}
+            </TableCell>
             <TableCell>{feedback.handlingReason ?? ''}</TableCell>
             <TableCell>{problemTitle(feedback.problemId)}</TableCell>
             <TableCell>{feedback.submitterEmployeeId}</TableCell>
@@ -146,7 +182,7 @@ const FeedbackTable: React.FC<{
         ))}
         {feedbacks.length === 0 && (
           <TableRow>
-            <TableCell colSpan={8}>フィードバックはありません</TableCell>
+            <TableCell colSpan={9}>フィードバックはありません</TableCell>
           </TableRow>
         )}
       </TableBody>
@@ -159,22 +195,26 @@ const CreateFeedbackDialog: React.FC<{
   content: string;
   rating: string;
   problemId: string;
+  category: FeedbackCategory | '';
   issues: RegisteredIssue[];
   onClose: () => void;
   onContentChange: (value: string) => void;
   onRatingChange: (value: string) => void;
   onProblemIdChange: (value: string) => void;
+  onCategoryChange: (value: FeedbackCategory | '') => void;
   onSave: () => void;
 }> = ({
   open,
   content,
   rating,
   problemId,
+  category,
   issues,
   onClose,
   onContentChange,
   onRatingChange,
   onProblemIdChange,
+  onCategoryChange,
   onSave,
 }) => (
   <Dialog open={open} onClose={onClose} fullWidth>
@@ -198,6 +238,10 @@ const CreateFeedbackDialog: React.FC<{
         fullWidth
         type="number"
         sx={{mb: 2}}
+      />
+      <CategorySelectField
+        category={category}
+        onCategoryChange={onCategoryChange}
       />
       <TextField
         label="関連課題"
@@ -226,15 +270,21 @@ const EditFeedbackDialog: React.FC<{
   open: boolean;
   status: FeedbackStatus;
   handlingReason: string;
+  category: FeedbackCategory | '';
   onClose: () => void;
   onStatusChange: (value: FeedbackStatus) => void;
   onReasonChange: (value: string) => void;
+  onCategoryChange: (value: FeedbackCategory | '') => void;
   onSave: () => void;
-}> = ({open, status, handlingReason, onClose, onStatusChange, onReasonChange, onSave}) => (
+}> = ({open, status, handlingReason, category, onClose, onStatusChange, onReasonChange, onCategoryChange, onSave}) => (
   <Dialog open={open} onClose={onClose} fullWidth>
     <DialogTitle>フィードバックを編集</DialogTitle>
     <DialogContent>
       <StatusSelectField status={status} onStatusChange={onStatusChange} />
+      <CategorySelectField
+        category={category}
+        onCategoryChange={onCategoryChange}
+      />
       <TextField
         label="判断理由"
         value={handlingReason}
@@ -265,6 +315,10 @@ const FeedbackDetailDialog: React.FC<{
           <Typography sx={{mb: 2}}>{feedback.rating ?? '未設定'}</Typography>
           <Typography variant="subtitle2">状態</Typography>
           <Typography sx={{mb: 2}}>{STATUS_LABELS[feedback.status]}</Typography>
+          <Typography variant="subtitle2">分類</Typography>
+          <Typography sx={{mb: 2}}>
+            {feedback.category ? CATEGORY_LABELS[feedback.category] : '未設定'}
+          </Typography>
           <Typography variant="subtitle2">判断理由</Typography>
           <Typography sx={{mb: 2}}>{feedback.handlingReason ?? ''}</Typography>
           <Typography variant="subtitle2">関連課題</Typography>
@@ -305,9 +359,11 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
   const [formContent, setFormContent] = useState('');
   const [formRating, setFormRating] = useState('');
   const [formProblemId, setFormProblemId] = useState('');
+  const [formCategory, setFormCategory] = useState<FeedbackCategory | ''>('');
   const [editTarget, setEditTarget] = useState<Feedback | null>(null);
   const [editStatus, setEditStatus] = useState<FeedbackStatus>('NEW');
   const [editReason, setEditReason] = useState('');
+  const [editCategory, setEditCategory] = useState<FeedbackCategory | ''>('');
   const [detailFeedback, setDetailFeedback] = useState<Feedback | null>(null);
 
   const loadFeedbacks = useCallback(async () => {
@@ -350,12 +406,14 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
         content: formContent,
         rating: formRating === '' ? undefined : Number(formRating),
         problemId: formProblemId || undefined,
+        category: formCategory === '' ? undefined : formCategory,
         actorEmployeeId: currentEmployeeId,
       });
       setFormOpen(false);
       setFormContent('');
       setFormRating('');
       setFormProblemId('');
+      setFormCategory('');
       setSuccessMessage('フィードバックを登録しました');
       await loadFeedbacks();
     } catch {
@@ -367,6 +425,7 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
     setEditTarget(feedback);
     setEditStatus(feedback.status);
     setEditReason(feedback.handlingReason ?? '');
+    setEditCategory(feedback.category ?? '');
   };
 
   const openDetail = async (feedback: Feedback) => {
@@ -385,6 +444,7 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
         actorEmployeeId: currentEmployeeId,
         status: editStatus,
         handlingReason: editReason === '' ? undefined : editReason,
+        category: editCategory === '' ? null : editCategory,
       });
       setEditTarget(null);
       setSuccessMessage('フィードバックを更新しました');
@@ -417,11 +477,13 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
         content={formContent}
         rating={formRating}
         problemId={formProblemId}
+        category={formCategory}
         issues={issues}
         onClose={() => setFormOpen(false)}
         onContentChange={setFormContent}
         onRatingChange={setFormRating}
         onProblemIdChange={setFormProblemId}
+        onCategoryChange={setFormCategory}
         onSave={handleCreate}
       />
 
@@ -429,9 +491,11 @@ const FeedbackSection: React.FC<FeedbackSectionProps> = ({
         open={editTarget !== null}
         status={editStatus}
         handlingReason={editReason}
+        category={editCategory}
         onClose={() => setEditTarget(null)}
         onStatusChange={setEditStatus}
         onReasonChange={setEditReason}
+        onCategoryChange={setEditCategory}
         onSave={handleUpdate}
       />
 
