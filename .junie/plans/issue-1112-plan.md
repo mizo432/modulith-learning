@@ -30,3 +30,16 @@
 
 ## 見込み
 約3時間（2026-12-03 13:40 開始、〜16:45）
+
+## 実施結果（2026-12-03）
+- 基盤の是正: NullAway は実際には警告止まりだった。原因は net.ltgt.nullaway プラグインが `-Xep:NullAway`（重大度なし）をビルドスクリプトの `-Xep:NullAway:ERROR` より後に追加し、後の指定が勝って重大度が WARN に戻っていたこと。プラグインを外し、OnlyNullMarked / JSpecifyMode のオプションを errorproneArgs へ移した（コミット bfb788920）。是正後、意図的な違反（一時クラス）で compileJava が NullAway エラーで失敗することを確認した（受け入れ条件1を実証）
+- 適用した範囲（本 Issue）: undecided.config 全体、undecided.supporting 全体、undecided.notification 全体（従来の6パッケージを含む）
+  - config＋supporting: 違反22件を修正（1e9dbf9f7）
+  - notification: 違反5件を修正。リスナーは @Nullable 付与、JPA サブセット2クラスは理由コメント付き @SuppressWarnings("NullAway")（e9ebe92f3）
+- エリア別実測と切り分け（いずれも #1112 のサブIssue）
+  - jobmanagement: 62件 → #1142
+  - generic: 100件以上（javac のエラー表示上限で打ち切り、正確な件数は未確定） → #1143
+  - association: 100件以上（同上） → #1144
+  - agiloom: 100件以上（同上） → #1145
+  - authorization・api-gateway: NullAway 設定自体がない → #1146
+- 最終検証: backend small 全体 2743件／失敗0／エラー0／スキップ1（ベースラインと同等）。compileJava はエラーなし
