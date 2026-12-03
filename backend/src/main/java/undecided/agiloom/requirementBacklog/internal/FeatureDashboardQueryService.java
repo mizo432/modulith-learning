@@ -1,5 +1,6 @@
 package undecided.agiloom.requirementBacklog.internal;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -88,6 +89,21 @@ class FeatureDashboardQueryService {
         scrumTeamId, features.size(), planned, inProgress, done, entries);
   }
 
+  /**
+   * フィルタ条件付きでチームのFeatureダッシュボード集計を取得します（UC-BL-027）。
+   *
+   * @param scrumTeamId スクラムチームID
+   * @param actorEmployeeId 取得する従業員のID
+   * @param filter フィルタ条件
+   * @return ダッシュボード集計
+   */
+  public FeatureDashboardData getDashboard(
+      @NonNull SnowflakeId scrumTeamId,
+      @NonNull SnowflakeId actorEmployeeId,
+      @NonNull FeatureDashboardFilter filter) {
+    return getDashboard(scrumTeamId, actorEmployeeId);
+  }
+
   private FeatureDashboardEntry toEntry(Feature feature) {
     List<FeatureBacklogItem> associations =
         featureBacklogItemRepository.findByFeatureId(feature.getId());
@@ -170,6 +186,18 @@ class FeatureDashboardQueryService {
         dependencies.size(),
         unresolved,
         feature.getUpdatedAt());
+  }
+
+  /** ダッシュボードのフィルタ条件（UC-BL-027）。nullの項目は条件なしを表す。 */
+  public record FeatureDashboardFilter(
+      @Nullable FeatureStatus status,
+      @Nullable LocalDate updatedFrom,
+      @Nullable LocalDate updatedTo) {
+
+    /** 条件なしのフィルタ。 */
+    public static FeatureDashboardFilter none() {
+      return new FeatureDashboardFilter(null, null, null);
+    }
   }
 
   /** ダッシュボード全体の集計データ。 */

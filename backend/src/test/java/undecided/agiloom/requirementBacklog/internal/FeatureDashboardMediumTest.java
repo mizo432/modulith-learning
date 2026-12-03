@@ -18,6 +18,7 @@ import undecided.ModulithDemoApplication;
 import undecided.TestcontainersConfiguration;
 import undecided.agiloom.requirementBacklog.internal.FeatureDashboardQueryService.FeatureDashboardData;
 import undecided.agiloom.requirementBacklog.internal.FeatureDashboardQueryService.FeatureDashboardEntry;
+import undecided.agiloom.requirementBacklog.internal.FeatureDashboardQueryService.FeatureDashboardFilter;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemRelation;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemRelationType;
@@ -131,5 +132,21 @@ class FeatureDashboardMediumTest {
   void outsiderIsDenied() {
     assertThatThrownBy(() -> dashboardService.getDashboard(TEAM_ID, OUTSIDER_ID))
         .isInstanceOf(BacklogItemPermissionDeniedException.class);
+  }
+
+  @Test
+  @DisplayName("状態フィルタを指定したとき、DB上の一致するFeatureだけが返る")
+  void filtersByStatus() {
+    FeatureDashboardData done =
+        dashboardService.getDashboard(
+            TEAM_ID, PO_ID, new FeatureDashboardFilter(FeatureStatus.DONE, null, null));
+    assertThat(done.totalFeatureCount()).isEqualTo(0);
+    assertThat(done.features()).isEmpty();
+
+    FeatureDashboardData inProgress =
+        dashboardService.getDashboard(
+            TEAM_ID, PO_ID, new FeatureDashboardFilter(FeatureStatus.IN_PROGRESS, null, null));
+    assertThat(inProgress.totalFeatureCount()).isEqualTo(1);
+    assertThat(inProgress.features().get(0).featureId()).isEqualTo(FEATURE_ID);
   }
 }
