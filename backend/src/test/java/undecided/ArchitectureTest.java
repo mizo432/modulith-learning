@@ -213,6 +213,11 @@ class ArchitectureTest {
                       return SliceIdentifier.of(
                           "undecided.association.relationshipMgmt.spi.party");
                     }
+                    if (packageName.startsWith(
+                        "undecided.association.relationshipMgmt.personRole.spi.employee")) {
+                      return SliceIdentifier.of(
+                          "undecided.association.relationshipMgmt.personRole.spi.employee");
+                    }
                     return SliceIdentifier.of(packageName);
                   }
 
