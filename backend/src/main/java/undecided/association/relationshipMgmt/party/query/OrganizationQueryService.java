@@ -5,7 +5,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import undecided.association.relationshipMgmt.party.repository.OrgRepository;
-import undecided.association.relationshipMgmt.spi.party.OrgQuery;
+import undecided.association.relationshipMgmt.spi.party.org.OrgQuery;
 import undecided.association.relationshipMgmt.spi.party.org.Org;
 import undecided.supporting.snowflake.SnowflakeId;
 

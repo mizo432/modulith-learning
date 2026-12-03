@@ -1,6 +1,5 @@
-package undecided.association.relationshipMgmt.spi.party;
+package undecided.association.relationshipMgmt.spi.party.orgUnit.dto;
 
-import undecided.association.relationshipMgmt.spi.party.orgUnit.dto.OrgUnitDto;
 
 /**
  * 組織単位新規作成のコマンドインターフェースです。
