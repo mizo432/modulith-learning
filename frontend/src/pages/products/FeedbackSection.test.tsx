@@ -90,6 +90,32 @@ describe('FeedbackSection（UC-BL-004 フィードバックを登録する）', 
     ).toBeInTheDocument();
   });
 
+  it('フィードバックの分類が一覧に表示されること', async () => {
+    (feedbackService.getFeedbacks as jest.Mock).mockResolvedValue([
+      {...mockFeedback, category: 'BUG_REPORT'},
+    ]);
+    render(<FeedbackSection scrumTeamId="team-1" currentEmployeeId="emp-1" />);
+    expect(await screen.findByText('不具合報告')).toBeInTheDocument();
+  });
+
+  it('登録ダイアログで分類を選択して保存したとき、登録APIに分類が渡ること', async () => {
+    const user = userEvent.setup();
+    render(<FeedbackSection scrumTeamId="team-1" currentEmployeeId="emp-1" />);
+    await screen.findByText('画面の反応が遅い');
+
+    await user.click(screen.getByRole('button', {name: 'フィードバックを登録'}));
+    await user.type(screen.getByLabelText(/内容/), '保存に失敗する');
+    await user.click(screen.getByLabelText(/分類/));
+    await user.click(screen.getByRole('option', {name: '不具合報告'}));
+    await user.click(screen.getByRole('button', {name: '保存'}));
+
+    await waitFor(() => {
+      expect(feedbackService.createFeedback).toHaveBeenCalledWith(
+        expect.objectContaining({category: 'BUG_REPORT'}),
+      );
+    });
+  });
+
   it('内容が未入力のとき、保存ボタンが無効になること', async () => {
     const user = userEvent.setup();
     render(<FeedbackSection scrumTeamId="team-1" currentEmployeeId="emp-1" />);
@@ -131,11 +157,33 @@ describe('FeedbackSection（UC-BL-005 フィードバックを更新する）', 
         actorEmployeeId: 'emp-1',
         status: 'CLASSIFIED',
         handlingReason: '次回スプリントで対応する',
+        category: null,
       });
     });
     expect(
       await screen.findByText('フィードバックを更新しました'),
     ).toBeInTheDocument();
+  });
+
+  it('編集ダイアログで分類を変更して保存したとき、更新APIに分類が渡ること', async () => {
+    (feedbackService.getFeedbacks as jest.Mock).mockResolvedValue([
+      {...mockFeedback, category: 'QUESTION'},
+    ]);
+    const user = userEvent.setup();
+    render(<FeedbackSection scrumTeamId="team-1" currentEmployeeId="emp-1" />);
+    await screen.findByText('画面の反応が遅い');
+
+    await user.click(screen.getByRole('button', {name: '編集'}));
+    await user.click(screen.getByLabelText(/分類/));
+    await user.click(screen.getByRole('option', {name: '機能要望'}));
+    await user.click(screen.getByRole('button', {name: '保存'}));
+
+    await waitFor(() => {
+      expect(feedbackService.updateFeedback).toHaveBeenCalledWith(
+        'fb-1',
+        expect.objectContaining({category: 'FEATURE_REQUEST'}),
+      );
+    });
   });
 });
 
