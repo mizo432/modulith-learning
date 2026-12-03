@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.association.relationshipMgmt.party.repository.OrgRepository;
-import undecided.association.relationshipMgmt.spi.party.CreateOrgCommand;
+import undecided.association.relationshipMgmt.spi.party.org.dto.CreateOrgCommand;
 import undecided.association.relationshipMgmt.spi.party.org.Org;
 import undecided.association.relationshipMgmt.spi.party.org.dto.OrgDto;
 import java.time.LocalDateTime;

@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.association.relationshipMgmt.party.repository.OrgRepository;
 import undecided.association.relationshipMgmt.party.repository.OrgUnitRepository;
-import undecided.association.relationshipMgmt.spi.party.CreateOrgUnitCommand;
+import undecided.association.relationshipMgmt.spi.party.orgUnit.dto.CreateOrgUnitCommand;
 import undecided.association.relationshipMgmt.spi.party.org.Org;
 import undecided.association.relationshipMgmt.spi.party.orgUnit.OrgUnit;
 import undecided.association.relationshipMgmt.spi.party.orgUnit.dto.OrgUnitDto;

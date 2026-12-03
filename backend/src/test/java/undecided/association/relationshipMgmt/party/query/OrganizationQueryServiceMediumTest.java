@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import undecided.TestcontainersConfiguration;
 import undecided.association.relationshipMgmt.party.repository.OrgRepository;
-import undecided.association.relationshipMgmt.spi.party.OrgQuery;
+import undecided.association.relationshipMgmt.spi.party.org.OrgQuery;
 import undecided.association.relationshipMgmt.spi.party.PartyTypeCode;
 import undecided.association.relationshipMgmt.spi.party.org.Org;
 import undecided.association.relationshipMgmt.spi.party.org.OrgCode;

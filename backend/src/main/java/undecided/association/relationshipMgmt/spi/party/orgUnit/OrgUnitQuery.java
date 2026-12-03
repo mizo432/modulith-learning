@@ -1,8 +1,7 @@
-package undecided.association.relationshipMgmt.spi.party;
+package undecided.association.relationshipMgmt.spi.party.orgUnit;
 
 import java.util.List;
 import java.util.Optional;
-import undecided.association.relationshipMgmt.spi.party.orgUnit.OrgUnit;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
