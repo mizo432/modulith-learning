@@ -8,13 +8,19 @@ import {
   CardContent,
   Chip,
   Divider,
+  FormControl,
+  InputLabel,
+  MenuItem,
   Paper,
+  Select,
   Stack,
+  TextField,
   Typography,
 } from '@mui/material';
 import featureDashboardService, {
   FeatureDashboard as DashboardData,
   FeatureDashboardEntry,
+  FeatureDashboardFilter,
 } from '../../services/featureDashboardService';
 import {FeatureStatus} from '../../services/featureService';
 import {useAuth} from '../../contexts/AuthContext';
@@ -26,7 +32,7 @@ const STATUS_COLORS: Record<FeatureStatus, 'default' | 'primary' | 'success'> = 
 };
 
 /**
- * Featureダッシュボード画面（SCR-012、UC-BL-026）。
+ * Featureダッシュボード画面（SCR-012、UC-BL-026、フィルタはUC-BL-027）。
  *
  * <p>開発進捗・価値の実現状況・提供準備状況は、1つの進捗率にまとめず区別して表示する（SCR-012の制約）。
  */
@@ -40,32 +46,56 @@ const FeatureDashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<FeatureDashboardEntry | null>(null);
+  const [statusFilter, setStatusFilter] = useState<FeatureStatus | ''>('');
+  const [updatedFrom, setUpdatedFrom] = useState('');
+  const [updatedTo, setUpdatedTo] = useState('');
 
-  useEffect(() => {
+  const loadDashboard = (filter: FeatureDashboardFilter) => {
     if (!scrumTeamId || !actorEmployeeId) {
       return;
     }
-    let cancelled = false;
     setLoading(true);
+    setError(null);
+    setSelected(null);
     Promise.resolve()
-      .then(() => featureDashboardService.getDashboard(scrumTeamId, actorEmployeeId))
+      .then(() => featureDashboardService.getDashboard(scrumTeamId, actorEmployeeId, filter))
       .then(data => {
-        if (!cancelled) {
-          setDashboard(data);
-          setLoading(false);
-        }
+        setDashboard(data);
+        setLoading(false);
       })
       .catch(err => {
         console.error('Failed to load feature dashboard:', err);
-        if (!cancelled) {
-          setError('Featureダッシュボードの読み込みに失敗しました。');
-          setLoading(false);
-        }
+        setError('Featureダッシュボードの読み込みに失敗しました。');
+        setLoading(false);
       });
-    return () => {
-      cancelled = true;
-    };
+  };
+
+  useEffect(() => {
+    loadDashboard({});
+    // 初回表示時のみ読み込む（loadDashboardは再生成しない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrumTeamId, actorEmployeeId]);
+
+  const applyFilter = () => {
+    const filter: FeatureDashboardFilter = {};
+    if (statusFilter) {
+      filter.status = statusFilter;
+    }
+    if (updatedFrom) {
+      filter.updatedFrom = updatedFrom;
+    }
+    if (updatedTo) {
+      filter.updatedTo = updatedTo;
+    }
+    loadDashboard(filter);
+  };
+
+  const clearFilter = () => {
+    setStatusFilter('');
+    setUpdatedFrom('');
+    setUpdatedTo('');
+    loadDashboard({});
+  };
 
   if (loading) {
     return <Typography>読み込み中...</Typography>;
@@ -81,6 +111,48 @@ const FeatureDashboard: React.FC = () => {
           {error}
         </Alert>
       )}
+      <Paper data-testid="dashboard-filter" sx={{p: 2, mb: 3}}>
+        <Typography variant="subtitle1" sx={{mb: 1}}>
+          フィルタ
+        </Typography>
+        <Stack direction="row" spacing={2} sx={{flexWrap: 'wrap', alignItems: 'center'}}>
+          <FormControl size="small" sx={{minWidth: 160}}>
+            <InputLabel id="dashboard-status-filter-label">状態</InputLabel>
+            <Select
+              labelId="dashboard-status-filter-label"
+              label="状態"
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value as FeatureStatus | '')}>
+              <MenuItem value="">すべて</MenuItem>
+              <MenuItem value="PLANNED">計画済み</MenuItem>
+              <MenuItem value="IN_PROGRESS">進行中</MenuItem>
+              <MenuItem value="DONE">完了</MenuItem>
+            </Select>
+          </FormControl>
+          <TextField
+            label="更新日（開始）"
+            type="date"
+            size="small"
+            value={updatedFrom}
+            onChange={e => setUpdatedFrom(e.target.value)}
+            InputLabelProps={{shrink: true}}
+          />
+          <TextField
+            label="更新日（終了）"
+            type="date"
+            size="small"
+            value={updatedTo}
+            onChange={e => setUpdatedTo(e.target.value)}
+            InputLabelProps={{shrink: true}}
+          />
+          <Button variant="contained" onClick={applyFilter}>
+            絞り込む
+          </Button>
+          <Button variant="outlined" onClick={clearFilter}>
+            クリア
+          </Button>
+        </Stack>
+      </Paper>
       {dashboard && (
         <>
           <Paper data-testid="dashboard-summary" sx={{p: 2, mb: 3}}>

@@ -30,11 +30,30 @@ export interface FeatureDashboard {
   features: FeatureDashboardEntry[];
 }
 
+/** ダッシュボードのフィルタ条件（UC-BL-027）。未設定の項目は条件なし。 */
+export interface FeatureDashboardFilter {
+  status?: FeatureStatus;
+  updatedFrom?: string;
+  updatedTo?: string;
+}
+
 const featureDashboardService = {
-  async getDashboard(scrumTeamId: string, actorEmployeeId: string): Promise<FeatureDashboard> {
-    const response = await api.get('/v1/features/dashboard', {
-      params: {scrumTeamId, actorEmployeeId},
-    });
+  async getDashboard(
+    scrumTeamId: string,
+    actorEmployeeId: string,
+    filter: FeatureDashboardFilter = {},
+  ): Promise<FeatureDashboard> {
+    const params: Record<string, string> = {scrumTeamId, actorEmployeeId};
+    if (filter.status) {
+      params.status = filter.status;
+    }
+    if (filter.updatedFrom) {
+      params.updatedFrom = filter.updatedFrom;
+    }
+    if (filter.updatedTo) {
+      params.updatedTo = filter.updatedTo;
+    }
+    const response = await api.get('/v1/features/dashboard', {params});
     return response.data;
   },
 };
