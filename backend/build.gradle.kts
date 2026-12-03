@@ -27,7 +27,9 @@ plugins {
     id("info.solidsoft.pitest") version "1.19.0"
     // Error Prone プラグイン（NullAway 用）
     id("net.ltgt.errorprone") version "4.1.0"
-    id("net.ltgt.nullaway") version "3.3.0"
+    // NullAway プラグイン（net.ltgt.nullaway）は使わない。プラグインが重大度なしの -Xep:NullAway を
+    // 後段で追加し、error("NullAway") の ERROR を警告に打ち消すため、NullAway は Error Prone の
+    // チェックとして直接設定する（2026-12-03 #1112 で実証）
 }
 
 version = "0.0.1-SNAPSHOT"
@@ -50,6 +52,9 @@ tasks {
             errorproneArgs.addAll(
                 listOf(
                     "-XepExcludedPaths:.*/src/test/.*",
+                    // NullAway のオプション（旧 nullaway 拡張ブロック相当）
+                    "-XepOpt:NullAway:OnlyNullMarked=true",
+                    "-XepOpt:NullAway:JSpecifyMode=true",
                 )
             )
         }
@@ -60,10 +65,6 @@ tasks {
     }
 }
 
-nullaway {
-    onlyNullMarked = true
-    jspecifyMode = true
-}
 configurations.compileOnly {
     extendsFrom(configurations.annotationProcessor.get())
 }
