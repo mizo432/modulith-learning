@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import org.jspecify.annotations.NonNull;
@@ -112,7 +113,7 @@ public class IdempotencyKeyStore {
     try {
       Map<String, Object> map =
           objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {});
-      int status = (Integer) map.get("status");
+      int status = Objects.requireNonNull((Integer) map.get("status"));
       Object body = map.get("body");
       return new IdempotencyResult(status, body);
     } catch (JsonProcessingException e) {

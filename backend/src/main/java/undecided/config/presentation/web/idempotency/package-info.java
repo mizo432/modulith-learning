@@ -1,5 +1,8 @@
 @NamedInterface
+@NullMarked
 package undecided.config.presentation.web.idempotency;
+
+import org.jspecify.annotations.NullMarked;
 
 import org.springframework.modulith.NamedInterface;
 

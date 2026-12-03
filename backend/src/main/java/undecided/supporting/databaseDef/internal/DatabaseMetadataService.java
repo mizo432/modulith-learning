@@ -1,5 +1,6 @@
 package undecided.supporting.databaseDef.internal;
 
+import org.jspecify.annotations.Nullable;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import java.sql.Connection;
@@ -429,7 +430,7 @@ public class DatabaseMetadataService {
   }
 
   /** スキーマのコメントを取得します (PostgreSQL用)。 */
-  private String getSchemaDescription(Connection conn, String schemaName) throws SQLException {
+  private @Nullable String getSchemaDescription(Connection conn, String schemaName) throws SQLException {
     try (PreparedStatement ps =
         conn.prepareStatement(
             "SELECT obj_description(oid) AS description FROM pg_namespace WHERE nspname = ?")) {
@@ -444,7 +445,7 @@ public class DatabaseMetadataService {
   }
 
   /** テーブルのコメントを取得します (PostgreSQL用)。 */
-  private String getTableDescription(Connection conn, String schemaName, String tableName)
+  private @Nullable String getTableDescription(Connection conn, String schemaName, String tableName)
       throws SQLException {
     try (PreparedStatement ps =
         conn.prepareStatement(
@@ -462,7 +463,7 @@ public class DatabaseMetadataService {
   }
 
   /** Viewのコメントを取得します (PostgreSQL用)。 */
-  private String getViewDescription(Connection conn, String schemaName, String viewName)
+  private @Nullable String getViewDescription(Connection conn, String schemaName, String viewName)
       throws SQLException {
     try (PreparedStatement ps =
         conn.prepareStatement(
@@ -480,7 +481,7 @@ public class DatabaseMetadataService {
   }
 
   /** マテリアライズドViewのコメントを取得します (PostgreSQL用)。 */
-  private String getMatViewDescription(Connection conn, String schemaName, String viewName)
+  private @Nullable String getMatViewDescription(Connection conn, String schemaName, String viewName)
       throws SQLException {
     try (PreparedStatement ps =
         conn.prepareStatement(
@@ -503,7 +504,7 @@ public class DatabaseMetadataService {
    * @param description セミコロン区切りの説明文字列
    * @return [kanaName, type, description] の配列
    */
-  private String[] parseDescription(String description) {
+  private String[] parseDescription(@Nullable String description) {
     if (description == null || description.isEmpty()) {
       return new String[] {"", "", ""};
     }

@@ -1,10 +1,12 @@
 package undecided.supporting.databaseDef;
 
+import org.jspecify.annotations.Nullable;
+
 /** カラム情報を表すDTOです。 */
 public record ColumnInfo(
     String columnName,
     String dataType,
-    Boolean nullable,
-    Boolean primaryKey,
-    String defaultValue,
+    @Nullable Boolean nullable,
+    @Nullable Boolean primaryKey,
+    @Nullable String defaultValue,
     String comment) {}

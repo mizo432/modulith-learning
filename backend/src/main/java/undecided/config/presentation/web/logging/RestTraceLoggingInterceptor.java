@@ -1,5 +1,6 @@
 package undecided.config.presentation.web.logging;
 
+import org.jspecify.annotations.Nullable;
 import jakarta.annotation.Nonnull;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -123,7 +124,7 @@ public class RestTraceLoggingInterceptor implements HandlerInterceptor {
       HttpServletRequest request,
       HttpServletResponse response,
       @Nonnull Object handler,
-      ModelAndView modelAndView)
+      @Nullable ModelAndView modelAndView)
       throws Exception {
     if (handler instanceof HandlerMethod handlerMethod) {
       long startTime = 0L;
