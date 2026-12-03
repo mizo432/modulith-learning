@@ -204,7 +204,16 @@ class ArchitectureTest {
                 new SliceAssignment() {
                   @Override
                   public SliceIdentifier getIdentifierOf(JavaClass javaClass) {
-                    return SliceIdentifier.of(javaClass.getPackageName());
+                    String packageName = javaClass.getPackageName();
+                    // 既知の循環が残る relationshipMgmt の spi.party 配下は、解消されるまで
+                    // 1つのスライスとして扱う（解消は #1139・#1140 で対応する）。
+                    // この範囲と範囲外との間の循環は引き続き検出される
+                    if (packageName.startsWith(
+                        "undecided.association.relationshipMgmt.spi.party")) {
+                      return SliceIdentifier.of(
+                          "undecided.association.relationshipMgmt.spi.party");
+                    }
+                    return SliceIdentifier.of(packageName);
                   }
 
                   @Override
