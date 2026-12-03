@@ -32,10 +32,10 @@ public class LargeRecordCsvItemReader implements ItemStreamReader<LargeRecordCsv
         "recordCode", "recordName", "category", "subCategory", "amount", "quantity", "status"
       };
 
-  @Setter private Resource resource;
+  @Setter private @Nullable Resource resource;
 
-  private ICsvBeanReader csvBeanReader;
-  private String[] nameMapping;
+  private @Nullable ICsvBeanReader csvBeanReader;
+  private @Nullable String @Nullable [] nameMapping;
 
   public LargeRecordCsvItemReader() {}
 
@@ -66,8 +66,8 @@ public class LargeRecordCsvItemReader implements ItemStreamReader<LargeRecordCsv
     }
   }
 
-  private String[] resolveNameMapping(String[] headers) {
-    String[] mapping = new String[headers.length];
+  private @Nullable String[] resolveNameMapping(String[] headers) {
+    @Nullable String[] mapping = new String[headers.length];
     for (int i = 0; i < headers.length; i++) {
       String h = headers[i] != null ? headers[i].trim() : "";
       if ("recordCode".equalsIgnoreCase(h) || "record_code".equalsIgnoreCase(h)) {

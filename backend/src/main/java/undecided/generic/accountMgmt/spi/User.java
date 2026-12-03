@@ -5,9 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -24,8 +22,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(name = "users")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected User() {}
 
   /** ユーザーの一意な識別子（Snowflake ID）。 */
   @Id
@@ -41,7 +42,7 @@ public class User {
   protected LocalDateTime validFrom;
 
   /** ユーザーの有効終了日。この日時までユーザーアカウントが有効となります。nullの場合は現在も有効です。 */
-  protected LocalDateTime validTo;
+  protected @Nullable LocalDateTime validTo;
 
   /**
    * ユーザーを新規作成します。

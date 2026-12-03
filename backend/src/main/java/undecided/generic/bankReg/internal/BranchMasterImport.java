@@ -8,6 +8,7 @@ import java.time.OffsetDateTime;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 支店マスタの取り込み完了を記録するイベントエンティティ。
@@ -23,6 +24,8 @@ import lombok.ToString;
     schema = "undecided_ef",
     name = "branch_master_imports",
     comment = "branch master import event table")
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 public class BranchMasterImport {
 
   /** 取り込んだ Master Export のデータセットID。 */
@@ -32,6 +35,7 @@ public class BranchMasterImport {
 
   /** データセットの公開日時。 */
   @Column(name = "published_at", comment = "Dataset published time")
+  @Nullable
   private OffsetDateTime publishedAt;
 
   /** 取り込みが完了した日時。 */

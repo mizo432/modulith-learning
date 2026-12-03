@@ -3,6 +3,7 @@ package undecided.generic.documentMgmt.internal;
 import lombok.Builder;
 import lombok.Getter;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /** 帳票論理削除のコマンド。 */
@@ -15,6 +16,6 @@ class DeleteDocumentCommand {
   private final SnowflakeId documentId;
 
   /** 削除を実行する従業員 ID（アップロード者と一致する必要がある）。 */
-  @NonNull
+  @Nullable
   private final SnowflakeId actorEmployeeId;
 }

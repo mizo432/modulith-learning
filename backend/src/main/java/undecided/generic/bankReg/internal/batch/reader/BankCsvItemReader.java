@@ -1,7 +1,5 @@
 package undecided.generic.bankReg.internal.batch.reader;
 
-import static com.github.mizo432.shared.common.precondition.ObjectPrecondition.checkNotNull;
-
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -42,10 +40,10 @@ public class BankCsvItemReader implements ItemStreamReader<BankCsvDto> {
         "businessType"
       };
 
-  @Setter @Getter private java.nio.file.Path zipFile;
+  @Setter @Getter private java.nio.file.@Nullable Path zipFile;
 
-  private ZipFile zipFileHandle;
-  private ICsvBeanReader csvBeanReader;
+  private @Nullable ZipFile zipFileHandle;
+  private @Nullable ICsvBeanReader csvBeanReader;
 
   public BankCsvItemReader() {}
 
@@ -55,7 +53,9 @@ public class BankCsvItemReader implements ItemStreamReader<BankCsvDto> {
 
   @Override
   public void open(@NonNull ExecutionContext executionContext) throws ItemStreamException {
-    checkNotNull(zipFile, () -> new ItemStreamException("zipFile must not be null"));
+    if (zipFile == null) {
+      throw new ItemStreamException("zipFile must not be null");
+    }
     try {
       zipFileHandle = new ZipFile(zipFile.toFile());
       ZipEntry entry = zipFileHandle.getEntry(CSV_ENTRY_NAME);

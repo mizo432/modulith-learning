@@ -84,7 +84,7 @@ public class CityItemProcessor implements ItemProcessor<CityCsvDto, City> {
     return trimmed.isEmpty() ? null : trimmed;
   }
 
-  private LocalDate parseDate(String dateStr, LocalDate defaultDate) {
+  private LocalDate parseDate(@Nullable String dateStr, LocalDate defaultDate) {
     if (dateStr == null || dateStr.trim().isEmpty()) {
       return defaultDate;
     }

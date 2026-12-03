@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.generic.documentMgmt.spi.DocumentFileType;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -16,7 +17,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 class DocumentResponse {
 
   /** 帳票 ID（文字列形式。JavaScript の Number 精度対策）。 */
-  private String id;
+  private @Nullable String id;
 
   /** ファイル名。 */
   private String fileName;
@@ -34,16 +35,16 @@ class DocumentResponse {
   private int version;
 
   /** アップローダーの従業員 ID（文字列形式）。 */
-  private String uploaderEmployeeId;
+  private @Nullable String uploaderEmployeeId;
 
   /** アップローダー名。 */
-  private String uploaderName;
+  private @Nullable String uploaderName;
 
   /** 論理削除フラグ。 */
   private boolean deleted;
 
   /** 論理削除日時。 */
-  private LocalDateTime deletedAt;
+  private @Nullable LocalDateTime deletedAt;
 
   /** 作成日時。 */
   private LocalDateTime createdAt;

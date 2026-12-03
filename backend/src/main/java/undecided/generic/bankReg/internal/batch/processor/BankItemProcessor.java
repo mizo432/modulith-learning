@@ -25,6 +25,8 @@ import undecided.generic.bankReg.spi.bank.BankCode;
 @RequiredArgsConstructor
 public class BankItemProcessor implements ItemProcessor<BankCsvDto, Bank> {
 
+  // @Value でジョブパラメータから注入されるため、コンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   @Value("#{jobParameters['datasetId']}")
   String datasetId;
 

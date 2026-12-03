@@ -41,7 +41,8 @@ class DeleteDocumentCommandService {
                 () -> new IllegalArgumentException("帳票が存在しません: " + command.getDocumentId()));
 
     boolean isUploader =
-        document.getUploaderEmployeeId() != null
+        command.getActorEmployeeId() != null
+            && document.getUploaderEmployeeId() != null
             && document.getUploaderEmployeeId().equals(command.getActorEmployeeId());
     if (!isUploader) {
       throw new DocumentPermissionDeniedException(

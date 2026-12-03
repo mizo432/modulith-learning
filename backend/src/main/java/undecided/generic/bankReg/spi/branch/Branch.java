@@ -14,6 +14,7 @@ import lombok.Setter;
 import lombok.ToString;
 import org.jspecify.annotations.NonNull;
 import undecided.generic.bankReg.spi.bank.BankCode;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 金融機関の支店情報を管理するエンティティクラス。
@@ -26,6 +27,8 @@ import undecided.generic.bankReg.spi.bank.BankCode;
 @Entity
 @IdClass(Branch.BranchId.class)
 @Table(schema = "undecided_ef", name = "branches", comment = "bank branch table")
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 public class Branch {
 
   /**
@@ -61,16 +64,19 @@ public class Branch {
   /** 支店名の半角カナ表記。 */
   @Size(max = 256)
   @Column(name = "branch_half_kana", comment = "Branch name in half-width katakana", length = 256)
+  @Nullable
   private String branchHalfKana;
 
   /** 支店名の全角カナ表記。 */
   @Size(max = 256)
   @Column(name = "branch_full_kana", comment = "Branch name in full-width katakana", length = 256)
+  @Nullable
   private String branchFullKana;
 
   /** 支店名のひらがな表記。 */
   @Size(max = 256)
   @Column(name = "branch_hiragana", comment = "Branch name in hiragana", length = 256)
+  @Nullable
   private String branchHiragana;
 
   /**

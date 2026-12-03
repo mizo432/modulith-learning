@@ -41,11 +41,11 @@ public class HolidayCsvItemReader implements ItemStreamReader<HolidayCsvDto> {
 
   private static final String HEADER_REMARKS_JP = "備考";
 
-  @Setter @Getter private Resource resource;
+  @Setter @Getter private @Nullable Resource resource;
   @Setter @Getter private Charset charset = StandardCharsets.UTF_8;
 
-  private ICsvBeanReader csvBeanReader;
-  private String[] nameMapping;
+  private @Nullable ICsvBeanReader csvBeanReader;
+  private @Nullable String @Nullable [] nameMapping;
 
   public HolidayCsvItemReader() {}
 
@@ -79,8 +79,8 @@ public class HolidayCsvItemReader implements ItemStreamReader<HolidayCsvDto> {
     }
   }
 
-  private String[] resolveNameMapping(String[] headers) {
-    String[] mapping = new String[headers.length];
+  private @Nullable String[] resolveNameMapping(String[] headers) {
+    @Nullable String[] mapping = new String[headers.length];
     for (int i = 0; i < headers.length; i++) {
       String h = headers[i] != null ? headers[i].trim() : "";
       if (HEADER_HOLIDAY_DATE_JP1.equals(h)
