@@ -25,3 +25,8 @@
 - 4件の循環が解消される
 - PackageCycleTest の畳み込み（bankAccount／contact／phoneNumber／employee 分）が不要になる
 - 全テストが通る
+
+## 結果（2026-12-03）
+- Red: 畳み込みを外すと PackageCycleTest が失敗し、循環3件（bankAccount／contact／phoneNumber）を検出した。employee の循環はこの時点では表面化しなかったが、party 側3件を解消すると検出された（ArchUnit の循環検出が大きな連結成分の中で隠していたもの）
+- 解消: コマンド7ファイルを各 dto パッケージへ移動（bankAccount 3件、contact 1件、phoneNumber 1件、employee 2件）。参照側のサービス7ファイルの import を更新
+- 検証（実測）: backend small 2746件／失敗0／スキップ1（PackageCycleTest は畳み込みなしで成功）。medium（relationshipMgmt 配下）51件／失敗0
