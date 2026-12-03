@@ -5,5 +5,6 @@ submitted_by	UUID		Y	提出者の識別子
 problem_id	SnowflakeID		N	関連する課題の識別子
 content	Text		Y	フィードバックの内容
 rating	Integer		N	評価値
+category	Enum		N	フィードバックの分類（VAR-BL-08）
 created_at	DateTime		Y	作成日時
 updated_at	DateTime		Y	最終更新日時
