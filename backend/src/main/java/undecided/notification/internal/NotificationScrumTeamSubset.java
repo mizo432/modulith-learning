@@ -19,6 +19,8 @@ import undecided.supporting.snowflake.SnowflakeId;
 /** 通知領域に保持するスクラムチームのメンバースナップショット。 */
 @Entity
 @Table(schema = "undecided_nt", name = "scrum_team_subsets")
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 class NotificationScrumTeamSubset {
