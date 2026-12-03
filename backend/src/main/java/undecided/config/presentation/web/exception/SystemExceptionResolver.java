@@ -61,7 +61,7 @@ public class SystemExceptionResolver extends SimpleMappingExceptionResolver {
    */
   @Setter private ExceptionCodeResolver exceptionCodeResolver;
 
-  @Nullable private Class<?>[] excludedExceptions;
+  private Class<?> @Nullable [] excludedExceptions;
 
   /**
    * 例外チェーンを遡り、原因例外を確認するかどうかを示すフラグです。
@@ -126,7 +126,7 @@ public class SystemExceptionResolver extends SimpleMappingExceptionResolver {
   protected ModelAndView doResolveException(
       @Nonnull HttpServletRequest request,
       @Nonnull HttpServletResponse response,
-      Object handler,
+      @Nullable Object handler,
       @Nonnull Exception ex) {
     ModelAndView modelAndView = super.doResolveException(request, response, handler, ex);
     if (modelAndView == null) {

@@ -15,6 +15,8 @@ import undecided.supporting.snowflake.SnowflakeId;
 /** コメントイベントで連携された従業員のメールアドレス。 */
 @Entity
 @Table(schema = "undecided_nt", name = "employee_email_subsets")
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 class NotificationEmployeeEmailSubset {

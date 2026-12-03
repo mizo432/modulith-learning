@@ -3,4 +3,7 @@
  * and listeners for logging HTTP requests, responses, and session events to provide traceability
  * and debugging information.
  */
+@NullMarked
 package undecided.config.presentation.web.logging;
+
+import org.jspecify.annotations.NullMarked;

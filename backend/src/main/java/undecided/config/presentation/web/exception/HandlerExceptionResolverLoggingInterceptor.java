@@ -1,8 +1,10 @@
 package undecided.config.presentation.web.exception;
 
+import org.jspecify.annotations.Nullable;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -60,7 +62,7 @@ public class HandlerExceptionResolverLoggingInterceptor
    *
    * <p>このフィールドは不変であり、初期化後に変更されることはありません。
    */
-  private ExceptionLogger exceptionLogger;
+  @Nullable private ExceptionLogger exceptionLogger;
 
   /**
    * ログ記録時に無視される例外クラスを保持するセット。
@@ -79,7 +81,7 @@ public class HandlerExceptionResolverLoggingInterceptor
    * @return メソッド実行結果のオブジェクト。プロセス内で生成された戻り値が返されます。 戻り値が null の場合は null を返します。
    * @throws Throwable 実行中に発生した例外。ターゲットメソッドの実行中にスローされた例外も含まれます。
    */
-  public Object invoke(MethodInvocation invocation) throws Throwable {
+  public @Nullable Object invoke(MethodInvocation invocation) throws Throwable {
     Object returnObj = invocation.proceed();
     if (returnObj == null) {
       return null;
@@ -87,17 +89,19 @@ public class HandlerExceptionResolverLoggingInterceptor
       Object targetObject = invocation.getThis();
       if (!(targetObject instanceof HandlerExceptionResolver)) {
         if (logger.isWarnEnabled()) {
-          assert targetObject != null;
           logger.warn(
               "target object does not implement the HandlerExceptionResolver interface. target object is '{}'.",
-              targetObject.getClass().getName());
+              targetObject == null ? "null" : targetObject.getClass().getName());
         }
 
       } else {
-        Exception exception = (Exception) invocation.getArguments()[3];
+        Exception exception =
+            Objects.requireNonNull((Exception) invocation.getArguments()[3]);
         if (this.isTargetException(exception)) {
-          HttpServletRequest request = (HttpServletRequest) invocation.getArguments()[0];
-          HttpServletResponse response = (HttpServletResponse) invocation.getArguments()[1];
+          HttpServletRequest request =
+              Objects.requireNonNull((HttpServletRequest) invocation.getArguments()[0]);
+          HttpServletResponse response =
+              Objects.requireNonNull((HttpServletResponse) invocation.getArguments()[1]);
           Object handler = invocation.getArguments()[2];
           this.log(exception, request, response, handler);
         }
@@ -139,7 +143,7 @@ public class HandlerExceptionResolverLoggingInterceptor
       Exception exception,
       HttpServletRequest request,
       HttpServletResponse response,
-      Object handler) {
+      @Nullable Object handler) {
     int statusCode = response.getStatus();
     if (500 <= statusCode) {
       this.logServerError(exception, request, response, handler);
@@ -166,8 +170,8 @@ public class HandlerExceptionResolverLoggingInterceptor
       Exception exception,
       HttpServletRequest request,
       HttpServletResponse response,
-      Object handler) {
-    this.exceptionLogger.info(exception);
+      @Nullable Object handler) {
+    this.requireExceptionLogger().info(exception);
   }
 
   /**
@@ -182,8 +186,8 @@ public class HandlerExceptionResolverLoggingInterceptor
       Exception exception,
       HttpServletRequest request,
       HttpServletResponse response,
-      Object handler) {
-    this.exceptionLogger.info(exception);
+      @Nullable Object handler) {
+    this.requireExceptionLogger().info(exception);
   }
 
   /**
@@ -198,8 +202,8 @@ public class HandlerExceptionResolverLoggingInterceptor
       Exception exception,
       HttpServletRequest request,
       HttpServletResponse response,
-      Object handler) {
-    this.exceptionLogger.info(exception);
+      @Nullable Object handler) {
+    this.requireExceptionLogger().info(exception);
   }
 
   /**
@@ -214,8 +218,8 @@ public class HandlerExceptionResolverLoggingInterceptor
       Exception exception,
       HttpServletRequest request,
       HttpServletResponse response,
-      Object handler) {
-    this.exceptionLogger.warn(exception);
+      @Nullable Object handler) {
+    this.requireExceptionLogger().warn(exception);
   }
 
   /**
@@ -230,11 +234,15 @@ public class HandlerExceptionResolverLoggingInterceptor
       Exception exception,
       HttpServletRequest request,
       HttpServletResponse response,
-      Object handler) {
-    this.exceptionLogger.error(exception);
+      @Nullable Object handler) {
+    this.requireExceptionLogger().error(exception);
   }
 
-  protected ExceptionLogger getExceptionLogger() {
+  private ExceptionLogger requireExceptionLogger() {
+    return Objects.requireNonNull(this.exceptionLogger);
+  }
+
+  protected @Nullable ExceptionLogger getExceptionLogger() {
     return this.exceptionLogger;
   }
 

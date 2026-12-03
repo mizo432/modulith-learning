@@ -1,5 +1,6 @@
 package undecided.notification.internal;
 
+import org.jspecify.annotations.Nullable;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.LocalDateTime;
@@ -136,7 +137,7 @@ public class BacklogItemCommentEventListener {
       SnowflakeId backlogItemId,
       SnowflakeId commentId,
       SnowflakeId actorEmployeeId,
-      String authorName,
+      @Nullable String authorName,
       NotificationType type) {
 
     Set<NotificationCommentParticipantSubset> participants =
@@ -175,7 +176,7 @@ public class BacklogItemCommentEventListener {
    */
   private void saveNotificationAndEmail(
       SnowflakeId recipientId,
-      String employeeEmail,
+      @Nullable String employeeEmail,
       SnowflakeId backlogItemId,
       SnowflakeId commentId,
       NotificationType type,
@@ -209,7 +210,7 @@ public class BacklogItemCommentEventListener {
         : "コメントが削除されました";
   }
 
-  private String buildContent(NotificationType type, String authorName) {
+  private String buildContent(NotificationType type, @Nullable String authorName) {
     String action = type == NotificationType.COMMENT_ADDED ? "追加" : "削除";
     if (authorName != null && !authorName.isEmpty()) {
       return authorName + "がコメントを" + action + "しました";
