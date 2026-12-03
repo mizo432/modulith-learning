@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import undecided.agiloom.requirementBacklog.internal.FeatureDashboardQueryService.FeatureDashboardData;
 import undecided.agiloom.requirementBacklog.internal.FeatureDashboardQueryService.FeatureDashboardEntry;
+import undecided.agiloom.requirementBacklog.internal.FeatureDashboardQueryService.FeatureDashboardFilter;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemRelation;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemRelationType;
@@ -72,6 +74,17 @@ class FeatureDashboardQueryServiceTest {
         .scrumTeamId(TEAM_ID)
         .createdAt(NOW)
         .updatedAt(NOW)
+        .build();
+  }
+
+  private Feature featureAt(long id, FeatureStatus status, LocalDateTime updatedAt) {
+    return Feature.builder()
+        .id(SnowflakeId.of(id))
+        .name("Feature " + id)
+        .status(status)
+        .scrumTeamId(TEAM_ID)
+        .createdAt(updatedAt)
+        .updatedAt(updatedAt)
         .build();
   }
 
@@ -297,6 +310,195 @@ class FeatureDashboardQueryServiceTest {
     when(featureRepository.findByScrumTeamId(TEAM_ID)).thenReturn(List.of());
 
     FeatureDashboardData result = service.getDashboard(TEAM_ID, MEMBER);
+
+    assertThat(result.totalFeatureCount()).isEqualTo(0);
+    assertThat(result.features()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("状態フィルタを指定したとき、一致する状態のFeatureだけが返る")
+  void filtersByStatus() {
+    stubTeam();
+    Feature planned = feature(100L, FeatureStatus.PLANNED);
+    Feature inProgress = feature(101L, FeatureStatus.IN_PROGRESS);
+    Feature done = feature(102L, FeatureStatus.DONE);
+    when(featureRepository.findByScrumTeamId(TEAM_ID))
+        .thenReturn(List.of(planned, inProgress, done));
+    stubFeatureItems(planned, List.of());
+    stubFeatureItems(inProgress, List.of());
+    stubFeatureItems(done, List.of());
+
+    FeatureDashboardData result =
+        service.getDashboard(
+            TEAM_ID, MEMBER, new FeatureDashboardFilter(FeatureStatus.IN_PROGRESS, null, null));
+
+    assertThat(result.features()).hasSize(1);
+    assertThat(result.features().get(0).featureId()).isEqualTo(SnowflakeId.of(101L));
+  }
+
+  @Test
+  @DisplayName("状態フィルタを指定したとき、総数と状態別カウントが絞り込み後の集合で返る")
+  void summaryCountsReflectStatusFilter() {
+    stubTeam();
+    Feature planned = feature(100L, FeatureStatus.PLANNED);
+    Feature inProgress1 = feature(101L, FeatureStatus.IN_PROGRESS);
+    Feature inProgress2 = feature(102L, FeatureStatus.IN_PROGRESS);
+    Feature done = feature(103L, FeatureStatus.DONE);
+    when(featureRepository.findByScrumTeamId(TEAM_ID))
+        .thenReturn(List.of(planned, inProgress1, inProgress2, done));
+    stubFeatureItems(planned, List.of());
+    stubFeatureItems(inProgress1, List.of());
+    stubFeatureItems(inProgress2, List.of());
+    stubFeatureItems(done, List.of());
+
+    FeatureDashboardData result =
+        service.getDashboard(
+            TEAM_ID, MEMBER, new FeatureDashboardFilter(FeatureStatus.DONE, null, null));
+
+    assertThat(result.totalFeatureCount()).isEqualTo(1);
+    assertThat(result.plannedFeatureCount()).isEqualTo(0);
+    assertThat(result.inProgressFeatureCount()).isEqualTo(0);
+    assertThat(result.doneFeatureCount()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("期間の開始日を指定したとき、updatedAtが開始日以降のFeatureだけが返る")
+  void filtersByUpdatedFrom() {
+    stubTeam();
+    Feature before = featureAt(100L, FeatureStatus.PLANNED, LocalDateTime.of(2026, 11, 14, 23, 59));
+    Feature boundary = featureAt(101L, FeatureStatus.PLANNED, LocalDateTime.of(2026, 11, 15, 0, 0));
+    Feature after = featureAt(102L, FeatureStatus.PLANNED, LocalDateTime.of(2026, 12, 1, 10, 0));
+    when(featureRepository.findByScrumTeamId(TEAM_ID)).thenReturn(List.of(before, boundary, after));
+    stubFeatureItems(before, List.of());
+    stubFeatureItems(boundary, List.of());
+    stubFeatureItems(after, List.of());
+
+    FeatureDashboardData result =
+        service.getDashboard(
+            TEAM_ID,
+            MEMBER,
+            new FeatureDashboardFilter(null, LocalDate.of(2026, 11, 15), null));
+
+    assertThat(result.features())
+        .extracting(FeatureDashboardEntry::featureId)
+        .containsExactly(SnowflakeId.of(101L), SnowflakeId.of(102L));
+  }
+
+  @Test
+  @DisplayName("期間の終了日を指定したとき、updatedAtが終了日以前のFeatureだけが返る")
+  void filtersByUpdatedTo() {
+    stubTeam();
+    Feature before = featureAt(100L, FeatureStatus.PLANNED, LocalDateTime.of(2026, 11, 14, 23, 59));
+    Feature boundary = featureAt(101L, FeatureStatus.PLANNED, LocalDateTime.of(2026, 11, 15, 23, 59));
+    Feature after = featureAt(102L, FeatureStatus.PLANNED, LocalDateTime.of(2026, 12, 1, 10, 0));
+    when(featureRepository.findByScrumTeamId(TEAM_ID)).thenReturn(List.of(before, boundary, after));
+    stubFeatureItems(before, List.of());
+    stubFeatureItems(boundary, List.of());
+    stubFeatureItems(after, List.of());
+
+    FeatureDashboardData result =
+        service.getDashboard(
+            TEAM_ID,
+            MEMBER,
+            new FeatureDashboardFilter(null, null, LocalDate.of(2026, 11, 15)));
+
+    assertThat(result.features())
+        .extracting(FeatureDashboardEntry::featureId)
+        .containsExactly(SnowflakeId.of(100L), SnowflakeId.of(101L));
+  }
+
+  @Test
+  @DisplayName("期間の開始日と終了日を指定したとき、範囲内のFeatureだけが返る")
+  void filtersByUpdatedRange() {
+    stubTeam();
+    Feature before = featureAt(100L, FeatureStatus.PLANNED, LocalDateTime.of(2026, 11, 1, 10, 0));
+    Feature inside = featureAt(101L, FeatureStatus.PLANNED, LocalDateTime.of(2026, 11, 15, 10, 0));
+    Feature after = featureAt(102L, FeatureStatus.PLANNED, LocalDateTime.of(2026, 11, 25, 10, 0));
+    when(featureRepository.findByScrumTeamId(TEAM_ID)).thenReturn(List.of(before, inside, after));
+    stubFeatureItems(before, List.of());
+    stubFeatureItems(inside, List.of());
+    stubFeatureItems(after, List.of());
+
+    FeatureDashboardData result =
+        service.getDashboard(
+            TEAM_ID,
+            MEMBER,
+            new FeatureDashboardFilter(
+                null, LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 20)));
+
+    assertThat(result.features())
+        .extracting(FeatureDashboardEntry::featureId)
+        .containsExactly(SnowflakeId.of(101L));
+  }
+
+  @Test
+  @DisplayName("状態と期間を組み合わせたとき、両方に一致するFeatureだけが返る")
+  void filtersByStatusAndPeriod() {
+    stubTeam();
+    Feature match = featureAt(100L, FeatureStatus.IN_PROGRESS, LocalDateTime.of(2026, 11, 15, 10, 0));
+    Feature wrongPeriod =
+        featureAt(101L, FeatureStatus.IN_PROGRESS, LocalDateTime.of(2026, 11, 1, 10, 0));
+    Feature wrongStatus = featureAt(102L, FeatureStatus.DONE, LocalDateTime.of(2026, 11, 15, 10, 0));
+    when(featureRepository.findByScrumTeamId(TEAM_ID))
+        .thenReturn(List.of(match, wrongPeriod, wrongStatus));
+    stubFeatureItems(match, List.of());
+    stubFeatureItems(wrongPeriod, List.of());
+    stubFeatureItems(wrongStatus, List.of());
+
+    FeatureDashboardData result =
+        service.getDashboard(
+            TEAM_ID,
+            MEMBER,
+            new FeatureDashboardFilter(
+                FeatureStatus.IN_PROGRESS, LocalDate.of(2026, 11, 10), null));
+
+    assertThat(result.features())
+        .extracting(FeatureDashboardEntry::featureId)
+        .containsExactly(SnowflakeId.of(100L));
+  }
+
+  @Test
+  @DisplayName("フィルタ未指定のとき、全Featureが返る")
+  void noFilterReturnsAll() {
+    stubTeam();
+    Feature planned = feature(100L, FeatureStatus.PLANNED);
+    Feature done = feature(101L, FeatureStatus.DONE);
+    when(featureRepository.findByScrumTeamId(TEAM_ID)).thenReturn(List.of(planned, done));
+    stubFeatureItems(planned, List.of());
+    stubFeatureItems(done, List.of());
+
+    FeatureDashboardData result = service.getDashboard(TEAM_ID, MEMBER, FeatureDashboardFilter.none());
+
+    assertThat(result.totalFeatureCount()).isEqualTo(2);
+    assertThat(result.features()).hasSize(2);
+  }
+
+  @Test
+  @DisplayName("期間の開始日が終了日より後のとき、IllegalArgumentExceptionが発生する")
+  void rejectsInvertedPeriod() {
+    stubTeam();
+
+    assertThatThrownBy(
+            () ->
+                service.getDashboard(
+                    TEAM_ID,
+                    MEMBER,
+                    new FeatureDashboardFilter(
+                        null, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 1))))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  @DisplayName("フィルタに一致するFeatureがないとき、空の一覧と総数0が返る")
+  void returnsEmptyWhenNoFeatureMatches() {
+    stubTeam();
+    Feature planned = feature(100L, FeatureStatus.PLANNED);
+    when(featureRepository.findByScrumTeamId(TEAM_ID)).thenReturn(List.of(planned));
+    stubFeatureItems(planned, List.of());
+
+    FeatureDashboardData result =
+        service.getDashboard(
+            TEAM_ID, MEMBER, new FeatureDashboardFilter(FeatureStatus.DONE, null, null));
 
     assertThat(result.totalFeatureCount()).isEqualTo(0);
     assertThat(result.features()).isEmpty();
