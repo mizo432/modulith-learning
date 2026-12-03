@@ -205,13 +205,25 @@ class ArchitectureTest {
                   @Override
                   public SliceIdentifier getIdentifierOf(JavaClass javaClass) {
                     String packageName = javaClass.getPackageName();
-                    // 既知の循環が残る relationshipMgmt の spi.party 配下は、解消されるまで
-                    // 1つのスライスとして扱う（解消は #1139・#1140 で対応する）。
+                    // 既知の循環が残る relationshipMgmt の spi.party 配下のうち、
+                    // bankAccount／contact／phoneNumber のサブツリーは解消されるまで
+                    // それぞれ1つのスライスとして扱う（解消は #1140 で対応する）。
+                    // org／orgUnit 系の循環は #1139 で解消済みのため畳まない。
                     // この範囲と範囲外との間の循環は引き続き検出される
                     if (packageName.startsWith(
-                        "undecided.association.relationshipMgmt.spi.party")) {
+                        "undecided.association.relationshipMgmt.spi.party.bankAccount")) {
                       return SliceIdentifier.of(
-                          "undecided.association.relationshipMgmt.spi.party");
+                          "undecided.association.relationshipMgmt.spi.party.bankAccount");
+                    }
+                    if (packageName.startsWith(
+                        "undecided.association.relationshipMgmt.spi.party.contact")) {
+                      return SliceIdentifier.of(
+                          "undecided.association.relationshipMgmt.spi.party.contact");
+                    }
+                    if (packageName.startsWith(
+                        "undecided.association.relationshipMgmt.spi.party.phoneNumber")) {
+                      return SliceIdentifier.of(
+                          "undecided.association.relationshipMgmt.spi.party.phoneNumber");
                     }
                     if (packageName.startsWith(
                         "undecided.association.relationshipMgmt.personRole.spi.employee")) {
