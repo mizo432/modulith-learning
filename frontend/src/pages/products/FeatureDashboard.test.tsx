@@ -1,5 +1,5 @@
 import React from 'react';
-import {render, screen, within} from '@testing-library/react';
+import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import FeatureDashboard from './FeatureDashboard';
 import featureDashboardService, {
@@ -104,4 +104,76 @@ test('Featureが0件のとき、Featureが登録されていない旨が表示�
   render(<FeatureDashboard/>);
 
   expect(await screen.findByText('Featureが登録されていません。')).toBeInTheDocument();
+});
+
+test('フィルタパネルに状態セレクトと期間入力とボタンが表示される', async () => {
+  mockService.getDashboard.mockResolvedValue(dashboard([entry({})]));
+
+  render(<FeatureDashboard/>);
+
+  expect(await screen.findByLabelText('状態')).toBeInTheDocument();
+  expect(screen.getByLabelText('更新日（開始）')).toBeInTheDocument();
+  expect(screen.getByLabelText('更新日（終了）')).toBeInTheDocument();
+  expect(screen.getByRole('button', {name: '絞り込む'})).toBeInTheDocument();
+  expect(screen.getByRole('button', {name: 'クリア'})).toBeInTheDocument();
+});
+
+test('状態を選んで絞り込むを押したとき、その状態で再取得される', async () => {
+  mockService.getDashboard.mockResolvedValue(dashboard([entry({})]));
+  const user = userEvent.setup();
+
+  render(<FeatureDashboard/>);
+  await screen.findByText('Feature 1');
+
+  fireEvent.mouseDown(await screen.findByLabelText('状態'));
+  await user.click(await screen.findByRole('option', {name: '進行中'}));
+  await user.click(screen.getByRole('button', {name: '絞り込む'}));
+
+  await waitFor(() => {
+    expect(mockService.getDashboard).toHaveBeenLastCalledWith('team-100', 'emp-1', {
+      status: 'IN_PROGRESS',
+    });
+  });
+});
+
+test('期間を入力して絞り込むを押したとき、開始日と終了日が渡される', async () => {
+  mockService.getDashboard.mockResolvedValue(dashboard([entry({})]));
+  const user = userEvent.setup();
+
+  render(<FeatureDashboard/>);
+  await screen.findByText('Feature 1');
+
+  fireEvent.change(screen.getByLabelText('更新日（開始）'), {target: {value: '2026-11-01'}});
+  fireEvent.change(screen.getByLabelText('更新日（終了）'), {target: {value: '2026-11-30'}});
+  await user.click(screen.getByRole('button', {name: '絞り込む'}));
+
+  await waitFor(() => {
+    expect(mockService.getDashboard).toHaveBeenLastCalledWith('team-100', 'emp-1', {
+      updatedFrom: '2026-11-01',
+      updatedTo: '2026-11-30',
+    });
+  });
+});
+
+test('クリアを押したとき、フィルタなしで再取得され条件入力が初期化される', async () => {
+  mockService.getDashboard.mockResolvedValue(dashboard([entry({})]));
+  const user = userEvent.setup();
+
+  render(<FeatureDashboard/>);
+  await screen.findByText('Feature 1');
+
+  fireEvent.change(screen.getByLabelText('更新日（開始）'), {target: {value: '2026-11-01'}});
+  await user.click(screen.getByRole('button', {name: '絞り込む'}));
+  await waitFor(() => {
+    expect(mockService.getDashboard).toHaveBeenLastCalledWith('team-100', 'emp-1', {
+      updatedFrom: '2026-11-01',
+    });
+  });
+
+  await user.click(screen.getByRole('button', {name: 'クリア'}));
+
+  await waitFor(() => {
+    expect(mockService.getDashboard).toHaveBeenLastCalledWith('team-100', 'emp-1', {});
+  });
+  expect((screen.getByLabelText('更新日（開始）') as HTMLInputElement).value).toBe('');
 });
