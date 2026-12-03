@@ -129,7 +129,64 @@ class FeatureDashboardQueryService {
    */
   public String generateProgressReport(
       @NonNull SnowflakeId featureId, @NonNull SnowflakeId actorEmployeeId) {
-    throw new UnsupportedOperationException("Not implemented yet");
+    Feature feature =
+        featureRepository
+            .findById(featureId)
+            .orElseThrow(() -> new IllegalArgumentException("Feature not found: " + featureId));
+    ScrumTeamSubset team =
+        scrumTeamSubsetRepository
+            .findById(feature.getScrumTeamId())
+            .orElseThrow(
+                () ->
+                    new IllegalArgumentException(
+                        "Scrum team not found: " + feature.getScrumTeamId()));
+    if (!team.isTeamMember(actorEmployeeId) && !team.isStakeholder(actorEmployeeId)) {
+      throw new BacklogItemPermissionDeniedException(
+          "Only team members or stakeholders can output the feature progress report");
+    }
+    FeatureDashboardEntry entry = toEntry(feature);
+    StringBuilder csv = new StringBuilder();
+    csv.append("Feature進捗レポート\n");
+    csv.append("項目,値\n");
+    appendRow(csv, "Feature名", entry.featureName());
+    appendRow(csv, "状態", entry.status().label());
+    appendRow(csv, "説明", feature.getDescription());
+    appendRow(csv, "最終更新", String.valueOf(entry.updatedAt()));
+    appendRow(csv, "出力日時", String.valueOf(LocalDateTime.now(clock)));
+    appendRow(csv, "開発進捗（Story総数）", String.valueOf(entry.storyTotalCount()));
+    appendRow(csv, "開発進捗（完了）", String.valueOf(entry.storyCompletedCount()));
+    appendRow(csv, "開発進捗（進行中）", String.valueOf(entry.storyInProgressCount()));
+    appendRow(csv, "開発進捗（未着手）", String.valueOf(entry.storyPendingCount()));
+    appendRow(csv, "価値の実現状況", entry.valueRealizationStatus());
+    appendRow(csv, "提供準備状況", entry.releaseReadinessStatus());
+    appendRow(csv, "依存関係（総数）", String.valueOf(entry.dependencyCount()));
+    appendRow(csv, "依存関係（未解決）", String.valueOf(entry.unresolvedDependencyCount()));
+    appendRow(csv, "リリース見通し", releaseOutlook(entry.releaseReadinessStatus()));
+    return csv.toString();
+  }
+
+  /** 提供準備状況からリリース見通しを導出します。リリース予定の実体がないための導出です。 */
+  private static String releaseOutlook(String releaseReadinessStatus) {
+    return switch (releaseReadinessStatus) {
+      case "提供準備完了" -> "提供可能";
+      case "依存関係の解決待ち" -> "依存関係の解決後に提供可能";
+      default -> "開発完了後に提供可能";
+    };
+  }
+
+  private static void appendRow(StringBuilder csv, String label, @Nullable String value) {
+    csv.append(escapeCsv(label)).append(',').append(escapeCsv(value)).append('\n');
+  }
+
+  /** CSVの値をエスケープします。カンマ・引用符・改行を含む場合は引用符で囲み、引用符を二重化します。 */
+  private static String escapeCsv(@Nullable String value) {
+    if (value == null) {
+      return "";
+    }
+    if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
+      return "\"" + value.replace("\"", "\"\"") + "\"";
+    }
+    return value;
   }
 
   /** フィルタ条件にFeatureが一致するか判定します。期間は updatedAt の日付で判定し、境界日を含みます。 */
