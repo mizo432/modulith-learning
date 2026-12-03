@@ -177,3 +177,43 @@ test('クリアを押したとき、フィルタなしで再取得され条件�
   });
   expect((screen.getByLabelText('更新日（開始）') as HTMLInputElement).value).toBe('');
 });
+
+test('詳細パネルでレポート出力を押したとき、レポートがダウンロードされる', async () => {
+  mockService.getDashboard.mockResolvedValue(dashboard([entry({})]));
+  const downloadMock = jest.fn().mockResolvedValue(new Blob(['csv'], {type: 'text/csv'}));
+  (mockService as unknown as Record<string, unknown>).downloadProgressReport = downloadMock;
+  const createObjectURL = jest.fn(() => 'blob:mock-url');
+  const revokeObjectURL = jest.fn();
+  (URL as unknown as Record<string, unknown>).createObjectURL = createObjectURL;
+  (URL as unknown as Record<string, unknown>).revokeObjectURL = revokeObjectURL;
+  const clickSpy = jest
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(() => undefined);
+  const user = userEvent.setup();
+
+  render(<FeatureDashboard/>);
+  await user.click(await screen.findByText('Feature 1'));
+  const panel = await screen.findByTestId('feature-detail-panel');
+  await user.click(within(panel).getByRole('button', {name: 'レポートを出力'}));
+
+  await waitFor(() => {
+    expect(downloadMock).toHaveBeenCalledWith('f-1', 'emp-1');
+  });
+  expect(createObjectURL).toHaveBeenCalled();
+  expect(clickSpy).toHaveBeenCalled();
+  clickSpy.mockRestore();
+});
+
+test('レポート出力が失敗したとき、エラーメッセージが表示される', async () => {
+  mockService.getDashboard.mockResolvedValue(dashboard([entry({})]));
+  const downloadMock = jest.fn().mockRejectedValue(new Error('failed'));
+  (mockService as unknown as Record<string, unknown>).downloadProgressReport = downloadMock;
+  const user = userEvent.setup();
+
+  render(<FeatureDashboard/>);
+  await user.click(await screen.findByText('Feature 1'));
+  const panel = await screen.findByTestId('feature-detail-panel');
+  await user.click(within(panel).getByRole('button', {name: 'レポートを出力'}));
+
+  expect(await within(panel).findByText('レポートの出力に失敗しました。')).toBeInTheDocument();
+});

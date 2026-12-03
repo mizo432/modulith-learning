@@ -32,7 +32,7 @@ const STATUS_COLORS: Record<FeatureStatus, 'default' | 'primary' | 'success'> = 
 };
 
 /**
- * Featureダッシュボード画面（SCR-012、UC-BL-026、フィルタはUC-BL-027）。
+ * Featureダッシュボード画面（SCR-012、UC-BL-026、フィルタはUC-BL-027、レポート出力はUC-BL-029）。
  *
  * <p>開発進捗・価値の実現状況・提供準備状況は、1つの進捗率にまとめず区別して表示する（SCR-012の制約）。
  */
@@ -49,6 +49,7 @@ const FeatureDashboard: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<FeatureStatus | ''>('');
   const [updatedFrom, setUpdatedFrom] = useState('');
   const [updatedTo, setUpdatedTo] = useState('');
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const loadDashboard = (filter: FeatureDashboardFilter) => {
     if (!scrumTeamId || !actorEmployeeId) {
@@ -88,6 +89,28 @@ const FeatureDashboard: React.FC = () => {
       filter.updatedTo = updatedTo;
     }
     loadDashboard(filter);
+  };
+
+  const downloadReport = () => {
+    if (!selected || !actorEmployeeId) {
+      return;
+    }
+    const target = selected;
+    setReportError(null);
+    Promise.resolve()
+      .then(() => featureDashboardService.downloadProgressReport(target.featureId, actorEmployeeId))
+      .then(blob => {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `feature-progress-report-${target.featureId}.csv`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+      })
+      .catch(err => {
+        console.error('Failed to download feature progress report:', err);
+        setReportError('レポートの出力に失敗しました。');
+      });
   };
 
   const clearFilter = () => {
@@ -172,7 +195,12 @@ const FeatureDashboard: React.FC = () => {
             <Box sx={{display: 'flex', flexWrap: 'wrap', gap: 2}}>
               {dashboard.features.map(feature => (
                 <Box key={feature.featureId} sx={{width: {xs: '100%', md: '49%'}}}>
-                  <Card onClick={() => setSelected(feature)} sx={{cursor: 'pointer'}}>
+                  <Card
+                    onClick={() => {
+                      setSelected(feature);
+                      setReportError(null);
+                    }}
+                    sx={{cursor: 'pointer'}}>
                     <CardContent>
                       <Box
                         sx={{
@@ -239,6 +267,14 @@ const FeatureDashboard: React.FC = () => {
                 }>
                 Feature詳細を見る
               </Button>
+              <Button sx={{mt: 1, ml: 1}} variant="outlined" onClick={downloadReport}>
+                レポートを出力
+              </Button>
+              {reportError && (
+                <Alert severity="error" sx={{mt: 1}}>
+                  {reportError}
+                </Alert>
+              )}
             </Paper>
           )}
         </>

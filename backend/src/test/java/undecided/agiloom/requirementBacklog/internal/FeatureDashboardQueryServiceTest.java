@@ -6,8 +6,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -50,7 +52,9 @@ class FeatureDashboardQueryServiceTest {
           featureRepository,
           featureBacklogItemRepository,
           backlogItemRepository,
-          backlogItemRelationRepository);
+          backlogItemRelationRepository,
+          Clock.fixed(
+              NOW.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()));
 
   private void stubTeam() {
     ScrumTeamSubset subset =
@@ -502,5 +506,109 @@ class FeatureDashboardQueryServiceTest {
 
     assertThat(result.totalFeatureCount()).isEqualTo(0);
     assertThat(result.features()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("メンバーがFeatureの進捗レポートを生成したとき、基本情報・開発進捗・価値実現・提供準備・依存関係・リリース見通しを含むCSVとなる")
+  void generatesProgressReportCsv() {
+    stubTeam();
+    Feature feature = feature(100L, FeatureStatus.IN_PROGRESS);
+    when(featureRepository.findById(SnowflakeId.of(100L))).thenReturn(Optional.of(feature));
+    stubFeatureItems(
+        feature,
+        List.of(item(1000L, BacklogItemStatus.DONE), item(1001L, BacklogItemStatus.IN_PROGRESS)));
+
+    String report = service.generateProgressReport(SnowflakeId.of(100L), MEMBER);
+
+    assertThat(report).contains("Feature進捗レポート");
+    assertThat(report).contains("Feature名,Feature 100");
+    assertThat(report).contains("状態,進行中");
+    assertThat(report).contains("出力日時,2026-12-02T22:00");
+    assertThat(report).contains("開発進捗（Story総数）,2");
+    assertThat(report).contains("開発進捗（完了）,1");
+    assertThat(report).contains("開発進捗（進行中）,1");
+    assertThat(report).contains("開発進捗（未着手）,0");
+    assertThat(report).contains("価値の実現状況,実現中");
+    assertThat(report).contains("提供準備状況,準備中");
+    assertThat(report).contains("依存関係（総数）,0");
+    assertThat(report).contains("依存関係（未解決）,0");
+    assertThat(report).contains("リリース見通し,開発完了後に提供可能");
+  }
+
+  @Test
+  @DisplayName("Feature名にカンマと引用符が含まれるとき、CSVでは引用符で囲まれ引用符が二重化される")
+  void escapesCsvValues() {
+    stubTeam();
+    Feature feature =
+        Feature.builder()
+            .id(SnowflakeId.of(100L))
+            .name("Feature, \"100\"")
+            .status(FeatureStatus.PLANNED)
+            .scrumTeamId(TEAM_ID)
+            .createdAt(NOW)
+            .updatedAt(NOW)
+            .build();
+    when(featureRepository.findById(SnowflakeId.of(100L))).thenReturn(Optional.of(feature));
+    stubFeatureItems(feature, List.of());
+
+    String report = service.generateProgressReport(SnowflakeId.of(100L), MEMBER);
+
+    assertThat(report).contains("Feature名,\"Feature, \"\"100\"\"\"");
+  }
+
+  @Test
+  @DisplayName("全Storyが完了し未解決の依存がないとき、リリース見通しは提供可能となる")
+  void releaseOutlookReadyWhenAllStoriesDone() {
+    stubTeam();
+    Feature feature = feature(100L, FeatureStatus.IN_PROGRESS);
+    when(featureRepository.findById(SnowflakeId.of(100L))).thenReturn(Optional.of(feature));
+    stubFeatureItems(feature, List.of(item(1000L, BacklogItemStatus.DONE)));
+
+    String report = service.generateProgressReport(SnowflakeId.of(100L), MEMBER);
+
+    assertThat(report).contains("提供準備状況,提供準備完了");
+    assertThat(report).contains("リリース見通し,提供可能");
+  }
+
+  @Test
+  @DisplayName("全Storyが完了しても未解決の依存があるとき、リリース見通しは依存関係の解決後に提供可能となる")
+  void releaseOutlookBlockedByUnresolvedDependency() {
+    stubTeam();
+    Feature feature = feature(100L, FeatureStatus.IN_PROGRESS);
+    when(featureRepository.findById(SnowflakeId.of(100L))).thenReturn(Optional.of(feature));
+    BacklogItem doneItem = item(1000L, BacklogItemStatus.DONE);
+    BacklogItem targetItem = item(1001L, BacklogItemStatus.ACCEPTED);
+    when(featureBacklogItemRepository.findByFeatureId(feature.getId()))
+        .thenReturn(List.of(association(100L, 1000L)));
+    when(backlogItemRepository.findAllById(any())).thenReturn(List.of(doneItem, targetItem));
+    when(backlogItemRelationRepository.findBySourceItemId(doneItem.getId()))
+        .thenReturn(List.of(relation(9000L, 1000L, 1001L, BacklogItemRelationType.DEPENDENCY)));
+
+    String report = service.generateProgressReport(SnowflakeId.of(100L), MEMBER);
+
+    assertThat(report).contains("依存関係（総数）,1");
+    assertThat(report).contains("依存関係（未解決）,1");
+    assertThat(report).contains("提供準備状況,依存関係の解決待ち");
+    assertThat(report).contains("リリース見通し,依存関係の解決後に提供可能");
+  }
+
+  @Test
+  @DisplayName("権限のない従業員がFeatureの進捗レポートを生成したとき、権限例外が発生する")
+  void reportDeniedForOutsider() {
+    stubTeam();
+    Feature feature = feature(100L, FeatureStatus.IN_PROGRESS);
+    when(featureRepository.findById(SnowflakeId.of(100L))).thenReturn(Optional.of(feature));
+
+    assertThatThrownBy(() -> service.generateProgressReport(SnowflakeId.of(100L), OUTSIDER))
+        .isInstanceOf(BacklogItemPermissionDeniedException.class);
+  }
+
+  @Test
+  @DisplayName("存在しないFeatureの進捗レポートを生成したとき、IllegalArgumentExceptionが発生する")
+  void reportRejectedForUnknownFeature() {
+    when(featureRepository.findById(SnowflakeId.of(100L))).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.generateProgressReport(SnowflakeId.of(100L), MEMBER))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }
