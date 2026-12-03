@@ -64,6 +64,25 @@ class FeatureDashboardQueryService {
    */
   public FeatureDashboardData getDashboard(
       @NonNull SnowflakeId scrumTeamId, @NonNull SnowflakeId actorEmployeeId) {
+    return getDashboard(scrumTeamId, actorEmployeeId, FeatureDashboardFilter.none());
+  }
+
+  /**
+   * フィルタ条件付きでチームのFeatureダッシュボード集計を取得します（UC-BL-027）。
+   *
+   * <p>集計情報（総数・状態別カウント）は絞り込み後のFeature集合に対して計算する。
+   *
+   * @param scrumTeamId スクラムチームID
+   * @param actorEmployeeId 取得する従業員のID
+   * @param filter フィルタ条件
+   * @return ダッシュボード集計
+   * @throws IllegalArgumentException チームが存在しない場合、または期間の開始日が終了日より後の場合
+   * @throws BacklogItemPermissionDeniedException メンバーでもステークホルダーでもない場合
+   */
+  public FeatureDashboardData getDashboard(
+      @NonNull SnowflakeId scrumTeamId,
+      @NonNull SnowflakeId actorEmployeeId,
+      @NonNull FeatureDashboardFilter filter) {
     ScrumTeamSubset team =
         scrumTeamSubsetRepository
             .findById(scrumTeamId)
@@ -73,7 +92,15 @@ class FeatureDashboardQueryService {
       throw new BacklogItemPermissionDeniedException(
           "Only team members or stakeholders can view the feature dashboard");
     }
-    List<Feature> features = featureRepository.findByScrumTeamId(scrumTeamId);
+    if (filter.updatedFrom() != null
+        && filter.updatedTo() != null
+        && filter.updatedFrom().isAfter(filter.updatedTo())) {
+      throw new IllegalArgumentException("updatedFrom must not be after updatedTo");
+    }
+    List<Feature> features =
+        featureRepository.findByScrumTeamId(scrumTeamId).stream()
+            .filter(feature -> matches(feature, filter))
+            .toList();
     List<FeatureDashboardEntry> entries = features.stream().map(this::toEntry).toList();
     int planned = 0;
     int inProgress = 0;
@@ -89,19 +116,16 @@ class FeatureDashboardQueryService {
         scrumTeamId, features.size(), planned, inProgress, done, entries);
   }
 
-  /**
-   * フィルタ条件付きでチームのFeatureダッシュボード集計を取得します（UC-BL-027）。
-   *
-   * @param scrumTeamId スクラムチームID
-   * @param actorEmployeeId 取得する従業員のID
-   * @param filter フィルタ条件
-   * @return ダッシュボード集計
-   */
-  public FeatureDashboardData getDashboard(
-      @NonNull SnowflakeId scrumTeamId,
-      @NonNull SnowflakeId actorEmployeeId,
-      @NonNull FeatureDashboardFilter filter) {
-    return getDashboard(scrumTeamId, actorEmployeeId);
+  /** フィルタ条件にFeatureが一致するか判定します。期間は updatedAt の日付で判定し、境界日を含みます。 */
+  private boolean matches(Feature feature, FeatureDashboardFilter filter) {
+    if (filter.status() != null && feature.getStatus() != filter.status()) {
+      return false;
+    }
+    LocalDate updatedDate = feature.getUpdatedAt().toLocalDate();
+    if (filter.updatedFrom() != null && updatedDate.isBefore(filter.updatedFrom())) {
+      return false;
+    }
+    return filter.updatedTo() == null || !updatedDate.isAfter(filter.updatedTo());
   }
 
   private FeatureDashboardEntry toEntry(Feature feature) {
