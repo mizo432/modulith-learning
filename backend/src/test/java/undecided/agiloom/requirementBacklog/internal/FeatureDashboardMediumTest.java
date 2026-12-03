@@ -149,4 +149,21 @@ class FeatureDashboardMediumTest {
     assertThat(inProgress.totalFeatureCount()).isEqualTo(1);
     assertThat(inProgress.features().get(0).featureId()).isEqualTo(FEATURE_ID);
   }
+
+  @Test
+  @DisplayName("永続化したFeatureとStoryから進捗レポートを生成したとき、集計値がCSVに含まれる")
+  void generatesProgressReportFromPersistedData() {
+    String report = dashboardService.generateProgressReport(FEATURE_ID, PO_ID);
+
+    assertThat(report).contains("Feature名,ダッシュボード対象Feature");
+    assertThat(report).contains("状態,進行中");
+    assertThat(report).contains("開発進捗（Story総数）,2");
+    assertThat(report).contains("開発進捗（完了）,1");
+    assertThat(report).contains("開発進捗（進行中）,1");
+    assertThat(report).contains("価値の実現状況,実現中");
+    assertThat(report).contains("提供準備状況,準備中");
+    assertThat(report).contains("依存関係（総数）,1");
+    assertThat(report).contains("依存関係（未解決）,1");
+    assertThat(report).contains("リリース見通し,開発完了後に提供可能");
+  }
 }

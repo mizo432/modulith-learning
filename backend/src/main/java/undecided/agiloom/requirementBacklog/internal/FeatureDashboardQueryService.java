@@ -1,5 +1,6 @@
 package undecided.agiloom.requirementBacklog.internal;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -39,18 +40,21 @@ class FeatureDashboardQueryService {
   private final FeatureBacklogItemRepository featureBacklogItemRepository;
   private final BacklogItemRepository backlogItemRepository;
   private final BacklogItemRelationRepository backlogItemRelationRepository;
+  private final Clock clock;
 
   FeatureDashboardQueryService(
       @NonNull ScrumTeamSubsetRepository scrumTeamSubsetRepository,
       @NonNull FeatureRepository featureRepository,
       @NonNull FeatureBacklogItemRepository featureBacklogItemRepository,
       @NonNull BacklogItemRepository backlogItemRepository,
-      @NonNull BacklogItemRelationRepository backlogItemRelationRepository) {
+      @NonNull BacklogItemRelationRepository backlogItemRelationRepository,
+      @NonNull Clock clock) {
     this.scrumTeamSubsetRepository = scrumTeamSubsetRepository;
     this.featureRepository = featureRepository;
     this.featureBacklogItemRepository = featureBacklogItemRepository;
     this.backlogItemRepository = backlogItemRepository;
     this.backlogItemRelationRepository = backlogItemRelationRepository;
+    this.clock = clock;
   }
 
   /**
@@ -114,6 +118,18 @@ class FeatureDashboardQueryService {
     }
     return new FeatureDashboardData(
         scrumTeamId, features.size(), planned, inProgress, done, entries);
+  }
+
+  /**
+   * Featureの進捗レポート（CSV）を生成します（UC-BL-029）。
+   *
+   * @param featureId 対象FeatureのID
+   * @param actorEmployeeId 出力する従業員のID
+   * @return CSV形式のレポート
+   */
+  public String generateProgressReport(
+      @NonNull SnowflakeId featureId, @NonNull SnowflakeId actorEmployeeId) {
+    throw new UnsupportedOperationException("Not implemented yet");
   }
 
   /** フィルタ条件にFeatureが一致するか判定します。期間は updatedAt の日付で判定し、境界日を含みます。 */
