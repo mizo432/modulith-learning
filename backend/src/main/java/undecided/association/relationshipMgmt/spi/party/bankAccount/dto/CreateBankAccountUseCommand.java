@@ -1,6 +1,5 @@
-package undecided.association.relationshipMgmt.spi.party.bankAccount;
+package undecided.association.relationshipMgmt.spi.party.bankAccount.dto;
 
-import undecided.association.relationshipMgmt.spi.party.bankAccount.dto.CreateBankAccountUseDto;
 
 /**
  * 銀行口座と用途を同時に作成するためのコマンドインターフェースです。

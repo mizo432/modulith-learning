@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import undecided.association.relationshipMgmt.party.repository.ContactUseRepository;
 import undecided.association.relationshipMgmt.party.repository.PersonRepository;
 import undecided.association.relationshipMgmt.personRole.internal.repository.EmployeeRepository;
-import undecided.association.relationshipMgmt.personRole.spi.employee.CreateSimpleEmployeeCommand;
+import undecided.association.relationshipMgmt.personRole.spi.employee.dto.CreateSimpleEmployeeCommand;
 import undecided.association.relationshipMgmt.personRole.spi.employee.SimpleEmployee;
 import undecided.association.relationshipMgmt.personRole.spi.employee.dto.EmployeeDto;
 import undecided.association.relationshipMgmt.spi.party.contact.ContactUse;

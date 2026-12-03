@@ -9,7 +9,7 @@ import undecided.association.relationshipMgmt.party.repository.ContactUseReposit
 import undecided.association.relationshipMgmt.party.repository.PersonRepository;
 import undecided.association.relationshipMgmt.personRole.internal.repository.EmployeeRepository;
 import undecided.association.relationshipMgmt.personRole.spi.employee.SimpleEmployee;
-import undecided.association.relationshipMgmt.personRole.spi.employee.UpdateSimpleEmployeeCommand;
+import undecided.association.relationshipMgmt.personRole.spi.employee.dto.UpdateSimpleEmployeeCommand;
 import undecided.association.relationshipMgmt.personRole.spi.employee.dto.EmployeeDto;
 import undecided.association.relationshipMgmt.spi.party.contact.ContactUse;
 import undecided.association.relationshipMgmt.spi.party.contact.ContactUseType;

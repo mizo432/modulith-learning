@@ -1,6 +1,5 @@
-package undecided.association.relationshipMgmt.spi.party.bankAccount;
+package undecided.association.relationshipMgmt.spi.party.bankAccount.dto;
 
-import undecided.association.relationshipMgmt.spi.party.bankAccount.dto.BankAccountUseDto;
 
 /**
  * 銀行口座用途登録のコマンドインターフェースです。

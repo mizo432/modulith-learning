@@ -5,7 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.association.relationshipMgmt.party.repository.BankAccountUseRepository;
 import undecided.association.relationshipMgmt.spi.party.bankAccount.BankAccountUse;
-import undecided.association.relationshipMgmt.spi.party.bankAccount.UseBankAccountCommand;
+import undecided.association.relationshipMgmt.spi.party.bankAccount.dto.UseBankAccountCommand;
 import undecided.association.relationshipMgmt.spi.party.bankAccount.dto.BankAccountUseDto;
 
 /**

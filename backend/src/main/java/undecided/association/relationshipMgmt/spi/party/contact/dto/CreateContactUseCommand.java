@@ -1,6 +1,5 @@
-package undecided.association.relationshipMgmt.spi.party.contact;
+package undecided.association.relationshipMgmt.spi.party.contact.dto;
 
-import undecided.association.relationshipMgmt.spi.party.contact.dto.CreateContactUseDto;
 
 /**
  * 連絡先と用途を同時に作成するためのコマンドインターフェースです。
