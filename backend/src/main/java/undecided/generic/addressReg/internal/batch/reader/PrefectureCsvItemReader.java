@@ -35,10 +35,10 @@ public class PrefectureCsvItemReader implements ItemStreamReader<PrefectureCsvDt
   private static final String HEADER_ABOLITION_DATE_JP = "廃止日";
   private static final String HEADER_REMARKS_JP = "備考";
 
-  @Setter private @Nullable Resource resource;
+  @Setter private Resource resource;
 
-  private @Nullable ICsvBeanReader csvBeanReader;
-  private @Nullable String @Nullable [] nameMapping;
+  private ICsvBeanReader csvBeanReader;
+  private String[] nameMapping;
 
   public PrefectureCsvItemReader() {}
 
@@ -68,8 +68,8 @@ public class PrefectureCsvItemReader implements ItemStreamReader<PrefectureCsvDt
     }
   }
 
-  private @Nullable String[] resolveNameMapping(String[] headers) {
-    @Nullable String[] mapping = new String[headers.length];
+  private String[] resolveNameMapping(String[] headers) {
+    String[] mapping = new String[headers.length];
     for (int i = 0; i < headers.length; i++) {
       String h = headers[i] != null ? headers[i].trim() : "";
       if (HEADER_LG_CODE_JP.equals(h)

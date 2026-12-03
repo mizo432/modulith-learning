@@ -10,7 +10,6 @@ import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
-import org.jspecify.annotations.Nullable;
 
 /**
  * 市区町村情報を管理するエンティティクラス。
@@ -25,8 +24,6 @@ import org.jspecify.annotations.Nullable;
 @ToString
 @Entity
 @Table(schema = "undecided_ef", name = "cities", comment = "city table")
-// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
-@SuppressWarnings("NullAway")
 public class City {
 
   /**
@@ -67,7 +64,6 @@ public class City {
    */
   @Size(max = 24)
   @Column(name = "country_name", comment = "County name", length = 24)
-  @Nullable
   private String countryName;
 
   /**
@@ -77,7 +73,6 @@ public class City {
    */
   @Size(max = 50)
   @Column(name = "country_kana", comment = "County kana", length = 50)
-  @Nullable
   private String countryKana;
 
   /**
@@ -87,7 +82,6 @@ public class City {
    */
   @Size(max = 100)
   @Column(name = "country_roma", comment = "County romaji", length = 100)
-  @Nullable
   private String countryRoma;
 
   /**
@@ -97,7 +91,6 @@ public class City {
    */
   @Size(max = 24)
   @Column(name = "city_name", comment = "City name", length = 24)
-  @Nullable
   private String cityName;
 
   /**
@@ -107,7 +100,6 @@ public class City {
    */
   @Size(max = 50)
   @Column(name = "city_kana", comment = "City kana", length = 50)
-  @Nullable
   private String cityKana;
 
   /**
@@ -117,7 +109,6 @@ public class City {
    */
   @Size(max = 100)
   @Column(name = "city_roma", comment = "City romaji", length = 100)
-  @Nullable
   private String cityRoma;
 
   /**
@@ -127,7 +118,6 @@ public class City {
    */
   @Size(max = 24)
   @Column(name = "ward_name", comment = "Ward name", length = 24)
-  @Nullable
   private String wardName;
 
   /**
@@ -137,7 +127,6 @@ public class City {
    */
   @Size(max = 50)
   @Column(name = "ward_kana", comment = "Ward kana", length = 50)
-  @Nullable
   private String wardKana;
 
   /**
@@ -147,7 +136,6 @@ public class City {
    */
   @Size(max = 100)
   @Column(name = "ward_roma", comment = "Ward romaji", length = 100)
-  @Nullable
   private String wardRoma;
 
   /**
@@ -175,6 +163,5 @@ public class City {
    */
   @Size(max = 256)
   @Column(name = "remarks", comment = "Remarks", length = 256)
-  @Nullable
   private String remarks;
 }

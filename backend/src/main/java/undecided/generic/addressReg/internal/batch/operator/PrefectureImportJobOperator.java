@@ -2,7 +2,6 @@ package undecided.generic.addressReg.internal.batch.operator;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.Nullable;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.JobParameters;
@@ -27,7 +26,7 @@ public class PrefectureImportJobOperator {
    * @return ジョブ実行結果
    * @throws Exception ジョブ起動例外
    */
-  public JobExecution run(@Nullable String inputFile) throws Exception {
+  public JobExecution run(String inputFile) throws Exception {
     JobParametersBuilder builder =
         new JobParametersBuilder().addLong("timestamp", System.currentTimeMillis());
     if (inputFile != null && !inputFile.isBlank()) {
