@@ -2,12 +2,20 @@ import api from './api';
 
 export type FeedbackStatus = 'NEW' | 'CLASSIFIED' | 'HANDLED';
 
+export type FeedbackCategory =
+  | 'FEATURE_REQUEST'
+  | 'BUG_REPORT'
+  | 'IMPROVEMENT'
+  | 'QUESTION'
+  | 'OTHER';
+
 export interface Feedback {
   id: string;
   scrumTeamId: string;
   content: string;
   rating?: number | null;
   problemId?: string | null;
+  category?: FeedbackCategory | null;
   status: FeedbackStatus;
   handlingReason?: string | null;
   submitterEmployeeId: string;
@@ -20,6 +28,7 @@ export interface CreateFeedbackRequest {
   content: string;
   rating?: number;
   problemId?: string;
+  category?: FeedbackCategory;
   actorEmployeeId: string;
 }
 
@@ -27,6 +36,7 @@ export interface UpdateFeedbackRequest {
   actorEmployeeId: string;
   status: FeedbackStatus;
   handlingReason?: string;
+  category?: FeedbackCategory | null;
 }
 
 const feedbackService = {
