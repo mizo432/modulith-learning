@@ -9,12 +9,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "job_definition", schema = "job_management")
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 @Getter
 @Setter
 public class JobDefinition {
@@ -41,10 +44,10 @@ public class JobDefinition {
       @AttributeOverride(
           name = "value",
           column = @Column(name = "parameter_spec", length = 1000)))
-  private ParameterSpec parameterSpec;
+  private @Nullable ParameterSpec parameterSpec;
 
   @Embedded
-  private ExecutionConstraint executionConstraint;
+  private @Nullable ExecutionConstraint executionConstraint;
 
   @Column(name = "is_active", nullable = false)
   private Boolean isActive = true;
@@ -53,11 +56,11 @@ public class JobDefinition {
   private LocalDateTime createdAt;
 
   @Column(name = "updated_at")
-  private LocalDateTime updatedAt;
+  private @Nullable LocalDateTime updatedAt;
 
   @Column(name = "created_by", length = 50)
-  private String createdBy;
+  private @Nullable String createdBy;
 
   @Column(name = "updated_by", length = 50)
-  private String updatedBy;
+  private @Nullable String updatedBy;
 }

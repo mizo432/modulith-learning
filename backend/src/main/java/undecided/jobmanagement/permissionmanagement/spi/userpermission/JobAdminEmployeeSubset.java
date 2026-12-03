@@ -5,9 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -19,7 +17,6 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(schema = "job_management", name = "admin_employee_subsets")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class JobAdminEmployeeSubset {
 
   @Id
@@ -28,6 +25,10 @@ public class JobAdminEmployeeSubset {
 
   @Column(name = "updated_at", nullable = false)
   private LocalDateTime updatedAt;
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected JobAdminEmployeeSubset() {}
 
   public static JobAdminEmployeeSubset of(SnowflakeId employeeId, @NonNull LocalDateTime now) {
     JobAdminEmployeeSubset subset = new JobAdminEmployeeSubset();

@@ -29,8 +29,16 @@ public class RegisterJobDefinitionCommandService implements RegisterJobDefinitio
     JobDefinition jobDefinition = new JobDefinition();
     jobDefinition.setId(SnowflakeId.of(snowflakeIdGenerator.nextId()));
     jobDefinition.setJobCode(JobCode.of(jobDefinitionDTO.getJobCode()));
-    jobDefinition.setVersion(JobVersion.of(jobDefinitionDTO.getVersion()));
-    jobDefinition.setParameterSpec(ParameterSpec.of(jobDefinitionDTO.getParameterSpec()));
+    String version = jobDefinitionDTO.getVersion();
+    if (version == null) {
+      throw new IllegalArgumentException("JobVersion cannot be null");
+    }
+    jobDefinition.setVersion(JobVersion.of(version));
+    String parameterSpec = jobDefinitionDTO.getParameterSpec();
+    if (parameterSpec == null) {
+      throw new IllegalArgumentException("ParameterSpec cannot be null");
+    }
+    jobDefinition.setParameterSpec(ParameterSpec.of(parameterSpec));
     jobDefinition.setExecutionConstraint(
         ExecutionConstraint.of(
             jobDefinitionDTO.getMaxConcurrentExecutions(),

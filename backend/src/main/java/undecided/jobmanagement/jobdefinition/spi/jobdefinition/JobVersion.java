@@ -1,15 +1,16 @@
 package undecided.jobmanagement.jobdefinition.spi.jobdefinition;
 
 import jakarta.persistence.Embeddable;
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
 
 @Embeddable
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class JobVersion {
 
   public static final int MAX_LENGTH = 20;
   private String value;
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected JobVersion() {}
 
   public JobVersion(String value) {
     this.value = value;

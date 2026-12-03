@@ -11,12 +11,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "user_permission", schema = "job_management")
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 @Getter
 @Setter
 public class UserPermission {
@@ -32,10 +35,10 @@ public class UserPermission {
   private Role role;
 
   @Column(name = "company_code", length = 20)
-  private String companyCode;
+  private @Nullable String companyCode;
 
   @Column(name = "store_code", length = 20)
-  private String storeCode;
+  private @Nullable String storeCode;
 
   @Column(name = "is_active", nullable = false)
   private Boolean isActive = true;
@@ -44,5 +47,5 @@ public class UserPermission {
   private LocalDateTime createdAt;
 
   @Column(name = "created_by", length = 50)
-  private String createdBy;
+  private @Nullable String createdBy;
 }

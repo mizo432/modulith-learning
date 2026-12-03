@@ -1,15 +1,16 @@
 package undecided.jobmanagement.jobexecution.spi.jobexecution;
 
 import jakarta.persistence.Embeddable;
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
 
 @Embeddable
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ExecutionId {
 
   public static final int MAX_LENGTH = 50;
   private String value;
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected ExecutionId() {}
 
   public ExecutionId(String value) {
     this.value = value;
