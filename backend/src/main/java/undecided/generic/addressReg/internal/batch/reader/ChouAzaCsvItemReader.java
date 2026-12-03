@@ -79,10 +79,10 @@ public class ChouAzaCsvItemReader implements ItemStreamReader<ChouAzaCsvDto> {
   private static final String HEADER_ABOLITION_DATE_JP = "廃止日";
   private static final String HEADER_REMARKS_JP = "備考";
 
-  @Setter private Resource resource;
+  @Setter private @Nullable Resource resource;
 
-  private ICsvBeanReader csvBeanReader;
-  private String[] nameMapping;
+  private @Nullable ICsvBeanReader csvBeanReader;
+  private @Nullable String @Nullable [] nameMapping;
 
   public ChouAzaCsvItemReader() {}
 
@@ -112,8 +112,8 @@ public class ChouAzaCsvItemReader implements ItemStreamReader<ChouAzaCsvDto> {
     }
   }
 
-  private String[] resolveNameMapping(String[] headers) {
-    String[] mapping = new String[headers.length];
+  private @Nullable String[] resolveNameMapping(String[] headers) {
+    @Nullable String[] mapping = new String[headers.length];
     for (int i = 0; i < headers.length; i++) {
       String h = headers[i] != null ? headers[i].trim() : "";
       if (HEADER_LG_CODE_JP.equals(h)

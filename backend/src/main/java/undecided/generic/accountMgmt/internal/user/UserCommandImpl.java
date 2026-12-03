@@ -1,6 +1,7 @@
 package undecided.generic.accountMgmt.internal.user;
 
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -125,7 +126,7 @@ public class UserCommandImpl implements UserCommand {
   }
 
   /** パスワード変更リクエストDTOです。 */
-  public record PasswordChangeDto(String currentPassword, String newPassword) {}
+  public record PasswordChangeDto(@Nullable String currentPassword, String newPassword) {}
 
   /** ユーザーステータスDTOです。 */
   public record UserStatusDto(String username, boolean isFirstLogin) {}

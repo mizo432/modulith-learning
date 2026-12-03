@@ -24,9 +24,9 @@ public class BranchItemProcessor implements ItemProcessor<BranchCsvDto, Branch> 
   private final BranchRepository branchRepository;
 
   /** 最新のデータセットID（ジョブパラメータから注入） */
-  private String datasetId;
+  private @Nullable String datasetId;
 
-  public void setDatasetId(String datasetId) {
+  public void setDatasetId(@Nullable String datasetId) {
     this.datasetId = datasetId;
   }
 

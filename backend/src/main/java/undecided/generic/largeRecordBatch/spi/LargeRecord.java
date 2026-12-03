@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 大量レコード処理バッチサンプル用のエンティティクラス。
@@ -27,6 +28,8 @@ import lombok.ToString;
     name = "large_records",
     comment = "large record table for batch processing demo"
 )
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 public class LargeRecord {
 
   @Id
@@ -46,19 +49,24 @@ public class LargeRecord {
 
   @Size(max = 50)
   @Column(name = "category", comment = "Category", length = 50)
+  @Nullable
   private String category;
 
   @Size(max = 50)
   @Column(name = "sub_category", comment = "Sub category", length = 50)
+  @Nullable
   private String subCategory;
 
   @Column(name = "amount", comment = "Amount")
+  @Nullable
   private Long amount;
 
   @Column(name = "quantity", comment = "Quantity")
+  @Nullable
   private Integer quantity;
 
   @Size(max = 10)
   @Column(name = "status", comment = "Status (ACTIVE/INACTIVE)", length = 10)
+  @Nullable
   private String status;
 }

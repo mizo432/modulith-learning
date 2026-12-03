@@ -27,10 +27,10 @@ public class BranchCsvItemReader implements ItemStreamReader<BranchCsvDto> {
         "bankCode", "branchCode", "branchName", "branchHalfKana", "branchFullKana", "branchHiragana"
       };
 
-  @Setter private Resource resource;
+  @Setter private @Nullable Resource resource;
 
-  private ICsvBeanReader csvBeanReader;
-  private String[] nameMapping;
+  private @Nullable ICsvBeanReader csvBeanReader;
+  private @Nullable String @Nullable [] nameMapping;
 
   public BranchCsvItemReader() {}
 
@@ -60,8 +60,8 @@ public class BranchCsvItemReader implements ItemStreamReader<BranchCsvDto> {
     }
   }
 
-  private String[] resolveNameMapping(String[] headers) {
-    String[] mapping = new String[headers.length];
+  private @Nullable String[] resolveNameMapping(String[] headers) {
+    @Nullable String[] mapping = new String[headers.length];
     for (int i = 0; i < headers.length; i++) {
       String h = headers[i] != null ? headers[i].trim().toLowerCase() : "";
       if (h.contains("bank") && h.contains("code")) {

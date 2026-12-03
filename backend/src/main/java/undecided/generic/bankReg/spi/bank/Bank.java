@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 金融機関情報を管理するエンティティクラス。
@@ -21,6 +22,8 @@ import lombok.ToString;
 @ToString
 @Entity
 @Table(schema = "undecided_ef", name = "banks", comment = "bank table")
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 public class Bank {
 
   /**
@@ -45,26 +48,31 @@ public class Bank {
   /** 金融機関名の半角カナ表記。 */
   @Size(max = 256)
   @Column(name = "bank_half_kana", comment = "Bank name in half-width katakana", length = 256)
+  @Nullable
   private String bankHalfKana;
 
   /** 金融機関名の全角カナ表記。 */
   @Size(max = 256)
   @Column(name = "bank_full_kana", comment = "Bank name in full-width katakana", length = 256)
+  @Nullable
   private String bankFullKana;
 
   /** 金融機関名のひらがな表記。 */
   @Size(max = 256)
   @Column(name = "bank_full_hira", comment = "Bank name in hiragana", length = 256)
+  @Nullable
   private String bankFullHira;
 
   /** 業態コード。 */
   @Size(max = 8)
   @Column(name = "business_type_code", comment = "Business type code", length = 8)
+  @Nullable
   private String businessTypeCode;
 
   /** 業態名（例: "都市銀行"）。 */
   @Size(max = 64)
   @Column(name = "business_type", comment = "Business type", length = 64)
+  @Nullable
   private String businessType;
 
   /**

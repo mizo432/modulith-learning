@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 
 /**
  * バッチ基本構成サンプル用のエンティティクラス。
@@ -22,6 +23,8 @@ import lombok.ToString;
 @ToString
 @Entity
 @Table(schema = "undecided_ef", name = "sample_items", comment = "sample item table for batch demo")
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 public class SampleItem {
 
   @Id
@@ -41,8 +44,10 @@ public class SampleItem {
 
   @Size(max = 20)
   @Column(name = "category", comment = "Category", length = 20)
+  @Nullable
   private String category;
 
   @Column(name = "price", comment = "Price")
+  @Nullable
   private Long price;
 }

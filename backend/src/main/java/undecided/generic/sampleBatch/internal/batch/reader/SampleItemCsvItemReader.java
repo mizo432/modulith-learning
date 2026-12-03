@@ -35,10 +35,10 @@ public class SampleItemCsvItemReader implements ItemStreamReader<SampleItemCsvDt
   private static final String HEADER_CATEGORY_JP = "カテゴリ";
   private static final String HEADER_PRICE_JP = "価格";
 
-  @Setter private Resource resource;
+  @Setter private @Nullable Resource resource;
 
-  private ICsvBeanReader csvBeanReader;
-  private String[] nameMapping;
+  private @Nullable ICsvBeanReader csvBeanReader;
+  private @Nullable String @Nullable [] nameMapping;
 
   public SampleItemCsvItemReader() {}
 
@@ -69,8 +69,8 @@ public class SampleItemCsvItemReader implements ItemStreamReader<SampleItemCsvDt
     }
   }
 
-  private String[] resolveNameMapping(String[] headers) {
-    String[] mapping = new String[headers.length];
+  private @Nullable String[] resolveNameMapping(String[] headers) {
+    @Nullable String[] mapping = new String[headers.length];
     for (int i = 0; i < headers.length; i++) {
       String h = headers[i] != null ? headers[i].trim() : "";
       if ("itemCode".equalsIgnoreCase(h)

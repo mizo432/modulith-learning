@@ -63,7 +63,7 @@ public class PrefectureItemProcessor implements ItemProcessor<PrefectureCsvDto, 
     return prefecture;
   }
 
-  private LocalDate parseDate(String dateStr, LocalDate defaultDate) {
+  private LocalDate parseDate(@Nullable String dateStr, LocalDate defaultDate) {
     if (dateStr == null || dateStr.trim().isEmpty()) {
       return defaultDate;
     }

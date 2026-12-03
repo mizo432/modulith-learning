@@ -36,6 +36,8 @@ public class BankImportJobOperator {
   private final BankcodeJpProperties bankcodeJpProperties;
   private final BankMasterImportRepository bankMasterImportRepository;
 
+  // @Value で設定値（デフォルト値あり）から注入されるため、コンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   @Value("${batch.bank-import.zip-dir:#{systemProperties['java.io.tmpdir']}}")
   private String zipDir;
 
@@ -51,7 +53,7 @@ public class BankImportJobOperator {
    * @throws Exception ジョブ起動例外
    */
   public JobExecution run(
-      String zipFile,
+      @Nullable String zipFile,
       @Nullable String datasetId,
       @Nullable String publishedAt,
       @Nullable String zipSha256,
@@ -85,7 +87,7 @@ public class BankImportJobOperator {
    * @return ジョブ実行結果
    * @throws Exception ジョブ起動例外
    */
-  public JobExecution runFromApi() throws Exception {
+  public @Nullable JobExecution runFromApi() throws Exception {
     // 最新データセット情報を取得
     MasterExportDataset dataset = bankcodeJpClient.fetchLatest();
     log.info("Fetched latest dataset: {}", dataset.datasetId());
@@ -122,7 +124,7 @@ public class BankImportJobOperator {
    * @return ジョブ実行結果
    * @throws Exception ジョブ起動例外
    */
-  public JobExecution run() throws Exception {
+  public @Nullable JobExecution run() throws Exception {
     if (bankcodeJpProperties.hasApiKey()) {
       return runFromApi();
     } else {

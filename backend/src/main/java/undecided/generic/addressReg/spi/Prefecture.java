@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 都道府県情報を管理するエンティティクラス。
@@ -24,6 +25,8 @@ import lombok.ToString;
 @ToString
 @Entity
 @Table(schema = "undecided_ef", name = "prefectures", comment = "prefecture table")
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 public class Prefecture {
 
   /**
@@ -118,5 +121,6 @@ public class Prefecture {
    */
   @Size(max = 256)
   @Column(name = "remarks", comment = "Remarks", length = 256)
+  @Nullable
   private String remarks;
 }

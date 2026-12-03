@@ -2,6 +2,7 @@ package undecided.generic.documentMgmt.spi;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 帳票のファイル種別区分値。
@@ -61,7 +62,7 @@ public enum DocumentFileType {
    */
   public static String contentTypeOf(String extension) {
     String normalized = normalize(extension);
-    return fromExtension(normalized).contentTypesByExtension.get(normalized);
+    return Objects.requireNonNull(fromExtension(normalized).contentTypesByExtension.get(normalized));
   }
 
   private static String normalize(String extension) {

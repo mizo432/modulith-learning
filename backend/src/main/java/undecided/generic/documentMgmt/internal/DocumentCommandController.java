@@ -3,6 +3,7 @@ package undecided.generic.documentMgmt.internal;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.Objects;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -48,8 +49,8 @@ class DocumentCommandController {
     SnowflakeId documentId =
         uploadDocumentCommandService.execute(
             UploadDocumentCommand.builder()
-                .fileName(file.getOriginalFilename())
-                .contentType(file.getContentType())
+                .fileName(Objects.requireNonNull(file.getOriginalFilename()))
+                .contentType(Objects.requireNonNull(file.getContentType()))
                 .fileSize(file.getSize())
                 .content(inputStreamOf(file))
                 .uploaderEmployeeId(

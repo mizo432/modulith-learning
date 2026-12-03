@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 町字情報を管理するエンティティクラス。
@@ -24,6 +25,8 @@ import lombok.ToString;
 @ToString
 @Entity
 @Table(schema = "undecided_ef", name = "chou_aza", comment = "chou_aza table")
+// JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 public class ChouAza {
 
   /**
@@ -81,6 +84,7 @@ public class ChouAza {
    */
   @Size(max = 120)
   @Column(name = "oaza_cho_name", comment = "Oaza cho name", length = 120)
+  @Nullable
   private String oazaChoName;
 
   /**
@@ -90,6 +94,7 @@ public class ChouAza {
    */
   @Size(max = 240)
   @Column(name = "oaza_cho_kana", comment = "Oaza cho kana", length = 240)
+  @Nullable
   private String oazaChoKana;
 
   /**
@@ -99,6 +104,7 @@ public class ChouAza {
    */
   @Size(max = 180)
   @Column(name = "oaza_cho_roma", comment = "Oaza cho romaji", length = 180)
+  @Nullable
   private String oazaChoRoma;
 
   /**
@@ -108,6 +114,7 @@ public class ChouAza {
    */
   @Size(max = 32)
   @Column(name = "chome_name", comment = "Chome name", length = 32)
+  @Nullable
   private String chomeName;
 
   /**
@@ -117,6 +124,7 @@ public class ChouAza {
    */
   @Size(max = 50)
   @Column(name = "chome_kana", comment = "Chome kana", length = 50)
+  @Nullable
   private String chomeKana;
 
   /**
@@ -126,6 +134,7 @@ public class ChouAza {
    */
   @Size(max = 2)
   @Column(name = "chome_number", comment = "Chome number", length = 2)
+  @Nullable
   private String chomeNumber;
 
   /**
@@ -135,6 +144,7 @@ public class ChouAza {
    */
   @Size(max = 120)
   @Column(name = "koaza_name", comment = "Koaza name", length = 120)
+  @Nullable
   private String koazaName;
 
   /**
@@ -144,6 +154,7 @@ public class ChouAza {
    */
   @Size(max = 240)
   @Column(name = "koaza_kana", comment = "Koaza kana", length = 240)
+  @Nullable
   private String koazaKana;
 
   /**
@@ -153,6 +164,7 @@ public class ChouAza {
    */
   @Size(max = 180)
   @Column(name = "koaza_roma", comment = "Koaza romaji", length = 180)
+  @Nullable
   private String koazaRoma;
 
   /**
@@ -162,6 +174,7 @@ public class ChouAza {
    */
   @Size(max = 120)
   @Column(name = "machiaza_dist", comment = "Machiaza distinction code", length = 120)
+  @Nullable
   private String machiazaDist;
 
   /**
@@ -180,6 +193,7 @@ public class ChouAza {
    */
   @Size(max = 1)
   @Column(name = "rsdt_addr_mtd_code", comment = "Residential address method code", length = 1)
+  @Nullable
   private String rsdtAddrMtdCode;
 
   /**
@@ -198,6 +212,7 @@ public class ChouAza {
    */
   @Size(max = 1)
   @Column(name = "koaza_aka_code", comment = "Koaza alias code", length = 1)
+  @Nullable
   private String koazaAkaCode;
 
   /**
@@ -207,6 +222,7 @@ public class ChouAza {
    */
   @Size(max = 50)
   @Column(name = "oaza_cho_gsi_uncmn", comment = "Oaza cho GSI uncommon characters", length = 50)
+  @Nullable
   private String oazaChoGsiUncmn;
 
   /**
@@ -216,6 +232,7 @@ public class ChouAza {
    */
   @Size(max = 50)
   @Column(name = "koaza_gsi_uncmn", comment = "Koaza GSI uncommon characters", length = 50)
+  @Nullable
   private String koazaGsiUncmn;
 
   /**
@@ -243,6 +260,7 @@ public class ChouAza {
    */
   @Size(max = 2)
   @Column(name = "src_code", comment = "Source code", length = 2)
+  @Nullable
   private String srcCode;
 
   /**
@@ -270,6 +288,7 @@ public class ChouAza {
    */
   @Size(max = 256)
   @Column(name = "remarks", comment = "Remarks", length = 256)
+  @Nullable
   private String remarks;
 
 }
