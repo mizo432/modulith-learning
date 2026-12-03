@@ -2,6 +2,7 @@ package undecided.generic.addressReg.internal;
 
 import java.util.List;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
 import undecided.generic.addressReg.spi.City;
@@ -16,7 +17,7 @@ public interface CityRepository extends CrudRepository<City, Long> {
    * @param lgCode 法定コード (6桁)
    * @return 該当する市区町村エンティティ、存在しない場合は null
    */
-  City findByLgCode(@NonNull String lgCode);
+  @Nullable City findByLgCode(@NonNull String lgCode);
 
   /**
    * 都道府県IDで市区町村一覧を検索します。
