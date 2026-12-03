@@ -56,6 +56,15 @@ const featureDashboardService = {
     const response = await api.get('/v1/features/dashboard', {params});
     return response.data;
   },
+
+  /** Featureの進捗レポート（CSV）をダウンロードする（UC-BL-029）。 */
+  async downloadProgressReport(featureId: string, actorEmployeeId: string): Promise<Blob> {
+    const response = await api.get(`/v1/features/${featureId}/progress-report`, {
+      params: {actorEmployeeId},
+      responseType: 'blob',
+    });
+    return response.data as Blob;
+  },
 };
 
 export default featureDashboardService;
