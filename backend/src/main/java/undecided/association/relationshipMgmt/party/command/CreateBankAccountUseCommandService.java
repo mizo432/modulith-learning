@@ -10,7 +10,7 @@ import undecided.association.relationshipMgmt.spi.party.bankAccount.AccountType;
 import undecided.association.relationshipMgmt.spi.party.bankAccount.BankAccount;
 import undecided.association.relationshipMgmt.spi.party.bankAccount.BankAccountUse;
 import undecided.association.relationshipMgmt.spi.party.bankAccount.BankAccountUseType;
-import undecided.association.relationshipMgmt.spi.party.bankAccount.CreateBankAccountUseCommand;
+import undecided.association.relationshipMgmt.spi.party.bankAccount.dto.CreateBankAccountUseCommand;
 import undecided.association.relationshipMgmt.spi.party.bankAccount.dto.CreateBankAccountUseDto;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;

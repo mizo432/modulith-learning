@@ -1,6 +1,5 @@
-package undecided.association.relationshipMgmt.spi.party.phoneNumber;
+package undecided.association.relationshipMgmt.spi.party.phoneNumber.dto;
 
-import undecided.association.relationshipMgmt.spi.party.phoneNumber.dto.PhoneNumberDto;
 
 /**
  * 電話番号登録のコマンドインターフェースです。

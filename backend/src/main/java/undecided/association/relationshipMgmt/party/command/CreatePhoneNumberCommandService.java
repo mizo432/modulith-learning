@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.association.relationshipMgmt.party.repository.PhoneNumberRepository;
-import undecided.association.relationshipMgmt.spi.party.phoneNumber.CreatePhoneNumberCommand;
+import undecided.association.relationshipMgmt.spi.party.phoneNumber.dto.CreatePhoneNumberCommand;
 import undecided.association.relationshipMgmt.spi.party.phoneNumber.PhoneNumberEntity;
 import undecided.association.relationshipMgmt.spi.party.phoneNumber.PhoneNumberType;
 import undecided.association.relationshipMgmt.spi.party.phoneNumber.dto.PhoneNumberDto;

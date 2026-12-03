@@ -10,7 +10,7 @@ import undecided.association.relationshipMgmt.party.repository.OrgUnitRepository
 import undecided.association.relationshipMgmt.party.repository.PersonRepository;
 import undecided.association.relationshipMgmt.spi.party.contact.ContactUse;
 import undecided.association.relationshipMgmt.spi.party.contact.ContactUseType;
-import undecided.association.relationshipMgmt.spi.party.contact.CreateContactUseCommand;
+import undecided.association.relationshipMgmt.spi.party.contact.dto.CreateContactUseCommand;
 import undecided.association.relationshipMgmt.spi.party.contact.PhoneNo;
 import undecided.association.relationshipMgmt.spi.party.contact.dto.CreateContactUseDto;
 import undecided.supporting.snowflake.SnowflakeId;
