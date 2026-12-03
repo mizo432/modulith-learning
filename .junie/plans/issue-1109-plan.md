@@ -47,3 +47,10 @@
 
 - 分類による絞り込み・集計（本 Issue の範囲外）
 - FeedbackUpdated（EVT-BL-004）へのカテゴリ追加（属性一覧に無いため）
+
+## 実施結果（2026-12-03）
+
+- docs：VAR-BL-08 を追加し、属性一覧・UC-BL-004・EVT-BL-003 を統一した
+- バックエンド：FeedbackCategory 新設、Feedback へ category 追加、Flyway V20261203170000、登録・更新・応答へ反映
+- フロントエンド：登録・編集ダイアログに分類セレクト、一覧・詳細に分類表示を追加
+- 検証（実測）：バックエンド small 全体 2746 件・失敗 0・スキップ 1、medium FeedbackMediumTest 3 件・失敗 0、フロントエンド npmBuild 37 スイート 379 件（378 成功・1 スキップ）
