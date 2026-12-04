@@ -11,6 +11,7 @@ import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -19,6 +20,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -55,15 +57,23 @@ public class OAuth2AuthorizationServerConfig {
   private static final Duration REFRESH_TOKEN_TIME_TO_LIVE = Duration.ofDays(7);
 
   // REQ-00019: クライアントIDとクライアントシークレットは環境変数から読み込む
+  // @Value で Spring がリフレクション経由で設定するため、生成直後の未初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   @Value("${oauth2.client.id:frontend}")
   private String clientId;
 
+  // @Value で Spring がリフレクション経由で設定するため、生成直後の未初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   @Value("${oauth2.client.secret:}")
   private String clientSecret;
 
+  // @Value で Spring がリフレクション経由で設定するため、生成直後の未初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   @Value("${oauth2.client.redirect-uris:https://localhost:3000/callback,https://localhost:3000/login/oauth2/code}")
   private List<String> redirectUris;
 
+  // @Value で Spring がリフレクション経由で設定するため、生成直後の未初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   @Value("${oauth2.client.post-logout-redirect-uris:https://localhost:3000/}")
   private List<String> postLogoutRedirectUris;
 
@@ -225,11 +235,12 @@ public class OAuth2AuthorizationServerConfig {
     return context -> {
       if (context.getTokenType().getValue().equals("access_token")) {
         // ユーザー名を追加
-        context.getClaims().claim("user_name", context.getPrincipal().getName());
+        Authentication principal = Objects.requireNonNull(context.getPrincipal());
+        context.getClaims().claim("user_name", principal.getName());
 
         // ロール情報を authorities クレームに追加 (REQ-00003)
         List<String> roles =
-            context.getPrincipal().getAuthorities().stream()
+            principal.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .toList();
         context.getClaims().claim("authorities", roles);

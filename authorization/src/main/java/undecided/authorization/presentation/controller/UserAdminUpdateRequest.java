@@ -13,6 +13,8 @@ import undecided.authorization.domain.model.user.UserType;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+// Jackson が setter 経由で値を設定するため、生成直後の未初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 public class UserAdminUpdateRequest {
 
   /**

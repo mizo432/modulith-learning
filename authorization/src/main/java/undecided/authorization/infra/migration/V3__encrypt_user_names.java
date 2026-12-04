@@ -9,6 +9,7 @@ import org.flywaydb.core.api.migration.Context;
 import org.jasypt.encryption.StringEncryptor;
 import org.jasypt.encryption.pbe.PooledPBEStringEncryptor;
 import org.jasypt.encryption.pbe.config.SimpleStringPBEConfig;
+import org.jspecify.annotations.Nullable;
 
 /**
  * usersテーブルのfirst_nameとlast_nameカラムの既存データを暗号化するFlyway Javaマイグレーションです。
@@ -76,7 +77,7 @@ public class V3__encrypt_user_names extends BaseJavaMigration {
   /**
    * 平文データの場合は暗号化し、既に暗号化されている場合はnullを返します。
    */
-  private String encryptIfPlaintext(String value, StringEncryptor encryptor) {
+  private @Nullable String encryptIfPlaintext(@Nullable String value, StringEncryptor encryptor) {
     if (value == null || value.isEmpty()) {
       return null;
     }
@@ -91,7 +92,7 @@ public class V3__encrypt_user_names extends BaseJavaMigration {
     }
   }
 
-  private StringEncryptor createEncryptor() {
+  private @Nullable StringEncryptor createEncryptor() {
     String password = System.getenv(PASSWORD_ENV);
     if (password == null || password.isEmpty()) {
       password = System.getProperty(PASSWORD_PROPERTY, "");

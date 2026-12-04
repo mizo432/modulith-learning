@@ -3,6 +3,7 @@ package undecided.authorization.presentation.controller;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 認証レスポンスDTO
@@ -15,13 +16,13 @@ import lombok.NoArgsConstructor;
 public class AuthResponse {
 
   private boolean success;
-  private String username;
-  private String message;
+  private @Nullable String username;
+  private @Nullable String message;
   private boolean firstLogin;
 
   /**
    * 従業員ID（SnowflakeId）。JSONでは文字列として返す。
    * null可。EMPLOYEE以外や未設定の場合はnull。
    */
-  private String employeeId;
+  private @Nullable String employeeId;
 }
