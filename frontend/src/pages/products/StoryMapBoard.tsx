@@ -23,6 +23,7 @@ import storyMapService, {
   StoryMap,
   StoryMapActivityNode,
   StoryMapStatus,
+  StoryMapReleaseSliceNode,
   StoryMapTaskNode,
   StoryMapTree,
 } from '../../services/storyMapService';
@@ -50,7 +51,7 @@ const swapped = <T, >(items: T[], index: number, delta: number): T[] => {
 };
 
 /**
- * ユーザーストーリーマップ画面（SCR-007、UC-BL-023 第1段）。
+ * ユーザーストーリーマップ画面（SCR-007、UC-BL-023 第1段・第2段）。
  * Activity → Task → Story（バックログ項目への参照）のボードを表示し、
  * チームメンバーは追加・編集・削除・並べ替えができる。
  */
@@ -91,6 +92,13 @@ const StoryMapBoard: React.FC = () => {
 
   const [placeTaskId, setPlaceTaskId] = useState<string | null>(null);
   const [placeItemId, setPlaceItemId] = useState('');
+
+  const [sliceDialogOpen, setSliceDialogOpen] = useState(false);
+  const [sliceName, setSliceName] = useState('');
+  const [sliceDescription, setSliceDescription] = useState('');
+  const [editingSliceId, setEditingSliceId] = useState<string | null>(null);
+  const [assignItemBySlice, setAssignItemBySlice] = useState<Record<string, string>>({});
+  const [moveTargetByAssignment, setMoveTargetByAssignment] = useState<Record<string, string>>({});
 
   const canEdit =
     !!team &&
@@ -395,6 +403,92 @@ const StoryMapBoard: React.FC = () => {
     });
   };
 
+  const openAddSlice = () => {
+    setEditingSliceId(null);
+    setSliceName('');
+    setSliceDescription('');
+    setSliceDialogOpen(true);
+  };
+
+  const openEditSlice = (slice: StoryMapReleaseSliceNode) => {
+    setEditingSliceId(slice.id);
+    setSliceName(slice.name);
+    setSliceDescription(slice.description ?? '');
+    setSliceDialogOpen(true);
+  };
+
+  const submitSlice = async () => {
+    if (!tree) return;
+    await runMutation(async () => {
+      if (editingSliceId) {
+        await storyMapService.updateReleaseSlice(editingSliceId, {
+          name: sliceName,
+          description: sliceDescription || null,
+          actorEmployeeId: actor,
+        });
+      } else {
+        await storyMapService.addReleaseSlice(tree.id, {
+          name: sliceName,
+          description: sliceDescription || null,
+          actorEmployeeId: actor,
+        });
+      }
+      await reloadTree();
+      setSliceDialogOpen(false);
+    });
+  };
+
+  const deleteSlice = async (sliceId: string) => {
+    await runMutation(async () => {
+      await storyMapService.deleteReleaseSlice(sliceId, actor);
+      await reloadTree();
+    });
+  };
+
+  const moveSlice = async (index: number, delta: number) => {
+    if (!tree) return;
+    const reordered = swapped(tree.releaseSlices ?? [], index, delta);
+    await runMutation(async () => {
+      const updated = await storyMapService.reorderReleaseSlices(
+        tree.id,
+        reordered.map((slice) => slice.id),
+        actor,
+      );
+      setTree(updated);
+    });
+  };
+
+  const assignStoryToSlice = async (sliceId: string) => {
+    const backlogItemId = assignItemBySlice[sliceId];
+    if (!backlogItemId) return;
+    await runMutation(async () => {
+      const updated = await storyMapService.assignStoryToSlice(sliceId, backlogItemId, actor);
+      setTree(updated);
+      setAssignItemBySlice((prev) => ({...prev, [sliceId]: ''}));
+    });
+  };
+
+  const moveAssignmentToSlice = async (assignmentId: string, targetSliceId: string) => {
+    await runMutation(async () => {
+      const updated = await storyMapService.moveAssignment(assignmentId, targetSliceId, actor);
+      setTree(updated);
+    });
+  };
+
+  const removeAssignment = async (assignmentId: string) => {
+    await runMutation(async () => {
+      await storyMapService.removeAssignment(assignmentId, actor);
+      await reloadTree();
+    });
+  };
+
+  const placedStories = (tree?.activities ?? [])
+    .flatMap((activity) => activity.tasks.flatMap((task) => task.stories))
+    .filter(
+      (story, index, stories) =>
+        stories.findIndex((s) => s.backlogItemId === story.backlogItemId) === index,
+    );
+
   const allTasks = (tree?.activities ?? []).flatMap((activity) =>
     activity.tasks.map((task) => ({activity, task})),
   );
@@ -637,6 +731,144 @@ const StoryMapBoard: React.FC = () => {
           ))}
         </Box>
       )}
+      {tree && (
+        <Box sx={{mt: 3}}>
+          <Stack direction="row" alignItems="center" spacing={2} sx={{mb: 1}}>
+            <Typography variant="h6" sx={{flexGrow: 1}}>
+              Release Slice
+            </Typography>
+            {canEdit && (
+              <Button variant="outlined" onClick={openAddSlice}>
+                Sliceを追加
+              </Button>
+            )}
+          </Stack>
+          <Stack spacing={2}>
+            {(tree.releaseSlices ?? []).map((slice, sliceIndex) => (
+              <Paper key={slice.id} sx={{p: 2}} variant="outlined">
+                <Stack direction="row" alignItems="center" spacing={0.5}>
+                  <Typography variant="subtitle1" sx={{flexGrow: 1}}>
+                    {slice.name}
+                  </Typography>
+                  <Chip size="small" label={`Story ${slice.storyCount}件`} />
+                  <Chip size="small" label={`合計 ${slice.totalStoryPoints} pt`} />
+                  {canEdit && (
+                    <>
+                      <IconButton
+                        size="small"
+                        aria-label={`Slice ${slice.name} を上へ`}
+                        disabled={sliceIndex === 0}
+                        onClick={() => moveSlice(sliceIndex, -1)}
+                      >
+                        ↑
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        aria-label={`Slice ${slice.name} を下へ`}
+                        disabled={sliceIndex === (tree.releaseSlices ?? []).length - 1}
+                        onClick={() => moveSlice(sliceIndex, 1)}
+                      >
+                        ↓
+                      </IconButton>
+                      <Button size="small" onClick={() => openEditSlice(slice)}>
+                        編集
+                      </Button>
+                      <Button size="small" color="error" onClick={() => deleteSlice(slice.id)}>
+                        削除
+                      </Button>
+                    </>
+                  )}
+                </Stack>
+                {slice.description && (
+                  <Typography variant="body2" color="text.secondary">
+                    {slice.description}
+                  </Typography>
+                )}
+                <Stack spacing={1} sx={{mt: 1}}>
+                  {slice.stories.map((story) => (
+                    <Paper key={story.assignmentId} sx={{p: 1}}>
+                      <Typography variant="body2">{story.title}</Typography>
+                      <Stack direction="row" spacing={0.5} alignItems="center" sx={{mt: 0.5}}>
+                        <Chip size="small" label={story.statusLabel} />
+                        {story.storyPoint != null && (
+                          <Chip size="small" label={`SP ${story.storyPoint}`} />
+                        )}
+                      </Stack>
+                      {canEdit && (
+                        <Stack direction="row" spacing={0.5} alignItems="center" sx={{mt: 0.5}}>
+                          <FormControl size="small" sx={{minWidth: 160}}>
+                            <Select
+                              aria-label={`Story ${story.title} の移動先Slice`}
+                              value={moveTargetByAssignment[story.assignmentId] ?? slice.id}
+                              onChange={(e) => {
+                                setMoveTargetByAssignment((prev) => ({
+                                  ...prev,
+                                  [story.assignmentId]: e.target.value,
+                                }));
+                                moveAssignmentToSlice(story.assignmentId, e.target.value);
+                              }}
+                            >
+                              {(tree.releaseSlices ?? []).map((target) => (
+                                <MenuItem key={target.id} value={target.id}>
+                                  {target.name}
+                                </MenuItem>
+                              ))}
+                            </Select>
+                          </FormControl>
+                          <Button
+                            size="small"
+                            color="error"
+                            onClick={() => removeAssignment(story.assignmentId)}
+                          >
+                            割り当てを解除
+                          </Button>
+                        </Stack>
+                      )}
+                    </Paper>
+                  ))}
+                </Stack>
+                {canEdit && (
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{mt: 1}}>
+                    <FormControl size="small" sx={{minWidth: 220}}>
+                      <InputLabel id={`assign-story-${slice.id}-label`}>割り当てるStory</InputLabel>
+                      <Select
+                        labelId={`assign-story-${slice.id}-label`}
+                        label="割り当てるStory"
+                        value={assignItemBySlice[slice.id] ?? ''}
+                        onChange={(e) =>
+                          setAssignItemBySlice((prev) => ({...prev, [slice.id]: e.target.value}))
+                        }
+                      >
+                        {placedStories
+                          .filter(
+                            (story) =>
+                              !slice.stories.some((s) => s.backlogItemId === story.backlogItemId),
+                          )
+                          .map((story) => (
+                            <MenuItem key={story.backlogItemId} value={story.backlogItemId}>
+                              {story.title}
+                            </MenuItem>
+                          ))}
+                      </Select>
+                    </FormControl>
+                    <Button
+                      variant="outlined"
+                      onClick={() => assignStoryToSlice(slice.id)}
+                      disabled={!assignItemBySlice[slice.id]}
+                    >
+                      割り当て
+                    </Button>
+                  </Stack>
+                )}
+              </Paper>
+            ))}
+          </Stack>
+          {(tree.releaseSlices ?? []).length === 0 && (
+            <Typography color="text.secondary">Release Sliceがまだありません。</Typography>
+          )}
+        </Box>
+      )}
+
       {tree && tree.activities.length === 0 && (
         <Typography color="text.secondary">Activityがまだありません。</Typography>
       )}
@@ -791,6 +1023,34 @@ const StoryMapBoard: React.FC = () => {
         <DialogActions>
           <Button onClick={() => setTaskDialogOpen(false)}>キャンセル</Button>
           <Button variant="contained" onClick={submitTask} disabled={!taskName}>
+            保存
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={sliceDialogOpen} onClose={() => setSliceDialogOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>{editingSliceId ? 'Sliceを編集' : 'Sliceを追加'}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{mt: 1}}>
+            <TextField
+              label="Slice名"
+              value={sliceName}
+              onChange={(e) => setSliceName(e.target.value)}
+              fullWidth
+            />
+            <TextField
+              label="説明"
+              value={sliceDescription}
+              onChange={(e) => setSliceDescription(e.target.value)}
+              fullWidth
+              multiline
+              minRows={2}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setSliceDialogOpen(false)}>キャンセル</Button>
+          <Button variant="contained" onClick={submitSlice} disabled={!sliceName}>
             保存
           </Button>
         </DialogActions>

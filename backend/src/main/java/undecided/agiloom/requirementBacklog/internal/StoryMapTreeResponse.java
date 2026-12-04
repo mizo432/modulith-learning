@@ -29,6 +29,7 @@ class StoryMapTreeResponse {
   private LocalDateTime updatedAt;
   private List<String> personaIds;
   private List<ActivityNode> activities;
+  private List<ReleaseSliceNode> releaseSlices;
 
   @Data
   @Builder
@@ -70,5 +71,32 @@ class StoryMapTreeResponse {
     private String status;
     private String statusLabel;
     private int displayOrder;
+  }
+
+  @Data
+  @Builder
+  @NoArgsConstructor
+  @AllArgsConstructor
+  static class ReleaseSliceNode {
+    private String id;
+    private String name;
+    @Nullable private String description;
+    private int displayOrder;
+    private int storyCount;
+    private int totalStoryPoints;
+    private List<AssignedStoryNode> stories;
+  }
+
+  @Data
+  @Builder
+  @NoArgsConstructor
+  @AllArgsConstructor
+  static class AssignedStoryNode {
+    private String assignmentId;
+    private String backlogItemId;
+    private String title;
+    @Nullable private Integer storyPoint;
+    private String status;
+    private String statusLabel;
   }
 }

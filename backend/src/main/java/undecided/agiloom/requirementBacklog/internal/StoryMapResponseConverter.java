@@ -4,6 +4,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
 import undecided.agiloom.requirementBacklog.spi.StoryMapActivity;
+import undecided.agiloom.requirementBacklog.spi.StoryMapReleaseSlice;
 import undecided.agiloom.requirementBacklog.spi.StoryMapTask;
 
 /** Story Mapレスポンス変換（UC-BL-023 第1段）。 */
@@ -40,6 +41,53 @@ class StoryMapResponseConverter {
         .build();
   }
 
+  StoryMapReleaseSliceResponse toReleaseSliceResponse(StoryMapReleaseSlice slice) {
+    return StoryMapReleaseSliceResponse.builder()
+        .id(slice.getId())
+        .storyMapId(String.valueOf(slice.getStoryMapId()))
+        .name(slice.getName())
+        .description(slice.getDescription())
+        .displayOrder(slice.getDisplayOrder())
+        .createdAt(slice.getCreatedAt())
+        .updatedAt(slice.getUpdatedAt())
+        .build();
+  }
+
+  private StoryMapTreeResponse.AssignedStoryNode toAssignedStoryNode(
+      StoryMapTreeData.AssignedStoryNode storyNode) {
+    return StoryMapTreeResponse.AssignedStoryNode.builder()
+        .assignmentId(String.valueOf(storyNode.assignment().getId()))
+        .backlogItemId(String.valueOf(storyNode.assignment().getBacklogItemId()))
+        .title(storyNode.backlogItem().getTitle())
+        .storyPoint(storyNode.backlogItem().getStoryPoint())
+        .status(storyNode.backlogItem().getStatus().name())
+        .statusLabel(storyNode.backlogItem().getStatus().label())
+        .build();
+  }
+
+  private StoryMapTreeResponse.ReleaseSliceNode toReleaseSliceNode(
+      StoryMapTreeData.SliceNode sliceNode) {
+    List<StoryMapTreeResponse.AssignedStoryNode> stories =
+        sliceNode.stories().stream().map(this::toAssignedStoryNode).toList();
+    int totalStoryPoints =
+        sliceNode.stories().stream()
+            .mapToInt(
+                storyNode ->
+                    storyNode.backlogItem().getStoryPoint() == null
+                        ? 0
+                        : storyNode.backlogItem().getStoryPoint())
+            .sum();
+    return StoryMapTreeResponse.ReleaseSliceNode.builder()
+        .id(String.valueOf(sliceNode.slice().getId()))
+        .name(sliceNode.slice().getName())
+        .description(sliceNode.slice().getDescription())
+        .displayOrder(sliceNode.slice().getDisplayOrder())
+        .storyCount(stories.size())
+        .totalStoryPoints(totalStoryPoints)
+        .stories(stories)
+        .build();
+  }
+
   StoryMapTaskResponse toTaskResponse(StoryMapTask task) {
     return StoryMapTaskResponse.builder()
         .id(task.getId())
@@ -52,6 +100,18 @@ class StoryMapResponseConverter {
         .displayOrder(task.getDisplayOrder())
         .createdAt(task.getCreatedAt())
         .updatedAt(task.getUpdatedAt())
+        .build();
+  }
+
+  private StoryMapTreeResponse.StoryNode toStoryNode(StoryMapTreeData.StoryNode storyNode) {
+    return StoryMapTreeResponse.StoryNode.builder()
+        .placementId(String.valueOf(storyNode.placement().getId()))
+        .backlogItemId(String.valueOf(storyNode.placement().getBacklogItemId()))
+        .title(storyNode.backlogItem().getTitle())
+        .storyPoint(storyNode.backlogItem().getStoryPoint())
+        .status(storyNode.backlogItem().getStatus().name())
+        .statusLabel(storyNode.backlogItem().getStatus().label())
+        .displayOrder(storyNode.placement().getDisplayOrder())
         .build();
   }
 
@@ -82,43 +142,7 @@ class StoryMapResponseConverter {
                                             .displayOrder(taskNode.task().getDisplayOrder())
                                             .stories(
                                                 taskNode.stories().stream()
-                                                    .map(
-                                                        storyNode ->
-                                                            StoryMapTreeResponse.StoryNode
-                                                                .builder()
-                                                                .placementId(
-                                                                    String.valueOf(
-                                                                        storyNode
-                                                                            .placement()
-                                                                            .getId()))
-                                                                .backlogItemId(
-                                                                    String.valueOf(
-                                                                        storyNode
-                                                                            .placement()
-                                                                            .getBacklogItemId()))
-                                                                .title(
-                                                                    storyNode
-                                                                        .backlogItem()
-                                                                        .getTitle())
-                                                                .storyPoint(
-                                                                    storyNode
-                                                                        .backlogItem()
-                                                                        .getStoryPoint())
-                                                                .status(
-                                                                    storyNode
-                                                                        .backlogItem()
-                                                                        .getStatus()
-                                                                        .name())
-                                                                .statusLabel(
-                                                                    storyNode
-                                                                        .backlogItem()
-                                                                        .getStatus()
-                                                                        .label())
-                                                                .displayOrder(
-                                                                    storyNode
-                                                                        .placement()
-                                                                        .getDisplayOrder())
-                                                                .build())
+                                                    .map(this::toStoryNode)
                                                     .toList())
                                             .build())
                                 .toList())
@@ -140,6 +164,7 @@ class StoryMapResponseConverter {
         .personaIds(
             data.personas().stream().map(persona -> String.valueOf(persona.getPersonaId())).toList())
         .activities(activities)
+        .releaseSlices(data.releaseSlices().stream().map(this::toReleaseSliceNode).toList())
         .build();
   }
 }

@@ -53,6 +53,13 @@ jest.mock('../../services/storyMapService', () => ({
     reorderStories: jest.fn(),
     setPersona: jest.fn(),
     removePersona: jest.fn(),
+    addReleaseSlice: jest.fn(),
+    updateReleaseSlice: jest.fn(),
+    deleteReleaseSlice: jest.fn(),
+    reorderReleaseSlices: jest.fn(),
+    assignStoryToSlice: jest.fn(),
+    moveAssignment: jest.fn(),
+    removeAssignment: jest.fn(),
   },
 }));
 
@@ -185,6 +192,39 @@ const mockPersonas = [
     updatedAt: '2026-01-01T00:00:00',
   },
 ];
+
+const mockTreeWithSlices = {
+  ...mockTree,
+  releaseSlices: [
+    {
+      id: 'slice-1',
+      name: 'MVP',
+      description: '最初に出す範囲',
+      displayOrder: 0,
+      storyCount: 1,
+      totalStoryPoints: 3,
+      stories: [
+        {
+          assignmentId: 'assignment-1',
+          backlogItemId: 'item-1',
+          title: '検索フォームを表示する',
+          storyPoint: 3,
+          status: 'SUGGESTED',
+          statusLabel: '提案済み',
+        },
+      ],
+    },
+    {
+      id: 'slice-2',
+      name: '第2リリース',
+      description: null,
+      displayOrder: 1,
+      storyCount: 0,
+      totalStoryPoints: 0,
+      stories: [],
+    },
+  ],
+};
 
 const mockTreeWithPersona = {
   ...mockTree,
@@ -366,6 +406,76 @@ describe('StoryMapBoard Persona設定（UC-BL-023 Persona設定）', () => {
         'map-1',
         expect.objectContaining({name: '届ける', personaId: '101', actorEmployeeId: 'emp-1'}),
       ),
+    );
+  });
+});
+
+describe('StoryMapBoard Release Slice（UC-BL-023 第2段）', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (scrumTeamService.getScrumTeamById as jest.Mock).mockResolvedValue(mockTeam);
+    (backlogItemService.getBacklogItemsByTeam as jest.Mock).mockResolvedValue(mockItems);
+    (storyMapService.listStoryMaps as jest.Mock).mockResolvedValue([mockMap]);
+    (storyMapService.getStoryMapTree as jest.Mock).mockResolvedValue(mockTreeWithSlices);
+    (personaService.getPersonas as jest.Mock).mockResolvedValue(mockPersonas);
+  });
+
+  it('Sliceが表示されたとき、名称・Story数・ポイント合計が表示されること', async () => {
+    renderBoard();
+
+    expect(await screen.findByRole('heading', {name: 'MVP'})).toBeInTheDocument();
+    expect(screen.getByText('Story 1件')).toBeInTheDocument();
+    expect(screen.getByText('合計 3 pt')).toBeInTheDocument();
+    expect(screen.getByText('第2リリース')).toBeInTheDocument();
+    expect(screen.getByText('Story 0件')).toBeInTheDocument();
+    expect(screen.getAllByText('検索フォームを表示する')).toHaveLength(2);
+  });
+
+  it('Sliceを追加したとき、追加APIが呼ばれること', async () => {
+    const user = userEvent.setup();
+    (storyMapService.addReleaseSlice as jest.Mock).mockResolvedValue({id: 'slice-3'});
+    renderBoard();
+    await screen.findByText('Story 1件');
+
+    await user.click(screen.getByRole('button', {name: 'Sliceを追加'}));
+    await user.type(screen.getByLabelText('Slice名'), '第3リリース');
+    await user.click(screen.getByRole('button', {name: '保存'}));
+
+    await waitFor(() =>
+      expect(storyMapService.addReleaseSlice).toHaveBeenCalledWith(
+        'map-1',
+        expect.objectContaining({name: '第3リリース', actorEmployeeId: 'emp-1'}),
+      ),
+    );
+  });
+
+  it('配置済みStoryをSliceへ割り当てたとき、割り当てAPIが呼ばれること', async () => {
+    const user = userEvent.setup();
+    (storyMapService.assignStoryToSlice as jest.Mock).mockResolvedValue(mockTreeWithSlices);
+    renderBoard();
+    await screen.findByText('Story 1件');
+
+    const selects = screen.getAllByLabelText('割り当てるStory');
+    fireEvent.mouseDown(selects[1]);
+    await user.click(await screen.findByRole('option', {name: '検索フォームを表示する'}));
+    const assignButtons = screen.getAllByRole('button', {name: '割り当て'});
+    await user.click(assignButtons[1]);
+
+    await waitFor(() =>
+      expect(storyMapService.assignStoryToSlice).toHaveBeenCalledWith('slice-2', 'item-1', 'emp-1'),
+    );
+  });
+
+  it('割り当てを解除したとき、解除APIが呼ばれること', async () => {
+    const user = userEvent.setup();
+    (storyMapService.removeAssignment as jest.Mock).mockResolvedValue(undefined);
+    renderBoard();
+    await screen.findByText('Story 1件');
+
+    await user.click(screen.getByRole('button', {name: '割り当てを解除'}));
+
+    await waitFor(() =>
+      expect(storyMapService.removeAssignment).toHaveBeenCalledWith('assignment-1', 'emp-1'),
     );
   });
 });
