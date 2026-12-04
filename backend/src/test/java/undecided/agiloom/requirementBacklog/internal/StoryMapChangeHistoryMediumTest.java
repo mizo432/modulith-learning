@@ -17,7 +17,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.ModulithDemoApplication;
 import undecided.TestcontainersConfiguration;
-import undecided.agiloom.requirementBacklog.spi.BacklogItemPermissionDeniedException;
 import undecided.agiloom.requirementBacklog.spi.StoryMapChangeHistory;
 import undecided.agiloom.requirementBacklog.spi.StoryMapChangeType;
 import undecided.supporting.snowflake.SnowflakeId;
