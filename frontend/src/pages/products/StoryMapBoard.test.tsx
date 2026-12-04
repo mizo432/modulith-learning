@@ -36,6 +36,7 @@ jest.mock('../../services/storyMapService', () => ({
   default: {
     listStoryMaps: jest.fn(),
     getStoryMapTree: jest.fn(),
+    getChangeHistories: jest.fn(),
     createStoryMap: jest.fn(),
     updateStoryMap: jest.fn(),
     deleteStoryMap: jest.fn(),
@@ -231,6 +232,20 @@ const mockTreeWithPersona = {
   personaIds: ['101'],
   activities: [{...mockTree.activities[0], personaId: '101'}, mockTree.activities[1]],
 };
+
+const mockHistories = [
+  {
+    id: 'history-1',
+    changeType: 'CREATE',
+    changeTypeLabel: '作成',
+    targetEntity: 'ACTIVITY',
+    targetEntityLabel: 'Activity',
+    targetId: 'activity-1',
+    changeContent: 'Activity「探す」を作成',
+    changedById: '101',
+    changedAt: '2026-12-04T10:00:00',
+  },
+];
 
 const renderBoard = () =>
   render(
@@ -477,5 +492,28 @@ describe('StoryMapBoard Release Slice（UC-BL-023 第2段）', () => {
     await waitFor(() =>
       expect(storyMapService.removeAssignment).toHaveBeenCalledWith('assignment-1', 'emp-1'),
     );
+  });
+});
+
+describe('StoryMapBoard 変更履歴（UC-BL-023 第3段）', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (scrumTeamService.getScrumTeamById as jest.Mock).mockResolvedValue(mockTeam);
+    (backlogItemService.getBacklogItemsByTeam as jest.Mock).mockResolvedValue(mockItems);
+    (storyMapService.listStoryMaps as jest.Mock).mockResolvedValue([mockMap]);
+    (storyMapService.getStoryMapTree as jest.Mock).mockResolvedValue(mockTree);
+    (personaService.getPersonas as jest.Mock).mockResolvedValue(mockPersonas);
+    (storyMapService.getChangeHistories as jest.Mock).mockResolvedValue(mockHistories);
+  });
+
+  it('変更履歴ボタンから履歴ダイアログが表示されること', async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    expect(await screen.findByText('探す')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: '変更履歴'}));
+
+    expect(await screen.findByText('Activity「探す」を作成')).toBeInTheDocument();
+    expect(storyMapService.getChangeHistories).toHaveBeenCalledWith('map-1', 'emp-1');
   });
 });

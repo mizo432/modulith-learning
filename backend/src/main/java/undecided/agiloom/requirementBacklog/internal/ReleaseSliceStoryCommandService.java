@@ -16,6 +16,8 @@ import undecided.agiloom.requirementBacklog.spi.StoryMapReleaseSlice;
 import undecided.agiloom.requirementBacklog.spi.StoryMapStory;
 import undecided.agiloom.requirementBacklog.spi.StoryMapTask;
 import undecided.agiloom.requirementBacklog.spi.StoryMapUpdated;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeTarget;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeType;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;
 
@@ -37,6 +39,7 @@ class ReleaseSliceStoryCommandService {
   private final StoryMapActivityRepository storyMapActivityRepository;
   private final BacklogItemRepository backlogItemRepository;
   private final StoryMapSupport support;
+  private final StoryMapHistoryRecorder historyRecorder;
   private final SnowflakeIdGenerator snowflakeIdGenerator;
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
@@ -49,6 +52,7 @@ class ReleaseSliceStoryCommandService {
       @NonNull StoryMapActivityRepository storyMapActivityRepository,
       @NonNull BacklogItemRepository backlogItemRepository,
       @NonNull StoryMapSupport support,
+      @NonNull StoryMapHistoryRecorder historyRecorder,
       @NonNull SnowflakeIdGenerator snowflakeIdGenerator,
       @NonNull ApplicationEventPublisher eventPublisher,
       @NonNull Clock clock) {
@@ -59,6 +63,7 @@ class ReleaseSliceStoryCommandService {
     this.storyMapActivityRepository = storyMapActivityRepository;
     this.backlogItemRepository = backlogItemRepository;
     this.support = support;
+    this.historyRecorder = historyRecorder;
     this.snowflakeIdGenerator = snowflakeIdGenerator;
     this.eventPublisher = eventPublisher;
     this.clock = clock;
@@ -98,6 +103,13 @@ class ReleaseSliceStoryCommandService {
       }
       assignment.moveTo(slice.getId());
       releaseSliceStoryRepository.save(assignment);
+      historyRecorder.record(
+          storyMap.getId(),
+          StoryMapChangeType.UPDATE,
+          StoryMapChangeTarget.RELEASE_SLICE_STORY,
+          assignment.getId(),
+          "Story「" + item.getTitle() + "」をRelease Slice「" + slice.getName() + "」へ付け替え",
+          command.actorEmployeeId());
       support.touchMap(storyMap, command.actorEmployeeId(), now);
       publishUpdated(storyMap, command.actorEmployeeId(), now);
       return assignment.getId();
@@ -110,6 +122,13 @@ class ReleaseSliceStoryCommandService {
             .createdAt(now)
             .build();
     assignment = releaseSliceStoryRepository.save(assignment);
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.CREATE,
+        StoryMapChangeTarget.RELEASE_SLICE_STORY,
+        assignment.getId(),
+        "Story「" + item.getTitle() + "」をRelease Slice「" + slice.getName() + "」へ割り当て",
+        command.actorEmployeeId());
     support.touchMap(storyMap, command.actorEmployeeId(), now);
     publishUpdated(storyMap, command.actorEmployeeId(), now);
     return assignment.getId();
@@ -130,6 +149,13 @@ class ReleaseSliceStoryCommandService {
     }
     assignment.moveTo(targetSlice.getId());
     releaseSliceStoryRepository.save(assignment);
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.UPDATE,
+        StoryMapChangeTarget.RELEASE_SLICE_STORY,
+        assignment.getId(),
+        "割り当てをRelease Slice「" + targetSlice.getName() + "」へ移動",
+        command.actorEmployeeId());
     LocalDateTime now = LocalDateTime.now(clock);
     support.touchMap(storyMap, command.actorEmployeeId(), now);
     publishUpdated(storyMap, command.actorEmployeeId(), now);
@@ -141,6 +167,13 @@ class ReleaseSliceStoryCommandService {
     StoryMapReleaseSlice slice = requireSlice(assignment.getReleaseSliceId());
     StoryMap storyMap = support.requireMap(slice.getStoryMapId());
     support.requireEditor(storyMap, command.actorEmployeeId());
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.DELETE,
+        StoryMapChangeTarget.RELEASE_SLICE_STORY,
+        assignment.getId(),
+        "割り当てを解除",
+        command.actorEmployeeId());
     releaseSliceStoryRepository.delete(assignment);
     LocalDateTime now = LocalDateTime.now(clock);
     support.touchMap(storyMap, command.actorEmployeeId(), now);

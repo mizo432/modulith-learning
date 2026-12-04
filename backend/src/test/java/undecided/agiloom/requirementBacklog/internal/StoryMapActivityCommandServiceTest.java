@@ -49,6 +49,7 @@ class StoryMapActivityCommandServiceTest {
   @Mock private StoryMapTaskRepository storyMapTaskRepository;
   @Mock private StoryMapStoryRepository storyMapStoryRepository;
   @Mock private StoryMapSupport support;
+  @Mock private StoryMapHistoryRecorder historyRecorder;
   @Mock private SnowflakeIdGenerator snowflakeIdGenerator;
   @Mock private ApplicationEventPublisher eventPublisher;
 
@@ -75,6 +76,7 @@ class StoryMapActivityCommandServiceTest {
             storyMapTaskRepository,
             storyMapStoryRepository,
             support,
+            historyRecorder,
             snowflakeIdGenerator,
             eventPublisher,
             Clock.systemDefaultZone());

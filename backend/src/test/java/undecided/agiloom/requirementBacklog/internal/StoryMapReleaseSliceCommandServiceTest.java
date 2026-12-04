@@ -46,6 +46,7 @@ class StoryMapReleaseSliceCommandServiceTest {
   @Mock private StoryMapReleaseSliceRepository releaseSliceRepository;
   @Mock private ReleaseSliceStoryRepository releaseSliceStoryRepository;
   @Mock private StoryMapSupport support;
+  @Mock private StoryMapHistoryRecorder historyRecorder;
   @Mock private SnowflakeIdGenerator snowflakeIdGenerator;
   @Mock private ApplicationEventPublisher eventPublisher;
 
@@ -71,6 +72,7 @@ class StoryMapReleaseSliceCommandServiceTest {
             releaseSliceRepository,
             releaseSliceStoryRepository,
             support,
+            historyRecorder,
             snowflakeIdGenerator,
             eventPublisher,
             Clock.systemDefaultZone());

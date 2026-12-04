@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
 import undecided.agiloom.requirementBacklog.spi.StoryMapPersona;
 import undecided.agiloom.requirementBacklog.spi.StoryMapUpdated;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeTarget;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeType;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;
 
@@ -26,6 +28,7 @@ class StoryMapPersonaCommandService {
 
   private final StoryMapPersonaRepository storyMapPersonaRepository;
   private final StoryMapSupport support;
+  private final StoryMapHistoryRecorder historyRecorder;
   private final SnowflakeIdGenerator snowflakeIdGenerator;
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
@@ -33,11 +36,13 @@ class StoryMapPersonaCommandService {
   StoryMapPersonaCommandService(
       @NonNull StoryMapPersonaRepository storyMapPersonaRepository,
       @NonNull StoryMapSupport support,
+      @NonNull StoryMapHistoryRecorder historyRecorder,
       @NonNull SnowflakeIdGenerator snowflakeIdGenerator,
       @NonNull ApplicationEventPublisher eventPublisher,
       @NonNull Clock clock) {
     this.storyMapPersonaRepository = storyMapPersonaRepository;
     this.support = support;
+    this.historyRecorder = historyRecorder;
     this.snowflakeIdGenerator = snowflakeIdGenerator;
     this.eventPublisher = eventPublisher;
     this.clock = clock;
@@ -60,6 +65,13 @@ class StoryMapPersonaCommandService {
             .personaId(command.personaId())
             .createdAt(now)
             .build());
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.CREATE,
+        StoryMapChangeTarget.PERSONA,
+        command.personaId(),
+        "Personaを設定",
+        command.actorEmployeeId());
     support.touchMap(storyMap, command.actorEmployeeId(), now);
     publishUpdated(storyMap, command.actorEmployeeId(), now);
   }
@@ -76,6 +88,13 @@ class StoryMapPersonaCommandService {
                     new IllegalArgumentException(
                         "Persona is not set on the story map: " + command.personaId()));
     storyMapPersonaRepository.delete(link);
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.DELETE,
+        StoryMapChangeTarget.PERSONA,
+        command.personaId(),
+        "Personaを解除",
+        command.actorEmployeeId());
     LocalDateTime now = LocalDateTime.now(clock);
     support.touchMap(storyMap, command.actorEmployeeId(), now);
     publishUpdated(storyMap, command.actorEmployeeId(), now);

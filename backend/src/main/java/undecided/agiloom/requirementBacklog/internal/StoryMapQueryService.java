@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
 import undecided.agiloom.requirementBacklog.spi.ReleaseSliceStory;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeHistory;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
 import undecided.agiloom.requirementBacklog.spi.StoryMapReleaseSlice;
 import undecided.agiloom.requirementBacklog.spi.StoryMapActivity;
@@ -36,6 +37,7 @@ class StoryMapQueryService {
   private final StoryMapPersonaRepository storyMapPersonaRepository;
   private final StoryMapReleaseSliceRepository releaseSliceRepository;
   private final ReleaseSliceStoryRepository releaseSliceStoryRepository;
+  private final StoryMapChangeHistoryRepository changeHistoryRepository;
   private final BacklogItemRepository backlogItemRepository;
   private final StoryMapSupport support;
 
@@ -47,6 +49,7 @@ class StoryMapQueryService {
       @NonNull StoryMapPersonaRepository storyMapPersonaRepository,
       @NonNull StoryMapReleaseSliceRepository releaseSliceRepository,
       @NonNull ReleaseSliceStoryRepository releaseSliceStoryRepository,
+      @NonNull StoryMapChangeHistoryRepository changeHistoryRepository,
       @NonNull BacklogItemRepository backlogItemRepository,
       @NonNull StoryMapSupport support) {
     this.storyMapRepository = storyMapRepository;
@@ -56,8 +59,17 @@ class StoryMapQueryService {
     this.storyMapPersonaRepository = storyMapPersonaRepository;
     this.releaseSliceRepository = releaseSliceRepository;
     this.releaseSliceStoryRepository = releaseSliceStoryRepository;
+    this.changeHistoryRepository = changeHistoryRepository;
     this.backlogItemRepository = backlogItemRepository;
     this.support = support;
+  }
+
+  /** マップの変更履歴を変更日時の新しい順に取得します。参照権限が必要です。 */
+  public List<StoryMapChangeHistory> getChangeHistories(
+      @NonNull SnowflakeId storyMapId, @NonNull SnowflakeId actorEmployeeId) {
+    StoryMap storyMap = support.requireMap(storyMapId);
+    support.requireViewer(storyMap, actorEmployeeId);
+    return changeHistoryRepository.findByStoryMapIdOrderByChangedAtDescIdDesc(storyMapId);
   }
 
   /** チームのStory Map一覧を作成順で取得します。参照権限が必要です。 */

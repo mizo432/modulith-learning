@@ -14,6 +14,8 @@ import undecided.agiloom.requirementBacklog.spi.StoryMapReleaseSlice;
 import undecided.agiloom.requirementBacklog.spi.StoryMapStatus;
 import undecided.agiloom.requirementBacklog.spi.StoryMapTask;
 import undecided.agiloom.requirementBacklog.spi.StoryMapUpdated;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeTarget;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeType;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;
 
@@ -35,6 +37,7 @@ class StoryMapCommandService {
   private final StoryMapReleaseSliceRepository releaseSliceRepository;
   private final ReleaseSliceStoryRepository releaseSliceStoryRepository;
   private final StoryMapSupport support;
+  private final StoryMapHistoryRecorder historyRecorder;
   private final SnowflakeIdGenerator snowflakeIdGenerator;
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
@@ -48,6 +51,7 @@ class StoryMapCommandService {
       @NonNull StoryMapReleaseSliceRepository releaseSliceRepository,
       @NonNull ReleaseSliceStoryRepository releaseSliceStoryRepository,
       @NonNull StoryMapSupport support,
+      @NonNull StoryMapHistoryRecorder historyRecorder,
       @NonNull SnowflakeIdGenerator snowflakeIdGenerator,
       @NonNull ApplicationEventPublisher eventPublisher,
       @NonNull Clock clock) {
@@ -59,6 +63,7 @@ class StoryMapCommandService {
     this.releaseSliceRepository = releaseSliceRepository;
     this.releaseSliceStoryRepository = releaseSliceStoryRepository;
     this.support = support;
+    this.historyRecorder = historyRecorder;
     this.snowflakeIdGenerator = snowflakeIdGenerator;
     this.eventPublisher = eventPublisher;
     this.clock = clock;
@@ -87,6 +92,13 @@ class StoryMapCommandService {
             .updatedByEmployeeId(command.actorEmployeeId())
             .build();
     storyMap = storyMapRepository.save(storyMap);
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.CREATE,
+        StoryMapChangeTarget.STORY_MAP,
+        storyMap.getId(),
+        "Story Map「" + storyMap.getMapName() + "」を作成",
+        command.actorEmployeeId());
     publishUpdated(storyMap, command.actorEmployeeId(), now);
     return storyMap.getId();
   }
@@ -105,6 +117,13 @@ class StoryMapCommandService {
         command.actorEmployeeId(),
         now);
     storyMapRepository.save(storyMap);
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.UPDATE,
+        StoryMapChangeTarget.STORY_MAP,
+        storyMap.getId(),
+        "Story Map「" + storyMap.getMapName() + "」を更新",
+        command.actorEmployeeId());
     publishUpdated(storyMap, command.actorEmployeeId(), now);
   }
 
@@ -132,6 +151,7 @@ class StoryMapCommandService {
     releaseSliceRepository.deleteByStoryMapId(storyMap.getId());
     storyMapActivityRepository.deleteByStoryMapId(storyMap.getId());
     storyMapPersonaRepository.deleteByStoryMapId(storyMap.getId());
+    historyRecorder.deleteAllOfMap(storyMap.getId());
     storyMapRepository.delete(storyMap);
     publishUpdated(storyMap, command.actorEmployeeId(), LocalDateTime.now(clock));
   }
