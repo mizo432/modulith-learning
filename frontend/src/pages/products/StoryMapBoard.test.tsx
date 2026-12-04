@@ -514,6 +514,6 @@ describe('StoryMapBoard 変更履歴（UC-BL-023 第3段）', () => {
     await user.click(screen.getByRole('button', {name: '変更履歴'}));
 
     expect(await screen.findByText('Activity「探す」を作成')).toBeInTheDocument();
-    expect(storyMapService.getChangeHistories).toHaveBeenCalledWith('map-1', '101');
+    expect(storyMapService.getChangeHistories).toHaveBeenCalledWith('map-1', 'emp-1');
   });
 });
