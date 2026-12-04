@@ -17,6 +17,7 @@ class StoryMapResponse {
   private SnowflakeId id;
   private String scrumTeamId;
   private String productId;
+  @Nullable private String seriesId;
   private String mapName;
   @Nullable private String description;
   private String status;

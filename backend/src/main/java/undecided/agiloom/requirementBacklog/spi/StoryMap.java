@@ -25,8 +25,8 @@ import undecided.supporting.snowflake.SnowflakeId;
  * スクラムチーム単位で行うため、scrumTeamIdも保持します。productIdはモジュール内に
  * Productの射影がないため、作成時に受け取って保持します。
  *
- * <p>バージョン番号（mapVersion）は保持のみで、公開済みマップの再編集時の
- * バージョン管理は第4段（#1127）で扱います。
+ * <p>バージョン番号（mapVersion）と系列ID（seriesId）によるバージョン管理は
+ * 第4段（#1127）で扱います。
  *
  * <p>インスタンスは {@code @Builder} を使用して作成します。
  */
@@ -55,6 +55,10 @@ public class StoryMap {
   /** 対象プロダクトのID。他領域のエンティティは参照せず、IDのみを保持する。 */
   @Column(name = "product_id", nullable = false)
   protected SnowflakeId productId;
+
+  /** バージョン系列の識別子。複製されたマップは同じ系列IDを持ちます（第4段 #1127）。 */
+  @Column(name = "series_id", nullable = false)
+  protected SnowflakeId seriesId;
 
   /** マップ名（必須、最大200文字）。 */
   @Column(name = "map_name", nullable = false, length = MAP_NAME_MAX_LENGTH)
@@ -104,6 +108,7 @@ public class StoryMap {
       SnowflakeId id,
       SnowflakeId scrumTeamId,
       SnowflakeId productId,
+      @Nullable SnowflakeId seriesId,
       String mapName,
       @Nullable String description,
       SnowflakeId creatorEmployeeId,
@@ -116,6 +121,7 @@ public class StoryMap {
     storyMap.id = id;
     storyMap.scrumTeamId = scrumTeamId;
     storyMap.productId = productId;
+    storyMap.seriesId = seriesId != null ? seriesId : id;
     storyMap.mapName = mapName;
     storyMap.description = description;
     storyMap.creatorEmployeeId = creatorEmployeeId;
@@ -137,6 +143,16 @@ public class StoryMap {
     this.mapName = mapName;
     this.description = description;
     this.status = status;
+    this.updatedByEmployeeId = updatedByEmployeeId;
+    this.updatedAt = now;
+  }
+
+  /** マップを公開します。バージョン番号が未設定の場合は「1」を設定します（第4段 #1127）。 */
+  public void publish(@NonNull SnowflakeId updatedByEmployeeId, @NonNull LocalDateTime now) {
+    this.status = StoryMapStatus.PUBLISHED;
+    if (this.mapVersion == null) {
+      this.mapVersion = "1";
+    }
     this.updatedByEmployeeId = updatedByEmployeeId;
     this.updatedAt = now;
   }

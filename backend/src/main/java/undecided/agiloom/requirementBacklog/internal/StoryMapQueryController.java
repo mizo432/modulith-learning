@@ -36,6 +36,16 @@ class StoryMapQueryController {
         storyMapQueryService.getTree(idOf(storyMapId), idOf(actorEmployeeId)));
   }
 
+  @GetMapping("/story-maps/{storyMapId}/versions")
+  List<StoryMapResponse> listVersions(
+      @PathVariable String storyMapId, @RequestParam String actorEmployeeId) {
+    return storyMapQueryService
+        .getVersions(idOf(storyMapId), idOf(actorEmployeeId))
+        .stream()
+        .map(converter::toStoryMapResponse)
+        .toList();
+  }
+
   @GetMapping("/story-maps/{storyMapId}/change-histories")
   List<StoryMapChangeHistoryResponse> listChangeHistories(
       @PathVariable String storyMapId, @RequestParam String actorEmployeeId) {
