@@ -25,6 +25,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.hibernate.proxy.HibernateProxy;
+import org.jspecify.annotations.Nullable;
 import undecided.authorization.domain.model.role.Role;
 import undecided.authorization.infra.converter.EncryptedStringConverter;
 
@@ -74,15 +75,15 @@ public class User {
   @Column(name = "first_name")
   @Convert(converter = EncryptedStringConverter.class)
   @lombok.ToString.Exclude
-  private String firstName;
+  private @Nullable String firstName;
 
   @Column(name = "last_name")
   @Convert(converter = EncryptedStringConverter.class)
   @lombok.ToString.Exclude
-  private String lastName;
+  private @Nullable String lastName;
 
   @Column(name = "initials")
-  private String initials;
+  private @Nullable String initials;
 
   @Column(nullable = false)
   private boolean enabled;
@@ -91,10 +92,10 @@ public class User {
   private LocalDateTime createdAt;
 
   @Column(name = "updated_at")
-  private LocalDateTime updatedAt;
+  private @Nullable LocalDateTime updatedAt;
 
   @Column(name = "last_login_at")
-  private LocalDateTime lastLoginAt;
+  private @Nullable LocalDateTime lastLoginAt;
 
   @Column(name = "first_login", nullable = false)
   @Builder.Default
@@ -117,7 +118,7 @@ public class User {
    */
   @Column(name = "employee_id")
   @JsonIgnore
-  private Long employeeId;
+  private @Nullable Long employeeId;
 
   /**
    * 従業員IDを文字列として返す。
@@ -126,7 +127,7 @@ public class User {
    * @return 従業員IDの文字列表現（nullの場合はnull）
    */
   @JsonProperty("employeeId")
-  public String getEmployeeIdAsString() {
+  public @Nullable String getEmployeeIdAsString() {
     return employeeId != null ? String.valueOf(employeeId) : null;
   }
 
@@ -208,14 +209,14 @@ public class User {
         '}';
   }
 
-  private static String maskName(String name) {
+  private static @Nullable String maskName(@Nullable String name) {
     if (name == null || name.length() <= 1) {
       return name;
     }
     return name.charAt(0) + "*";
   }
 
-  private static String maskEmail(String email) {
+  private static @Nullable String maskEmail(@Nullable String email) {
     if (email == null || email.isEmpty()) {
       return email;
     }

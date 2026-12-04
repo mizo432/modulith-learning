@@ -1,5 +1,6 @@
 package undecided.authorization.useCase.service;
 
+import org.jspecify.annotations.Nullable;
 import undecided.authorization.domain.model.user.User;
 
 /**
@@ -16,7 +17,7 @@ public interface AuthenticationService {
    * @param password パスワード
    * @return 認証されたユーザー、認証に失敗した場合はnull
    */
-  User authenticate(String username, String password);
+  @Nullable User authenticate(String username, String password);
 
   /**
    * ユーザーのパスワードを変更します。

@@ -25,6 +25,8 @@ public class AuthorizationApplication {
    * アプリケーションの名前を示す変数。この値はSpringのプロパティファイルから取得される。 具体的には、`spring.application.name`プロパティに対応する。
    * この変数は、アプリケーションの初期化と終了時に使用されるログやその他の情報に利用される。
    */
+  // @Value で Spring がリフレクション経由で設定するため、生成直後の未初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   @Value("${spring.application.name}")
   private String applicationName;
 
@@ -33,6 +35,8 @@ public class AuthorizationApplication {
    * <p>
    * 具体的には`server.port`プロパティに対応します。サーバーが特定のポートで起動するように構成できます。
    */
+  // @Value で Spring がリフレクション経由で設定するため、生成直後の未初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   @Value("${server.port}")
   private String serverPort;
 

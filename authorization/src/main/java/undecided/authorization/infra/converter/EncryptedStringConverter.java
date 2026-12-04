@@ -26,6 +26,8 @@ import org.springframework.stereotype.Component;
 @Converter(autoApply = false)
 public class EncryptedStringConverter implements AttributeConverter<String, String> {
 
+  // @Autowired コンストラクタで設定されるため、宣言時点の未初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   private static StringEncryptor stringEncryptor;
 
   /**
@@ -45,7 +47,7 @@ public class EncryptedStringConverter implements AttributeConverter<String, Stri
    * @return 暗号化された {@code String}。属性が {@code null} または空の場合は {@code null}
    */
   @Override
-  public String convertToDatabaseColumn(@Nullable String attribute) {
+  public @Nullable String convertToDatabaseColumn(@Nullable String attribute) {
     if (attribute == null || attribute.isEmpty()) {
       return attribute;
     }
@@ -62,7 +64,7 @@ public class EncryptedStringConverter implements AttributeConverter<String, Stri
    * @return 復号化された {@code String}。データベースデータが {@code null} または空の場合は {@code null}
    */
   @Override
-  public String convertToEntityAttribute(@Nullable String dbData) {
+  public @Nullable String convertToEntityAttribute(@Nullable String dbData) {
     if (dbData == null || dbData.isEmpty()) {
       return dbData;
     }
