@@ -25,3 +25,16 @@
 - 対象範囲の全パッケージに @NullMarked（package-info）を付ける
 - `./gradlew :backend:compileJava` が NullAway エラーなしで通る
 - backend small テスト全体がパスする（既存の振る舞いを変えない）
+
+## 結果（2026-12-04）
+
+- package-info: 既存19件へ @NullMarked を追加、新規8件を作成（全27パッケージ）。例外なし（#1144 のような Hibernate 制約は発生しなかった）
+- NullAway エラー解消: 第1波101件 → 第3波101件 → 第4波18件 → 0件。主な対応は次のとおり
+  - エンティティ（BacklogItem／Feedback／StoryMap 系／Sprint 系ほか）: @Column の nullable と突き合わせフィールドへ @Nullable、Lombok の @NoArgsConstructor を理由コメント付き @SuppressWarnings の明示コンストラクタへ置換、手書き build() の引数もフィールドの null 契約に合わせた
+  - ScrumTeamChanged／FeedbackRegistered／BacklogItemEstimated／BusinessRuleRegistered／IssueUpdated の各イベント: 実際に null が渡るコンポーネントへ @Nullable
+  - レスポンス DTO・リクエスト DTO: null が入りうるフィールドへ @Nullable。リクエスト DTO は Jackson が setter で設定するためクラス単位の @SuppressWarnings で初期化検査を外した
+  - 呼び出し側: SnowflakeId.equals の引数に null が渡る箇所は Objects.equals へ、Map.get の結果とファイル名・営業日カウンタの引数は Objects.requireNonNull で受けた（いずれも従来の実行時挙動と同じ）
+- 検証（実測）
+  - :backend:compileJava 成功（NullAway エラー0件）
+  - backend small: 2746件／失敗0／エラー0／スキップ1
+  - medium（undecided.agiloom.*）: 146件／失敗0／エラー0／スキップ0
