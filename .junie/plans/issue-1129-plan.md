@@ -29,4 +29,8 @@
 
 ## 結果
 
-（完了時に記録する）
+- バックエンド: StoryMapChangeHistory（INF-BL-21）と StoryMapChangeType／StoryMapChangeTarget を追加し、全7コマンドサービスの変更操作から StoryMapHistoryRecorder で履歴を記録するようにした。参照 API（GET /story-maps/{storyMapId}/change-histories、参照権限・新しい順）と Flyway マイグレーション V20261204190000 を追加。マップ削除時は履歴もカスケード削除する
+- フロントエンド: SCR-007 に「変更履歴」ボタンと履歴ダイアログ（USM-06）を追加
+- 検証（実測）: バックエンド Small 2765件・失敗0・スキップ1／Medium は StoryMap 系 10件・失敗0（うち変更履歴3件）／フロントエンド 37スイート 384件（383成功・1スキップ）、npmBuild 成功
+- 所要時間: 約1時間50分（見込み約2時間30分）
+- PR は #1159（#1126）のブランチをベースにした積み重ね PR とする
