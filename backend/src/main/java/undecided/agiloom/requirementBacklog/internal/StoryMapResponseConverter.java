@@ -55,6 +55,18 @@ class StoryMapResponseConverter {
         .build();
   }
 
+  private StoryMapTreeResponse.StoryNode toStoryNode(StoryMapTreeData.StoryNode storyNode) {
+    return StoryMapTreeResponse.StoryNode.builder()
+        .placementId(String.valueOf(storyNode.placement().getId()))
+        .backlogItemId(String.valueOf(storyNode.placement().getBacklogItemId()))
+        .title(storyNode.backlogItem().getTitle())
+        .storyPoint(storyNode.backlogItem().getStoryPoint())
+        .status(storyNode.backlogItem().getStatus().name())
+        .statusLabel(storyNode.backlogItem().getStatus().label())
+        .displayOrder(storyNode.placement().getDisplayOrder())
+        .build();
+  }
+
   StoryMapTreeResponse toTreeResponse(StoryMapTreeData data) {
     StoryMap map = data.storyMap();
     List<StoryMapTreeResponse.ActivityNode> activities =
@@ -82,43 +94,7 @@ class StoryMapResponseConverter {
                                             .displayOrder(taskNode.task().getDisplayOrder())
                                             .stories(
                                                 taskNode.stories().stream()
-                                                    .map(
-                                                        storyNode ->
-                                                            StoryMapTreeResponse.StoryNode
-                                                                .builder()
-                                                                .placementId(
-                                                                    String.valueOf(
-                                                                        storyNode
-                                                                            .placement()
-                                                                            .getId()))
-                                                                .backlogItemId(
-                                                                    String.valueOf(
-                                                                        storyNode
-                                                                            .placement()
-                                                                            .getBacklogItemId()))
-                                                                .title(
-                                                                    storyNode
-                                                                        .backlogItem()
-                                                                        .getTitle())
-                                                                .storyPoint(
-                                                                    storyNode
-                                                                        .backlogItem()
-                                                                        .getStoryPoint())
-                                                                .status(
-                                                                    storyNode
-                                                                        .backlogItem()
-                                                                        .getStatus()
-                                                                        .name())
-                                                                .statusLabel(
-                                                                    storyNode
-                                                                        .backlogItem()
-                                                                        .getStatus()
-                                                                        .label())
-                                                                .displayOrder(
-                                                                    storyNode
-                                                                        .placement()
-                                                                        .getDisplayOrder())
-                                                                .build())
+                                                    .map(this::toStoryNode)
                                                     .toList())
                                             .build())
                                 .toList())

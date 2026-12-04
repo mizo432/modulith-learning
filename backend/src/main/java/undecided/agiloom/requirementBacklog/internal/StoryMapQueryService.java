@@ -1,6 +1,7 @@
 package undecided.agiloom.requirementBacklog.internal;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -74,7 +75,7 @@ class StoryMapQueryService {
         taskIds.isEmpty() ? List.of() : storyMapStoryRepository.findByTaskIdIn(taskIds);
     List<SnowflakeId> itemIds =
         placements.stream().map(StoryMapStory::getBacklogItemId).distinct().toList();
-    Map<SnowflakeId, BacklogItem> itemsById = new java.util.HashMap<>();
+    Map<SnowflakeId, BacklogItem> itemsById = new HashMap<>();
     if (!itemIds.isEmpty()) {
       backlogItemRepository.findAllById(itemIds).forEach(item -> itemsById.put(item.getId(), item));
     }
