@@ -9,9 +9,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.association.relationshipMgmt.spi.party.GovtAssignedId;
@@ -36,8 +34,11 @@ import com.github.mizo432.shared.value.datetime.ValidInterval;
 @Table(name = "OrgUnit", schema = SchemaRelationshipMgmt.NAME)
 @Entity
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OrgUnit extends Party {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected OrgUnit() {}
 
   /** 組織単位の正式名称。 */
   private OrgUnitName orgUnitName;
@@ -55,7 +56,7 @@ public class OrgUnit extends Party {
 
   /** 親組織単位のID（自己参照）。nullの場合は最上位の組織単位です。 */
   @Column(name = "parent_org_unit_id")
-  private SnowflakeId parentOrgUnitId;
+  private @Nullable SnowflakeId parentOrgUnitId;
 
   /** 組織単位の状態（ACTIVE, INACTIVEなど）。組織単位の稼働状態を示します。 */
   @Column(name = "status", nullable = false, length = 20)
@@ -69,7 +70,7 @@ public class OrgUnit extends Party {
   /** 上位組織（親組織単位）。読み取り専用で、親組織単位へのナビゲーションに使用されます。 */
   @ManyToOne
   @JoinColumn(name = "parent_org_unit_id", insertable = false, updatable = false)
-  private OrgUnit largers;
+  private @Nullable OrgUnit largers;
 
   /** 下位組織（子組織単位の一覧）。この組織単位に直属する子組織単位を保持します。 */
   @OneToMany

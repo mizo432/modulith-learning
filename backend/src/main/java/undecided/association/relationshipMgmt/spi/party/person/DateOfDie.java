@@ -18,7 +18,7 @@ import com.github.mizo432.shared.value.DateValue;
 @EqualsAndHashCode
 public class DateOfDie implements DateValue {
 
-  private final LocalDate value;
+  private final @Nullable LocalDate value;
 
   /** null の {@code LocalDate} を持つインスタンスを作成します。 */
   public DateOfDie() {
@@ -54,7 +54,7 @@ public class DateOfDie implements DateValue {
    * @return 死亡日。{@code null} の可能性があります。
    */
   @Override
-  public LocalDate value() {
+  public @Nullable LocalDate value() {
     return value;
   }
 
@@ -79,7 +79,7 @@ public class DateOfDie implements DateValue {
      * @return データベースに保存する {@code LocalDate}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public LocalDate convertToDatabaseColumn(DateOfDie attribute) {
+    public @Nullable LocalDate convertToDatabaseColumn(@Nullable DateOfDie attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

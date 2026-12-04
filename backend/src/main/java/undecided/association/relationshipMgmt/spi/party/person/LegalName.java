@@ -18,10 +18,10 @@ import com.github.mizo432.shared.value.StringCode;
 public class LegalName implements StringCode<LegalName> {
 
   /** 姓。 */
-  private final LastName lastName;
+  private final @Nullable LastName lastName;
 
   /** 名。 */
-  private final FirstName firstName;
+  private final @Nullable FirstName firstName;
 
   protected LegalName() {
     lastName = null;
@@ -70,7 +70,7 @@ public class LegalName implements StringCode<LegalName> {
    *
    * @return 姓の値オブジェクト
    */
-  public LastName lastName() {
+  public @Nullable LastName lastName() {
     return lastName;
   }
 
@@ -79,7 +79,7 @@ public class LegalName implements StringCode<LegalName> {
    *
    * @return 名の値オブジェクト
    */
-  public FirstName firstName() {
+  public @Nullable FirstName firstName() {
     return firstName;
   }
 
@@ -89,7 +89,7 @@ public class LegalName implements StringCode<LegalName> {
    * @return 法的名前の文字列（例: "田中 太郎"）
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     if (lastName == null && firstName == null) {
       return null;
     }
@@ -114,6 +114,7 @@ public class LegalName implements StringCode<LegalName> {
    * @return 法的名前の文字列（例: "田中 太郎"）
    */
   @Override
+  @SuppressWarnings("NullAway")
   public String toString() {
     return SensitiveDataMasker.maskName(value());
   }
@@ -129,7 +130,7 @@ public class LegalName implements StringCode<LegalName> {
      * @return データベースに保存する {@code String}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public String convertToDatabaseColumn(LegalName attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable LegalName attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

@@ -19,7 +19,7 @@ import com.github.mizo432.shared.value.DateValue;
 @EqualsAndHashCode
 public class DateOfBirth implements DateValue {
 
-  private final LocalDate value;
+  private final @Nullable LocalDate value;
 
   /** null の {@code LocalDate} を持つインスタンスを作成します。 */
   public DateOfBirth() {
@@ -55,7 +55,7 @@ public class DateOfBirth implements DateValue {
    * @return 生年月日。{@code null} の可能性があります。
    */
   @Override
-  public LocalDate value() {
+  public @Nullable LocalDate value() {
     return value;
   }
 
@@ -65,6 +65,7 @@ public class DateOfBirth implements DateValue {
    * @return 日付の文字列表現。{@code null} の場合は {@code "null"} 文字列を返します。
    */
   @Override
+  @SuppressWarnings("NullAway")
   public String toString() {
     return SensitiveDataMasker.maskDateOfBirth(value);
   }
@@ -80,7 +81,7 @@ public class DateOfBirth implements DateValue {
      * @return データベースに保存する {@code LocalDate}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public LocalDate convertToDatabaseColumn(DateOfBirth attribute) {
+    public @Nullable LocalDate convertToDatabaseColumn(@Nullable DateOfBirth attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

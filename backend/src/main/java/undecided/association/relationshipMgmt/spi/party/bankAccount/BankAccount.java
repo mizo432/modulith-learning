@@ -3,9 +3,7 @@ package undecided.association.relationshipMgmt.spi.party.bankAccount;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -23,8 +21,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Table(schema = SchemaRelationshipMgmt.NAME, name = "bank_accounts")
 @Entity
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BankAccount {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected BankAccount() {}
   /**
    * 銀行口座を一意に識別するためのID。
    *

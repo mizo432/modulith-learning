@@ -37,7 +37,7 @@ public class OrgStatus implements StringCode<OrgStatus> {
   /** 無効状態。 */
   public static final OrgStatus INACTIVE = new OrgStatus("INACTIVE");
 
-  private final String value;
+  private final @Nullable String value;
 
   protected OrgStatus() {
     value = null;
@@ -93,7 +93,7 @@ public class OrgStatus implements StringCode<OrgStatus> {
    * @return 組織の状態の文字列
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -128,7 +128,7 @@ public class OrgStatus implements StringCode<OrgStatus> {
      * @return データベースに保存する {@code String}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public String convertToDatabaseColumn(OrgStatus attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable OrgStatus attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

@@ -7,9 +7,7 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -34,8 +32,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Inheritance(strategy = InheritanceType.TABLE_PER_CLASS)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public abstract class Party {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Party() {}
 
   /** パーティの一意な識別子（Snowflake ID）。 */
   @Id
@@ -56,13 +57,13 @@ public abstract class Party {
 
   /** パーティの有効終了日。この日時までパーティが有効となります。nullの場合は現在も有効です。 */
   @Column(name = "valid_to")
-  protected LocalDateTime validTo;
+  protected @Nullable LocalDateTime validTo;
 
   /** 政府発行の識別子（例：マイナンバー、法人番号など）。外部システムとの連携に使用されます。 */
-  protected GovtAssignedId govtAssignedId;
+  protected @Nullable GovtAssignedId govtAssignedId;
 
   /** 検索用名称（全角文字）。パーティの検索や表示に使用されます。 */
-  protected SearchName searchName;
+  protected @Nullable SearchName searchName;
 
   /**
    * パーティの共通フィールドを初期化します。

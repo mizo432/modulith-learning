@@ -27,7 +27,7 @@ public class AccountNumber implements StringCode<AccountNumber> {
   /** 口座番号の最大桁数（日本の銀行口座番号は通常7桁）。 */
   public static final int MAX_LENGTH = 7;
 
-  private final String value;
+  private final @Nullable String value;
 
   protected AccountNumber() {
     value = null;
@@ -83,7 +83,7 @@ public class AccountNumber implements StringCode<AccountNumber> {
    * @return 口座番号の文字列
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -112,7 +112,7 @@ public class AccountNumber implements StringCode<AccountNumber> {
   public static class AccountNumberConverter implements AttributeConverter<AccountNumber, String> {
 
     @Override
-    public String convertToDatabaseColumn(AccountNumber attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable AccountNumber attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

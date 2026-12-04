@@ -5,9 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -19,8 +18,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(name = "affiliation", schema = SchemaRelationshipMgmt.NAME)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Affiliation {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Affiliation() {}
   @Id
   @Column(name = "affiliation_id")
   private SnowflakeId affiliationId;
@@ -35,7 +37,7 @@ public class Affiliation {
 
   /** 役職。 */
   @Column(name = "position", length = 50)
-  private String position;
+  private @Nullable String position;
 
   /** 主所属フラグ。 */
   @Column(name = "is_primary", nullable = false)
@@ -47,7 +49,7 @@ public class Affiliation {
 
   /** 有効終了日。 */
   @Column(name = "valid_to")
-  private LocalDateTime validTo;
+  private @Nullable LocalDateTime validTo;
 
   /**
    * 所属関係を作成します。

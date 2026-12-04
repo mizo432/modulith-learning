@@ -31,7 +31,7 @@ public class SearchName implements StringCode<SearchName> {
   public static final String REGEX =
       "^[\u3000-\u303F\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\uFF01-\uFF5E]+$";
 
-  private final String value;
+  private final @Nullable String value;
 
   protected SearchName() {
     value = null;
@@ -87,7 +87,7 @@ public class SearchName implements StringCode<SearchName> {
    * @return 検索用名称の文字列
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -116,7 +116,7 @@ public class SearchName implements StringCode<SearchName> {
   public static class SearchNameConverter implements AttributeConverter<SearchName, String> {
 
     @Override
-    public String convertToDatabaseColumn(SearchName attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable SearchName attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

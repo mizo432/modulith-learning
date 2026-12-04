@@ -1,15 +1,16 @@
 package undecided.association.relationshipMgmt.personRole.spi.employee;
 
 import jakarta.persistence.Embeddable;
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
 import com.github.mizo432.shared.common.precondition.ObjectPrecondition;
 import com.github.mizo432.shared.common.precondition.StringPrecondition;
 import com.github.mizo432.shared.common.primitive.Strings2;
 
 @Embeddable
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class EmployeeNo {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected EmployeeNo() {}
   public static final String REGEX = "^[0-9]{10}$";
   public static final int MAX_LENGTH = 10;
   private String value;

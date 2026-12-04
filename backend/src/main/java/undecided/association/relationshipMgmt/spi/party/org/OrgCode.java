@@ -31,7 +31,7 @@ public class OrgCode implements StringCode<OrgCode> {
   /** 組織コードの正規表現（英数字とアンダースコアのみ）。 */
   public static final String REGEX = "^[A-Za-z0-9_]+$";
 
-  private final String value;
+  private final @Nullable String value;
 
   protected OrgCode() {
     value = null;
@@ -87,7 +87,7 @@ public class OrgCode implements StringCode<OrgCode> {
    * @return 組織コードの文字列
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -122,7 +122,7 @@ public class OrgCode implements StringCode<OrgCode> {
      * @return データベースに保存する {@code String}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public String convertToDatabaseColumn(OrgCode attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable OrgCode attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

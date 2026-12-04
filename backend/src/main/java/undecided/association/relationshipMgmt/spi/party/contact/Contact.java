@@ -84,7 +84,7 @@ public class Contact extends ContactBase {
      * @return データベースに保存する {@code String}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public String convertToDatabaseColumn(Contact attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable Contact attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

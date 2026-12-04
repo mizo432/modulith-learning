@@ -70,7 +70,7 @@ public class PhoneNo extends ContactBase {
   public static class PhoneNoConverter implements AttributeConverter<PhoneNo, String> {
 
     @Override
-    public String convertToDatabaseColumn(PhoneNo attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable PhoneNo attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

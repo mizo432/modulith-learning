@@ -8,8 +8,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.AccessLevel;
+import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.spi.party.org.Org;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -29,8 +28,11 @@ import undecided.supporting.snowflake.SnowflakeId;
       @Index(name = "fk02_role_assignment_for_org", columnList = "org_id")
     })
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class RoleAssignmentForOrg {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected RoleAssignmentForOrg() {}
 
   /** ロール割り当ての一意な識別子。 */
   @Id
@@ -43,7 +45,7 @@ public class RoleAssignmentForOrg {
   /** ロールが割り当てられる組織。 */
   @ManyToOne
   @JoinColumn(name = "org_id")
-  protected Org org;
+  protected @Nullable Org org;
 
   /**
    * 組織のロール割り当てを新規作成します。
@@ -53,7 +55,7 @@ public class RoleAssignmentForOrg {
    * @param org 組織エンティティ
    * @return 新規作成されたRoleAssignmentForOrgインスタンス
    */
-  public static RoleAssignmentForOrg create(SnowflakeId roleAssignmentForOrgId, SnowflakeId roleId, Org org) {
+  public static RoleAssignmentForOrg create(SnowflakeId roleAssignmentForOrgId, SnowflakeId roleId, @Nullable Org org) {
     RoleAssignmentForOrg entity = new RoleAssignmentForOrg();
     entity.roleAssignmentForOrgId = roleAssignmentForOrgId;
     entity.roleId = roleId;

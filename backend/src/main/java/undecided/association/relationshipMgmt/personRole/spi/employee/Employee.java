@@ -7,9 +7,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
-import lombok.NoArgsConstructor;
-import lombok.AccessLevel;
 import com.github.mizo432.shared.converter.EncryptedStringConverter;
 
 /**
@@ -22,8 +21,11 @@ import com.github.mizo432.shared.converter.EncryptedStringConverter;
 @Entity(name = "TestEmployee")
 @Table(name = "employees")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Employee {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Employee() {}
 
   /** 従業員の一意な識別子。 */
   @Id
@@ -44,7 +46,7 @@ public class Employee {
   protected LocalDateTime validFrom;
 
   /** 従業員の有効終了日。この日時まで従業員が有効となります。nullの場合は現在も有効です。 */
-  protected LocalDateTime validTo;
+  protected @Nullable LocalDateTime validTo;
 
   /**
    * 従業員を新規作成します。
@@ -61,7 +63,7 @@ public class Employee {
       String lastName,
       String firstName,
       LocalDateTime validFrom,
-      LocalDateTime validTo
+      @Nullable LocalDateTime validTo
   ) {
     Employee employee = new Employee();
     employee.employeeId = employeeId;

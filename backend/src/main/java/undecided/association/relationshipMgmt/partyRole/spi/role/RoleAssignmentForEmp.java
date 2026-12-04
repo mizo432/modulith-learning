@@ -6,8 +6,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.AccessLevel;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -26,8 +24,11 @@ import undecided.supporting.snowflake.SnowflakeId;
       @Index(name = "fk02_role_assignment_for_emp", columnList = "employee_id")
     })
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class RoleAssignmentForEmp {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected RoleAssignmentForEmp() {}
 
   /** ロール割り当ての一意な識別子。 */
   @Id

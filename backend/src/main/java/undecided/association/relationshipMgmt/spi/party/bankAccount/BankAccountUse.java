@@ -4,9 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import com.github.mizo432.shared.value.datetime.WhenOccured;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -25,8 +23,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Table(schema = SchemaRelationshipMgmt.NAME, name = "bank_account_use")
 @Entity
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BankAccountUse {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected BankAccountUse() {}
   /**
    * 銀行口座用途を一意に識別するためのID。
    *

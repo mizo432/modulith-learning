@@ -1,15 +1,16 @@
 package undecided.association.relationshipMgmt.personRole.spi.employee;
 
 import jakarta.persistence.Embeddable;
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
 import com.github.mizo432.shared.common.precondition.ObjectPrecondition;
 import com.github.mizo432.shared.common.precondition.StringPrecondition;
 import com.github.mizo432.shared.common.primitive.Strings2;
 
 @Embeddable
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class FullName {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected FullName() {}
 
   /** 氏名(全角文字) */
   public static final String REGEX =

@@ -40,7 +40,7 @@ public class OrgTypeCode implements StringCode<OrgTypeCode> {
   /** 部署種類コード。 */
   public static final OrgTypeCode DEPARTMENT = new OrgTypeCode("DEPARTMENT");
 
-  private final String value;
+  private final @Nullable String value;
 
   protected OrgTypeCode() {
     value = null;
@@ -96,7 +96,7 @@ public class OrgTypeCode implements StringCode<OrgTypeCode> {
    * @return 組織種類コードの文字列
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -131,7 +131,7 @@ public class OrgTypeCode implements StringCode<OrgTypeCode> {
      * @return データベースに保存する {@code String}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public String convertToDatabaseColumn(OrgTypeCode attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable OrgTypeCode attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

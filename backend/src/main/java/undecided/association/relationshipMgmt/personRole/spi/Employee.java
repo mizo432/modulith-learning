@@ -6,9 +6,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -20,8 +19,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(name = "employee", schema = SchemaRelationshipMgmt.NAME)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Employee {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Employee() {}
   @Id
   @Column(name = "employee_id")
   private SnowflakeId employeeId;
@@ -44,19 +46,19 @@ public class Employee {
 
   /** 名(カナ)。 */
   @Column(name = "first_name_kana", length = 50)
-  private String firstNameKana;
+  private @Nullable String firstNameKana;
 
   /** 姓(カナ)。 */
   @Column(name = "last_name_kana", length = 50)
-  private String lastNameKana;
+  private @Nullable String lastNameKana;
 
   /** メールアドレス（一意制約）。 */
   @Column(name = "email", unique = true, length = 100)
-  private String email;
+  private @Nullable String email;
 
   /** 電話番号。 */
   @Column(name = "phone", length = 20)
-  private String phone;
+  private @Nullable String phone;
 
   /** 入社日。 */
   @Column(name = "hire_date", nullable = false)
@@ -64,7 +66,7 @@ public class Employee {
 
   /** 退社日。 */
   @Column(name = "resignation_date")
-  private LocalDate resignationDate;
+  private @Nullable LocalDate resignationDate;
 
   /** 状態（有効/無効）。 */
   @Column(name = "status", nullable = false, length = 20)
@@ -76,7 +78,7 @@ public class Employee {
 
   /** 有効終了日。 */
   @Column(name = "valid_to")
-  private LocalDateTime validTo;
+  private @Nullable LocalDateTime validTo;
 
   /**
    * 従業員を作成します。

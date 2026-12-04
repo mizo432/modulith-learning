@@ -70,7 +70,7 @@ public class EmailAddress extends ContactBase {
   public static class EmailAddressConverter implements AttributeConverter<EmailAddress, String> {
 
     @Override
-    public String convertToDatabaseColumn(EmailAddress attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable EmailAddress attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

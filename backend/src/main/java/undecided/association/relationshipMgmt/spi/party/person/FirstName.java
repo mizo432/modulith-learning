@@ -24,7 +24,7 @@ public class FirstName implements StringCode<FirstName> {
   /** 名の最大文字数。 */
   public static final int MAX_LENGTH = 50;
 
-  private final String value;
+  private final @Nullable String value;
 
   protected FirstName() {
     value = null;
@@ -76,7 +76,7 @@ public class FirstName implements StringCode<FirstName> {
    * @return 名の文字列
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -96,6 +96,7 @@ public class FirstName implements StringCode<FirstName> {
    * @return 名の文字列
    */
   @Override
+  @SuppressWarnings("NullAway")
   public String toString() {
     return SensitiveDataMasker.maskName(value);
   }
@@ -111,7 +112,7 @@ public class FirstName implements StringCode<FirstName> {
      * @return 暗号化された {@code String}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public String convertToDatabaseColumn(FirstName attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable FirstName attribute) {
       if (attribute == null) {
         return null;
       }

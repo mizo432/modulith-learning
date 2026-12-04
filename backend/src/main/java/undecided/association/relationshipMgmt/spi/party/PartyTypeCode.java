@@ -43,7 +43,7 @@ public class PartyTypeCode implements StringCode<PartyTypeCode> {
   /** ORG_UNIT種類コード。 */
   public static final PartyTypeCode ORG_UNIT = new PartyTypeCode("ORG_UNIT");
 
-  private final String value;
+  private final @Nullable String value;
 
   protected PartyTypeCode() {
     value = null;
@@ -99,7 +99,7 @@ public class PartyTypeCode implements StringCode<PartyTypeCode> {
    * @return パーティー種類コードの文字列
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -128,7 +128,7 @@ public class PartyTypeCode implements StringCode<PartyTypeCode> {
   public static class PartyTypeCodeConverter implements AttributeConverter<PartyTypeCode, String> {
 
     @Override
-    public String convertToDatabaseColumn(PartyTypeCode attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable PartyTypeCode attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

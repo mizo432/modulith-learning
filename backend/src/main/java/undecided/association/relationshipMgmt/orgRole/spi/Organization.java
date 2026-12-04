@@ -5,9 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -19,8 +18,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(name = "organization", schema = SchemaRelationshipMgmt.NAME)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Organization {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Organization() {}
   @Id
   @Column(name = "organization_id")
   private SnowflakeId organizationId;
@@ -43,7 +45,7 @@ public class Organization {
 
   /** 親組織ID（自己参照）。 */
   @Column(name = "parent_organization_id")
-  private SnowflakeId parentOrganizationId;
+  private @Nullable SnowflakeId parentOrganizationId;
 
   /** 状態（有効/無効）。 */
   @Column(name = "status", nullable = false, length = 20)
@@ -55,7 +57,7 @@ public class Organization {
 
   /** 有効終了日。 */
   @Column(name = "valid_to")
-  private LocalDateTime validTo;
+  private @Nullable LocalDateTime validTo;
 
   /**
    * 組織を作成します。
