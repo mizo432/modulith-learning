@@ -47,6 +47,7 @@ class StoryMapPersonaCommandServiceTest {
 
   @Mock private StoryMapPersonaRepository storyMapPersonaRepository;
   @Mock private StoryMapSupport support;
+  @Mock private StoryMapHistoryRecorder historyRecorder;
   @Mock private SnowflakeIdGenerator snowflakeIdGenerator;
   @Mock private ApplicationEventPublisher eventPublisher;
 
@@ -60,6 +61,7 @@ class StoryMapPersonaCommandServiceTest {
         new StoryMapPersonaCommandService(
             storyMapPersonaRepository,
             support,
+            historyRecorder,
             snowflakeIdGenerator,
             eventPublisher,
             Clock.systemDefaultZone());

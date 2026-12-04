@@ -22,6 +22,8 @@ import undecided.agiloom.requirementBacklog.spi.BacklogItemStatus;
 import undecided.agiloom.requirementBacklog.spi.ReleaseSliceStory;
 import undecided.agiloom.requirementBacklog.spi.StoryMapReleaseSlice;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeHistory;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeType;
 import undecided.agiloom.requirementBacklog.spi.StoryMapActivity;
 import undecided.agiloom.requirementBacklog.spi.StoryMapStatus;
 import undecided.agiloom.requirementBacklog.spi.StoryMapStory;
@@ -55,6 +57,7 @@ class StoryMapQueryServiceTest {
   @Mock private StoryMapReleaseSliceRepository releaseSliceRepository;
   @Mock private ReleaseSliceStoryRepository releaseSliceStoryRepository;
   @Mock private BacklogItemRepository backlogItemRepository;
+  @Mock private StoryMapChangeHistoryRepository changeHistoryRepository;
   @Mock private StoryMapSupport support;
 
   private StoryMapQueryService service;
@@ -71,6 +74,7 @@ class StoryMapQueryServiceTest {
             storyMapPersonaRepository,
             releaseSliceRepository,
             releaseSliceStoryRepository,
+            changeHistoryRepository,
             backlogItemRepository,
             support);
     map =
@@ -238,5 +242,27 @@ class StoryMapQueryServiceTest {
 
     assertThatThrownBy(() -> service.getTree(MAP_ID, OUTSIDER_ID))
         .isInstanceOf(BacklogItemPermissionDeniedException.class);
+  }
+
+  @Test
+  @DisplayName("変更履歴を変更日時の新しい順に取得できる")
+  void getChangeHistories() {
+    StoryMapChangeHistory history =
+        StoryMapChangeHistory.builder()
+            .id(SnowflakeId.of(9_001L))
+            .storyMapId(MAP_ID)
+            .changeType(StoryMapChangeType.CREATE)
+            .targetEntity("ACTIVITY")
+            .targetId(SnowflakeId.of(9_002L))
+            .changeContent("Activity「探す」を作成")
+            .changedById(PO_ID)
+            .changedAt(LocalDateTime.of(2026, 12, 4, 10, 0))
+            .build();
+    when(changeHistoryRepository.findByStoryMapIdOrderByChangedAtDescIdDesc(MAP_ID))
+        .thenReturn(List.of(history));
+
+    List<StoryMapChangeHistory> result = service.getChangeHistories(MAP_ID, PO_ID);
+
+    assertThat(result).containsExactly(history);
   }
 }
