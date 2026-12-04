@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import undecided.agiloom.requirementBacklog.spi.StoryMapStatus;
 import undecided.supporting.snowflake.SnowflakeId;
 
-/** Story Mapコマンドコントローラ（UC-BL-023 第1段）。作成・更新・削除・並べ替えを扱います。 */
+/** Story Mapコマンドコントローラ（UC-BL-023 第1段・第2段）。作成・更新・削除・並べ替えを扱います。 */
 @RestController
 @RequestMapping("/api/v1")
 class StoryMapCommandController {
@@ -25,6 +25,8 @@ class StoryMapCommandController {
   private final StoryMapTaskCommandService storyMapTaskCommandService;
   private final StoryMapStoryCommandService storyMapStoryCommandService;
   private final StoryMapPersonaCommandService storyMapPersonaCommandService;
+  private final StoryMapReleaseSliceCommandService storyMapReleaseSliceCommandService;
+  private final ReleaseSliceStoryCommandService releaseSliceStoryCommandService;
   private final StoryMapQueryService storyMapQueryService;
   private final StoryMapResponseConverter converter;
 
@@ -34,6 +36,8 @@ class StoryMapCommandController {
       StoryMapTaskCommandService storyMapTaskCommandService,
       StoryMapStoryCommandService storyMapStoryCommandService,
       StoryMapPersonaCommandService storyMapPersonaCommandService,
+      StoryMapReleaseSliceCommandService storyMapReleaseSliceCommandService,
+      ReleaseSliceStoryCommandService releaseSliceStoryCommandService,
       StoryMapQueryService storyMapQueryService,
       StoryMapResponseConverter converter) {
     this.storyMapCommandService = storyMapCommandService;
@@ -41,6 +45,8 @@ class StoryMapCommandController {
     this.storyMapTaskCommandService = storyMapTaskCommandService;
     this.storyMapStoryCommandService = storyMapStoryCommandService;
     this.storyMapPersonaCommandService = storyMapPersonaCommandService;
+    this.storyMapReleaseSliceCommandService = storyMapReleaseSliceCommandService;
+    this.releaseSliceStoryCommandService = releaseSliceStoryCommandService;
     this.storyMapQueryService = storyMapQueryService;
     this.converter = converter;
   }
@@ -249,6 +255,98 @@ class StoryMapCommandController {
             .actorEmployeeId(actor)
             .build());
     return ResponseEntity.ok(converter.toTreeResponse(storyMapQueryService.getTreeByTaskId(idOf(taskId), actor)));
+  }
+
+  @PostMapping("/story-maps/{storyMapId}/release-slices")
+  ResponseEntity<StoryMapReleaseSliceResponse> addReleaseSlice(
+      @PathVariable String storyMapId, @Valid @RequestBody AddStoryMapReleaseSliceRequest request) {
+    SnowflakeId sliceId =
+        storyMapReleaseSliceCommandService.execute(
+            AddStoryMapReleaseSliceCommand.builder()
+                .storyMapId(idOf(storyMapId))
+                .name(request.getName())
+                .description(request.getDescription())
+                .actorEmployeeId(idOf(request.getActorEmployeeId()))
+                .build());
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(converter.toReleaseSliceResponse(storyMapQueryService.findReleaseSliceById(sliceId)));
+  }
+
+  @PutMapping("/story-map-release-slices/{sliceId}")
+  ResponseEntity<StoryMapReleaseSliceResponse> updateReleaseSlice(
+      @PathVariable String sliceId, @Valid @RequestBody UpdateStoryMapReleaseSliceRequest request) {
+    storyMapReleaseSliceCommandService.execute(
+        UpdateStoryMapReleaseSliceCommand.builder()
+            .sliceId(idOf(sliceId))
+            .name(request.getName())
+            .description(request.getDescription())
+            .actorEmployeeId(idOf(request.getActorEmployeeId()))
+            .build());
+    return ResponseEntity.ok(
+        converter.toReleaseSliceResponse(storyMapQueryService.findReleaseSliceById(idOf(sliceId))));
+  }
+
+  @DeleteMapping("/story-map-release-slices/{sliceId}")
+  ResponseEntity<Void> deleteReleaseSlice(
+      @PathVariable String sliceId, @Valid @RequestBody DeleteStoryMapReleaseSliceRequest request) {
+    storyMapReleaseSliceCommandService.execute(
+        DeleteStoryMapReleaseSliceCommand.builder()
+            .sliceId(idOf(sliceId))
+            .actorEmployeeId(idOf(request.getActorEmployeeId()))
+            .build());
+    return ResponseEntity.noContent().build();
+  }
+
+  @PostMapping("/story-maps/{storyMapId}/release-slices/reorder")
+  ResponseEntity<StoryMapTreeResponse> reorderReleaseSlices(
+      @PathVariable String storyMapId, @Valid @RequestBody StoryMapReorderRequest request) {
+    SnowflakeId actor = idOf(request.getActorEmployeeId());
+    storyMapReleaseSliceCommandService.execute(
+        ReorderStoryMapReleaseSlicesCommand.builder()
+            .storyMapId(idOf(storyMapId))
+            .sliceIds(idList(request.getOrderedIds()))
+            .actorEmployeeId(actor)
+            .build());
+    return ResponseEntity.ok(converter.toTreeResponse(storyMapQueryService.getTree(idOf(storyMapId), actor)));
+  }
+
+  @PostMapping("/story-map-release-slices/{sliceId}/stories")
+  ResponseEntity<StoryMapTreeResponse> assignStoryToSlice(
+      @PathVariable String sliceId, @Valid @RequestBody AssignReleaseSliceStoryRequest request) {
+    SnowflakeId actor = idOf(request.getActorEmployeeId());
+    releaseSliceStoryCommandService.execute(
+        AssignReleaseSliceStoryCommand.builder()
+            .sliceId(idOf(sliceId))
+            .backlogItemId(idOf(request.getBacklogItemId()))
+            .actorEmployeeId(actor)
+            .build());
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(converter.toTreeResponse(storyMapQueryService.getTreeBySliceId(idOf(sliceId), actor)));
+  }
+
+  @PutMapping("/release-slice-stories/{assignmentId}")
+  ResponseEntity<StoryMapTreeResponse> moveAssignment(
+      @PathVariable String assignmentId, @Valid @RequestBody MoveReleaseSliceStoryRequest request) {
+    SnowflakeId actor = idOf(request.getActorEmployeeId());
+    releaseSliceStoryCommandService.execute(
+        MoveReleaseSliceStoryCommand.builder()
+            .assignmentId(idOf(assignmentId))
+            .targetSliceId(idOf(request.getReleaseSliceId()))
+            .actorEmployeeId(actor)
+            .build());
+    return ResponseEntity.ok(
+        converter.toTreeResponse(storyMapQueryService.getTreeByAssignmentId(idOf(assignmentId), actor)));
+  }
+
+  @DeleteMapping("/release-slice-stories/{assignmentId}")
+  ResponseEntity<Void> removeAssignment(
+      @PathVariable String assignmentId, @Valid @RequestBody DeleteReleaseSliceStoryRequest request) {
+    releaseSliceStoryCommandService.execute(
+        RemoveReleaseSliceStoryCommand.builder()
+            .assignmentId(idOf(assignmentId))
+            .actorEmployeeId(idOf(request.getActorEmployeeId()))
+            .build());
+    return ResponseEntity.noContent().build();
   }
 
   @PostMapping("/story-maps/{storyMapId}/personas")

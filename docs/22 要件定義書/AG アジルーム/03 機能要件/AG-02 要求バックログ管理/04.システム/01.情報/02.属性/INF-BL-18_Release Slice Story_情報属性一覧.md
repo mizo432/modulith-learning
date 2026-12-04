@@ -35,3 +35,8 @@ Release SliceとUser Storyの関連を定義します。
 1. **単一性 (Oneness)**: 1つのRelease Sliceと1つのUser Storyの関連を1つの単位として管理する
 2. **同一性 (Sameness)**: idで一意に識別される
 3. **カテゴリ (Category)**: Release Slice Storyは、Storyをリリース単位に分類するための関連モデル
+
+## 補足（2026-12-04の設計判断、Issue #1126）
+
+- 1つのUser Storyは、同じStory Map内では最大1つのRelease Sliceにのみ所属する。別のSliceへの割り当ては付け替え（移動）として扱う
+- Sliceへの割り当ては、そのStory Mapに配置済み（INF-BL-16 の配置がある）のUser Storyのみ可能とする

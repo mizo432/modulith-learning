@@ -48,6 +48,8 @@ class StoryMapQueryServiceTest {
   @Mock private StoryMapTaskRepository storyMapTaskRepository;
   @Mock private StoryMapStoryRepository storyMapStoryRepository;
   @Mock private StoryMapPersonaRepository storyMapPersonaRepository;
+  @Mock private StoryMapReleaseSliceRepository releaseSliceRepository;
+  @Mock private ReleaseSliceStoryRepository releaseSliceStoryRepository;
   @Mock private BacklogItemRepository backlogItemRepository;
   @Mock private StoryMapSupport support;
 
@@ -63,6 +65,8 @@ class StoryMapQueryServiceTest {
             storyMapTaskRepository,
             storyMapStoryRepository,
             storyMapPersonaRepository,
+            releaseSliceRepository,
+            releaseSliceStoryRepository,
             backlogItemRepository,
             support);
     map =

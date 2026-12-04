@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
 import undecided.agiloom.requirementBacklog.spi.StoryMapActivity;
+import undecided.agiloom.requirementBacklog.spi.StoryMapReleaseSlice;
 import undecided.agiloom.requirementBacklog.spi.StoryMapStatus;
 import undecided.agiloom.requirementBacklog.spi.StoryMapTask;
 import undecided.agiloom.requirementBacklog.spi.StoryMapUpdated;
@@ -31,6 +32,8 @@ class StoryMapCommandService {
   private final StoryMapTaskRepository storyMapTaskRepository;
   private final StoryMapStoryRepository storyMapStoryRepository;
   private final StoryMapPersonaRepository storyMapPersonaRepository;
+  private final StoryMapReleaseSliceRepository releaseSliceRepository;
+  private final ReleaseSliceStoryRepository releaseSliceStoryRepository;
   private final StoryMapSupport support;
   private final SnowflakeIdGenerator snowflakeIdGenerator;
   private final ApplicationEventPublisher eventPublisher;
@@ -42,6 +45,8 @@ class StoryMapCommandService {
       @NonNull StoryMapTaskRepository storyMapTaskRepository,
       @NonNull StoryMapStoryRepository storyMapStoryRepository,
       @NonNull StoryMapPersonaRepository storyMapPersonaRepository,
+      @NonNull StoryMapReleaseSliceRepository releaseSliceRepository,
+      @NonNull ReleaseSliceStoryRepository releaseSliceStoryRepository,
       @NonNull StoryMapSupport support,
       @NonNull SnowflakeIdGenerator snowflakeIdGenerator,
       @NonNull ApplicationEventPublisher eventPublisher,
@@ -51,6 +56,8 @@ class StoryMapCommandService {
     this.storyMapTaskRepository = storyMapTaskRepository;
     this.storyMapStoryRepository = storyMapStoryRepository;
     this.storyMapPersonaRepository = storyMapPersonaRepository;
+    this.releaseSliceRepository = releaseSliceRepository;
+    this.releaseSliceStoryRepository = releaseSliceStoryRepository;
     this.support = support;
     this.snowflakeIdGenerator = snowflakeIdGenerator;
     this.eventPublisher = eventPublisher;
@@ -101,7 +108,7 @@ class StoryMapCommandService {
     publishUpdated(storyMap, command.actorEmployeeId(), now);
   }
 
-  /** Story Mapを配下のActivity・Task・配置ごと削除します。 */
+  /** Story Mapを配下のActivity・Task・配置・Release Sliceごと削除します。 */
   public void execute(@NonNull DeleteStoryMapCommand command) {
     StoryMap storyMap = support.requireMap(command.storyMapId());
     support.requireEditor(storyMap, command.actorEmployeeId());
@@ -116,6 +123,13 @@ class StoryMapCommandService {
       }
       storyMapTaskRepository.deleteByActivityIdIn(activityIds);
     }
+    List<StoryMapReleaseSlice> slices =
+        releaseSliceRepository.findByStoryMapIdOrderByDisplayOrderAsc(storyMap.getId());
+    List<SnowflakeId> sliceIds = slices.stream().map(StoryMapReleaseSlice::getId).toList();
+    if (!sliceIds.isEmpty()) {
+      releaseSliceStoryRepository.deleteByReleaseSliceIdIn(sliceIds);
+    }
+    releaseSliceRepository.deleteByStoryMapId(storyMap.getId());
     storyMapActivityRepository.deleteByStoryMapId(storyMap.getId());
     storyMapPersonaRepository.deleteByStoryMapId(storyMap.getId());
     storyMapRepository.delete(storyMap);

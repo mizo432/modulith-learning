@@ -11,7 +11,9 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
+import undecided.agiloom.requirementBacklog.spi.ReleaseSliceStory;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
+import undecided.agiloom.requirementBacklog.spi.StoryMapReleaseSlice;
 import undecided.agiloom.requirementBacklog.spi.StoryMapActivity;
 import undecided.agiloom.requirementBacklog.spi.StoryMapStory;
 import undecided.agiloom.requirementBacklog.spi.StoryMapTask;
@@ -32,6 +34,8 @@ class StoryMapQueryService {
   private final StoryMapTaskRepository storyMapTaskRepository;
   private final StoryMapStoryRepository storyMapStoryRepository;
   private final StoryMapPersonaRepository storyMapPersonaRepository;
+  private final StoryMapReleaseSliceRepository releaseSliceRepository;
+  private final ReleaseSliceStoryRepository releaseSliceStoryRepository;
   private final BacklogItemRepository backlogItemRepository;
   private final StoryMapSupport support;
 
@@ -41,6 +45,8 @@ class StoryMapQueryService {
       @NonNull StoryMapTaskRepository storyMapTaskRepository,
       @NonNull StoryMapStoryRepository storyMapStoryRepository,
       @NonNull StoryMapPersonaRepository storyMapPersonaRepository,
+      @NonNull StoryMapReleaseSliceRepository releaseSliceRepository,
+      @NonNull ReleaseSliceStoryRepository releaseSliceStoryRepository,
       @NonNull BacklogItemRepository backlogItemRepository,
       @NonNull StoryMapSupport support) {
     this.storyMapRepository = storyMapRepository;
@@ -48,6 +54,8 @@ class StoryMapQueryService {
     this.storyMapTaskRepository = storyMapTaskRepository;
     this.storyMapStoryRepository = storyMapStoryRepository;
     this.storyMapPersonaRepository = storyMapPersonaRepository;
+    this.releaseSliceRepository = releaseSliceRepository;
+    this.releaseSliceStoryRepository = releaseSliceStoryRepository;
     this.backlogItemRepository = backlogItemRepository;
     this.support = support;
   }
@@ -108,10 +116,46 @@ class StoryMapQueryService {
                                             .toList()))
                             .toList()))
             .toList();
+    List<StoryMapReleaseSlice> slices =
+        releaseSliceRepository.findByStoryMapIdOrderByDisplayOrderAsc(storyMapId);
+    List<SnowflakeId> sliceIds = slices.stream().map(StoryMapReleaseSlice::getId).toList();
+    List<ReleaseSliceStory> assignments =
+        sliceIds.isEmpty() ? List.of() : releaseSliceStoryRepository.findByReleaseSliceIdIn(sliceIds);
+    List<SnowflakeId> missingItemIds =
+        assignments.stream()
+            .map(ReleaseSliceStory::getBacklogItemId)
+            .distinct()
+            .filter(itemId -> !itemsById.containsKey(itemId))
+            .toList();
+    if (!missingItemIds.isEmpty()) {
+      backlogItemRepository
+          .findAllById(missingItemIds)
+          .forEach(item -> itemsById.put(item.getId(), item));
+    }
+    Map<SnowflakeId, List<ReleaseSliceStory>> assignmentsBySlice =
+        assignments.stream().collect(Collectors.groupingBy(ReleaseSliceStory::getReleaseSliceId));
+    List<StoryMapTreeData.SliceNode> sliceNodes =
+        slices.stream()
+            .map(
+                slice ->
+                    new StoryMapTreeData.SliceNode(
+                        slice,
+                        assignmentsBySlice.getOrDefault(slice.getId(), List.of()).stream()
+                            .sorted(Comparator.comparing(ReleaseSliceStory::getCreatedAt))
+                            .filter(a -> itemsById.containsKey(a.getBacklogItemId()))
+                            .map(
+                                a ->
+                                    new StoryMapTreeData.AssignedStoryNode(
+                                        a,
+                                        Objects.requireNonNull(
+                                            itemsById.get(a.getBacklogItemId()))))
+                            .toList()))
+            .toList();
     return new StoryMapTreeData(
         storyMap,
         storyMapPersonaRepository.findByStoryMapIdOrderByCreatedAtAsc(storyMapId),
-        activityNodes);
+        activityNodes,
+        sliceNodes);
   }
 
   /** Story MapをIDで取得します。存在しない場合は例外をスローします。 */
@@ -125,6 +169,14 @@ class StoryMapQueryService {
         .findById(activityId)
         .orElseThrow(
             () -> new IllegalArgumentException("Story map activity not found: " + activityId));
+  }
+
+  /** Release SliceをIDで取得します。存在しない場合は例外をスローします。 */
+  public StoryMapReleaseSlice findReleaseSliceById(@NonNull SnowflakeId sliceId) {
+    return releaseSliceRepository
+        .findById(sliceId)
+        .orElseThrow(
+            () -> new IllegalArgumentException("Story map release slice not found: " + sliceId));
   }
 
   /** TaskをIDで取得します。存在しない場合は例外をスローします。 */
@@ -146,6 +198,25 @@ class StoryMapQueryService {
       @NonNull SnowflakeId taskId, @NonNull SnowflakeId actorEmployeeId) {
     StoryMapTask task = findTaskById(taskId);
     return getTreeByActivityId(task.getActivityId(), actorEmployeeId);
+  }
+
+  /** Release SliceからそのStory Mapのツリーを取得します。参照権限が必要です。 */
+  public StoryMapTreeData getTreeBySliceId(
+      @NonNull SnowflakeId sliceId, @NonNull SnowflakeId actorEmployeeId) {
+    StoryMapReleaseSlice slice = findReleaseSliceById(sliceId);
+    return getTree(slice.getStoryMapId(), actorEmployeeId);
+  }
+
+  /** 割り当てからそのStory Mapのツリーを取得します。参照権限が必要です。 */
+  public StoryMapTreeData getTreeByAssignmentId(
+      @NonNull SnowflakeId assignmentId, @NonNull SnowflakeId actorEmployeeId) {
+    ReleaseSliceStory assignment =
+        releaseSliceStoryRepository
+            .findById(assignmentId)
+            .orElseThrow(
+                () ->
+                    new IllegalArgumentException("Release slice story not found: " + assignmentId));
+    return getTreeBySliceId(assignment.getReleaseSliceId(), actorEmployeeId);
   }
 
   /** 配置からそのStory Mapのツリーを取得します。参照権限が必要です。 */
