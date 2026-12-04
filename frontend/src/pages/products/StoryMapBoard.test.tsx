@@ -423,7 +423,7 @@ describe('StoryMapBoard Release Slice（UC-BL-023 第2段）', () => {
   it('Sliceが表示されたとき、名称・Story数・ポイント合計が表示されること', async () => {
     renderBoard();
 
-    expect(await screen.findByText('MVP')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', {name: 'MVP'})).toBeInTheDocument();
     expect(screen.getByText('Story 1件')).toBeInTheDocument();
     expect(screen.getByText('合計 3 pt')).toBeInTheDocument();
     expect(screen.getByText('第2リリース')).toBeInTheDocument();
@@ -435,7 +435,7 @@ describe('StoryMapBoard Release Slice（UC-BL-023 第2段）', () => {
     const user = userEvent.setup();
     (storyMapService.addReleaseSlice as jest.Mock).mockResolvedValue({id: 'slice-3'});
     renderBoard();
-    await screen.findByText('MVP');
+    await screen.findByText('Story 1件');
 
     await user.click(screen.getByRole('button', {name: 'Sliceを追加'}));
     await user.type(screen.getByLabelText('Slice名'), '第3リリース');
@@ -453,7 +453,7 @@ describe('StoryMapBoard Release Slice（UC-BL-023 第2段）', () => {
     const user = userEvent.setup();
     (storyMapService.assignStoryToSlice as jest.Mock).mockResolvedValue(mockTreeWithSlices);
     renderBoard();
-    await screen.findByText('MVP');
+    await screen.findByText('Story 1件');
 
     const selects = screen.getAllByLabelText('割り当てるStory');
     fireEvent.mouseDown(selects[1]);
@@ -470,7 +470,7 @@ describe('StoryMapBoard Release Slice（UC-BL-023 第2段）', () => {
     const user = userEvent.setup();
     (storyMapService.removeAssignment as jest.Mock).mockResolvedValue(undefined);
     renderBoard();
-    await screen.findByText('MVP');
+    await screen.findByText('Story 1件');
 
     await user.click(screen.getByRole('button', {name: '割り当てを解除'}));
 
