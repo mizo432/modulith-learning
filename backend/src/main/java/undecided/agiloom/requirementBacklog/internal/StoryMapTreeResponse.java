@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /** Story Mapツリー（SCR-007 ユーザーストーリーマップ）レスポンス（UC-BL-023 第1段）。 */
@@ -18,12 +19,12 @@ class StoryMapTreeResponse {
   private String scrumTeamId;
   private String productId;
   private String mapName;
-  private String description;
+  @Nullable private String description;
   private String status;
   private String statusLabel;
-  private String mapVersion;
+  @Nullable private String mapVersion;
   private String creatorEmployeeId;
-  private String updatedByEmployeeId;
+  @Nullable private String updatedByEmployeeId;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
   private List<String> personaIds;
@@ -36,8 +37,8 @@ class StoryMapTreeResponse {
   static class ActivityNode {
     private String id;
     private String name;
-    private String description;
-    private String personaId;
+    @Nullable private String description;
+    @Nullable private String personaId;
     private int displayOrder;
     private List<TaskNode> tasks;
   }
@@ -49,10 +50,10 @@ class StoryMapTreeResponse {
   static class TaskNode {
     private String id;
     private String name;
-    private String description;
-    private String expectedOutcome;
-    private String painPoint;
-    private String opportunity;
+    @Nullable private String description;
+    @Nullable private String expectedOutcome;
+    @Nullable private String painPoint;
+    @Nullable private String opportunity;
     private int displayOrder;
     private List<StoryNode> stories;
   }
@@ -65,7 +66,7 @@ class StoryMapTreeResponse {
     private String placementId;
     private String backlogItemId;
     private String title;
-    private Integer storyPoint;
+    @Nullable private Integer storyPoint;
     private String status;
     private String statusLabel;
     private int displayOrder;

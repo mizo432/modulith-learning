@@ -11,7 +11,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -27,9 +26,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(schema = "undecided_ag", name = "story_map_activities")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class StoryMapActivity {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected StoryMapActivity() {}
 
   /** Activity名の最大長。 */
   public static final int NAME_MAX_LENGTH = 255;
@@ -50,11 +51,11 @@ public class StoryMapActivity {
 
   /** Activityの詳細説明（任意、最大1000文字）。 */
   @Column(columnDefinition = "TEXT")
-  protected String description;
+  protected @Nullable String description;
 
   /** 対象Personaの識別子（任意）。 */
   @Column(name = "persona_id")
-  protected SnowflakeId personaId;
+  protected @Nullable SnowflakeId personaId;
 
   /** 表示順序。 */
   @Column(name = "display_order", nullable = false)
@@ -71,7 +72,7 @@ public class StoryMapActivity {
   /** 楽観ロック用のバージョン番号。JPAが管理するフィールドであり、ビルダーでは設定しない。 */
   @Version
   @Column(name = "version")
-  protected Integer version;
+  protected @Nullable Integer version;
 
   /**
    * Activityをビルダーパターンで構築します。
@@ -83,8 +84,8 @@ public class StoryMapActivity {
       SnowflakeId id,
       SnowflakeId storyMapId,
       String name,
-      String description,
-      SnowflakeId personaId,
+      @Nullable String description,
+      @Nullable SnowflakeId personaId,
       int displayOrder,
       LocalDateTime createdAt,
       LocalDateTime updatedAt) {

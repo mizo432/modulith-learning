@@ -2,6 +2,7 @@ package undecided.agiloom.requirementBacklog.internal;
 
 import jakarta.validation.Valid;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -281,7 +282,7 @@ class StoryMapCommandController {
     return SnowflakeId.of(Long.parseLong(value));
   }
 
-  private static SnowflakeId idOfOrNull(String value) {
+  private static @Nullable SnowflakeId idOfOrNull(@Nullable String value) {
     return value == null || value.isBlank() ? null : idOf(value);
   }
 

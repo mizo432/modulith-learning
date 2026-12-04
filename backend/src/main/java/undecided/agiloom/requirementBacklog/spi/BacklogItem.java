@@ -15,7 +15,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -41,9 +40,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(schema = "undecided_ag", name = "backlog_items")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class BacklogItem {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected BacklogItem() {}
 
   /** タイトルの最大長。項目制約の単一の情報源（ADR-002）。 */
   public static final int TITLE_MAX_LENGTH = 200;
@@ -69,7 +70,7 @@ public class BacklogItem {
 
   /** 説明。 */
   @Column(columnDefinition = "TEXT")
-  protected String description;
+  protected @Nullable String description;
 
   /** 状態（区分値）。DBにはコード値のみを保持する（ADR-003）。 */
   @Enumerated(EnumType.STRING)
@@ -77,11 +78,11 @@ public class BacklogItem {
   protected BacklogItemStatus status;
 
   /** 優先度（並び順の確定は未決定事項 Issue #571）。 */
-  @Column protected Integer priority;
+  @Column protected @Nullable Integer priority;
 
   /** 作成者の従業員ID（チームメンバー、またはステークホルダー＝チーム外の従業員）。 */
   @Column(name = "creator_employee_id")
-  protected SnowflakeId creatorEmployeeId;
+  protected @Nullable SnowflakeId creatorEmployeeId;
 
   /** 作成者名。 */
   @Column(name = "creator_name", nullable = false, length = CREATOR_NAME_MAX_LENGTH)
@@ -89,7 +90,7 @@ public class BacklogItem {
 
   /** 関連スプリントのID（未割り当ての場合はnull）。 */
   @Column(name = "sprint_id")
-  protected SnowflakeId sprintId;
+  protected @Nullable SnowflakeId sprintId;
 
   /** 所属するスクラムチームのID。他領域のエンティティは参照せず、IDのみを保持する。 */
   @Column(name = "scrum_team_id", nullable = false)
@@ -97,36 +98,36 @@ public class BacklogItem {
 
   /** 分割元のバックログアイテムID。 */
   @Column(name = "parent_item_id")
-  protected SnowflakeId parentItemId;
+  protected @Nullable SnowflakeId parentItemId;
 
   /** Value（ビジネス価値の定量的評価、0〜100）。null可。 */
   @Column(name = "value")
-  protected Integer value;
+  protected @Nullable Integer value;
 
   /** 品質カテゴリ（狩野式品質モデル）。Valueから自動計算される（ADR-003）。 */
   @Enumerated(EnumType.STRING)
   @Column(name = "quality_category", length = 20)
-  protected QualityCategory qualityCategory;
+  protected @Nullable QualityCategory qualityCategory;
 
   /** ストーリーポイント（見積もり値）。フィボナッチ数列の値のみ許容。null可。 */
   @Column(name = "story_point")
-  protected Integer storyPoint;
+  protected @Nullable Integer storyPoint;
 
   /** 業務ルールの内容（UC-BL-014）。未登録の場合はnull。 */
   @Column(name = "business_rule_content", columnDefinition = "TEXT")
-  protected String businessRuleContent;
+  protected @Nullable String businessRuleContent;
 
   /** 業務ルールの例外（UC-BL-014）。未登録の場合はnull。 */
   @Column(name = "business_rule_exception", columnDefinition = "TEXT")
-  protected String businessRuleException;
+  protected @Nullable String businessRuleException;
 
   /** 業務ルールに付随する受入条件（UC-BL-014）。未登録の場合はnull。 */
   @Column(name = "business_rule_acceptance_criteria", columnDefinition = "TEXT")
-  protected String businessRuleAcceptanceCriteria;
+  protected @Nullable String businessRuleAcceptanceCriteria;
 
   /** リファインメント完了日時（UC-BL-018）。未実施の場合はnull。 */
   @Column(name = "refined_at")
-  protected LocalDateTime refinedAt;
+  protected @Nullable LocalDateTime refinedAt;
 
   /** 作成日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -139,7 +140,7 @@ public class BacklogItem {
   /** 楽観ロック用のバージョン番号。JPAが管理するフィールドであり、ビルダーでは設定しない。 */
   @Version
   @Column(name = "version")
-  protected Integer version;
+  protected @Nullable Integer version;
 
   /**
    * バックログアイテムの内容を更新します。
@@ -421,7 +422,7 @@ public class BacklogItem {
    * @param value バックログアイテムの Value
    * @return 対応する品質カテゴリ。Value が null の場合は null
    */
-  private static QualityCategory calculateQualityCategory(Integer value) {
+  private static @Nullable QualityCategory calculateQualityCategory(@Nullable Integer value) {
     return QualityCategory.fromValue(value);
   }
 
@@ -436,20 +437,20 @@ public class BacklogItem {
   private static BacklogItem build(
       SnowflakeId id,
       String title,
-      String description,
+      @Nullable String description,
       BacklogItemStatus status,
-      Integer priority,
-      SnowflakeId creatorEmployeeId,
+      @Nullable Integer priority,
+      @Nullable SnowflakeId creatorEmployeeId,
       String creatorName,
-      SnowflakeId sprintId,
+      @Nullable SnowflakeId sprintId,
       SnowflakeId scrumTeamId,
-      SnowflakeId parentItemId,
-      Integer value,
-      Integer storyPoint,
-      String businessRuleContent,
-      String businessRuleException,
-      String businessRuleAcceptanceCriteria,
-      LocalDateTime refinedAt,
+      @Nullable SnowflakeId parentItemId,
+      @Nullable Integer value,
+      @Nullable Integer storyPoint,
+      @Nullable String businessRuleContent,
+      @Nullable String businessRuleException,
+      @Nullable String businessRuleAcceptanceCriteria,
+      @Nullable LocalDateTime refinedAt,
       LocalDateTime createdAt,
       LocalDateTime updatedAt) {
     BacklogItem item = new BacklogItem();

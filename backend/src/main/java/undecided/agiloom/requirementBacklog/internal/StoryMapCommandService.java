@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -131,7 +132,7 @@ class StoryMapCommandService {
     }
   }
 
-  private void validateDescription(String description) {
+  private void validateDescription(@Nullable String description) {
     if (description != null && description.length() > StoryMap.DESCRIPTION_MAX_LENGTH) {
       throw new IllegalArgumentException(
           "Story map description must not exceed "

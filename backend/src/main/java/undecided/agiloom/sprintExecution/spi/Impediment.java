@@ -15,7 +15,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -33,9 +32,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Table(name = "impediments")
 @Getter
 @Builder
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Impediment {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Impediment() {}
 
   /** 障害事項の一意な識別子。 */
   @Id
@@ -55,11 +56,11 @@ public class Impediment {
 
   /** 障害事項が与える影響。開発進捗やビジネスへの影響を記述します。 */
   @Column(length = 1000)
-  protected String impact;
+  protected @Nullable String impact;
 
   /** 障害事項の担当者のID。nullの場合は未割り当てです。 */
   @Column(name = "assignee_id")
-  protected SnowflakeId assigneeId;
+  protected @Nullable SnowflakeId assigneeId;
 
   /** 障害事項の状態（NEW, IN_PROGRESS, RESOLVEDなど）。 */
   @Enumerated(EnumType.STRING)
@@ -69,7 +70,7 @@ public class Impediment {
 
   /** 障害事項が解決された日時。nullの場合は未解決です。 */
   @Column(name = "resolved_at")
-  protected LocalDateTime resolvedAt;
+  protected @Nullable LocalDateTime resolvedAt;
 
   /** 障害事項が作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -81,7 +82,7 @@ public class Impediment {
 
   /** 障害事項が論理削除された日時。nullの場合は未削除です。 */
   @Column(name = "deleted_at")
-  protected LocalDateTime deletedAt;
+  protected @Nullable LocalDateTime deletedAt;
 
     /**
      * 障害事項を新規作成します。

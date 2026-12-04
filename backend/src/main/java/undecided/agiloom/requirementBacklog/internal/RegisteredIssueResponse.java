@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Data
@@ -16,10 +17,10 @@ class RegisteredIssueResponse {
   private String scrumTeamId;
   private String title;
   private String details;
-  private String impact;
-  private String background;
+  @Nullable private String impact;
+  @Nullable private String background;
   private String status;
-  private String urgency;
+  @Nullable private String urgency;
   private String registrantEmployeeId;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;

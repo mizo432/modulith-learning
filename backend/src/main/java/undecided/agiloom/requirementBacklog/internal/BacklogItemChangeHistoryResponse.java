@@ -16,10 +16,10 @@ class BacklogItemChangeHistoryResponse {
   private SnowflakeId id;
   private SnowflakeId backlogItemId;
   private BacklogItemChangeType changeType;
-  private BacklogItemStatus fromStatus;
-  private BacklogItemStatus toStatus;
-  private SnowflakeId previousSprintId;
-  private SnowflakeId sprintId;
+  @Nullable private BacklogItemStatus fromStatus;
+  @Nullable private BacklogItemStatus toStatus;
+  @Nullable private SnowflakeId previousSprintId;
+  @Nullable private SnowflakeId sprintId;
   private SnowflakeId actorEmployeeId;
   private LocalDateTime occurredAt;
 

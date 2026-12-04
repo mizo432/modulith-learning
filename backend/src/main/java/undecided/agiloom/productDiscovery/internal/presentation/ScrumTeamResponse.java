@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Data
@@ -16,13 +17,13 @@ public class ScrumTeamResponse {
   private SnowflakeId id;
   private String name;
   private String businessDomain;
-  private SnowflakeId poEmployeeId;
-  private String poName;
-  private SnowflakeId smEmployeeId;
-  private String smName;
+  @Nullable private SnowflakeId poEmployeeId;
+  @Nullable private String poName;
+  @Nullable private SnowflakeId smEmployeeId;
+  @Nullable private String smName;
   private List<SnowflakeId> memberEmployeeIds;
   private List<SnowflakeId> stakeholderEmployeeIds;
-  private String productId;
+  @Nullable private String productId;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
 }

@@ -12,7 +12,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -28,9 +27,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(schema = "undecided_ag", name = "features")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Feature {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Feature() {}
 
   /** フィーチャー名の最大長。項目制約の単一の情報源（ADR-002）。 */
   public static final int NAME_MAX_LENGTH = 200;
@@ -44,7 +45,7 @@ public class Feature {
 
   /** 説明（任意、TEXT型で上限なし）。 */
   @Column(columnDefinition = "TEXT")
-  protected String description;
+  protected @Nullable String description;
 
   /** 状態（区分値）。DBにはコード値のみを保持する（ADR-003）。 */
   @Enumerated(EnumType.STRING)
@@ -66,7 +67,7 @@ public class Feature {
   /** 楽観ロック用のバージョン番号。JPAが管理するフィールドであり、ビルダーでは設定しない。 */
   @Version
   @Column(name = "version")
-  protected Integer version;
+  protected @Nullable Integer version;
 
   /**
    * フィーチャーの内容を更新します。
@@ -128,7 +129,7 @@ public class Feature {
   private static Feature build(
       SnowflakeId id,
       String name,
-      String description,
+      @Nullable String description,
       FeatureStatus status,
       SnowflakeId scrumTeamId,
       LocalDateTime createdAt,

@@ -8,6 +8,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -43,19 +44,19 @@ class ScrumTeamSubset {
 
   /** PO（Product Owner）の従業員ID。 */
   @Column(name = "po_employee_id")
-  protected SnowflakeId poEmployeeId;
+  protected @Nullable SnowflakeId poEmployeeId;
 
   /** POの名前。 */
   @Column(name = "po_name", length = 100)
-  protected String poName;
+  protected @Nullable String poName;
 
   /** SM（Scrum Master）の従業員ID。 */
   @Column(name = "sm_employee_id")
-  protected SnowflakeId smEmployeeId;
+  protected @Nullable SnowflakeId smEmployeeId;
 
   /** SMの名前。 */
   @Column(name = "sm_name", length = 100)
-  protected String smName;
+  protected @Nullable String smName;
 
   /** チームメンバーの従業員IDリスト（PO/SMを含む）。 */
   @Column(name = "member_employee_ids", columnDefinition = "BIGINT[]")
@@ -114,7 +115,7 @@ class ScrumTeamSubset {
     if (actorEmployeeId == null) {
       return false;
     }
-    return actorEmployeeId.equals(this.poEmployeeId) || actorEmployeeId.equals(this.smEmployeeId);
+    return Objects.equals(actorEmployeeId, this.poEmployeeId) || Objects.equals(actorEmployeeId, this.smEmployeeId);
   }
 
   /**
@@ -130,7 +131,7 @@ class ScrumTeamSubset {
     if (actorEmployeeId == null) {
       return false;
     }
-    return actorEmployeeId.equals(this.poEmployeeId);
+    return Objects.equals(actorEmployeeId, this.poEmployeeId);
   }
 
   /**
@@ -147,7 +148,7 @@ class ScrumTeamSubset {
       return false;
     }
     // PO/SM は常にメンバーとして扱う
-    if (actorEmployeeId.equals(this.poEmployeeId) || actorEmployeeId.equals(this.smEmployeeId)) {
+    if (Objects.equals(actorEmployeeId, this.poEmployeeId) || Objects.equals(actorEmployeeId, this.smEmployeeId)) {
       return true;
     }
     // memberEmployeeIds リストに含まれるか確認

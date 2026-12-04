@@ -2,6 +2,7 @@ package undecided.agiloom.requirementBacklog.spi;
 
 import java.time.LocalDateTime;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -14,6 +15,6 @@ import undecided.supporting.snowflake.SnowflakeId;
  */
 public record BusinessRuleRegistered(
     @NonNull SnowflakeId backlogItemId,
-    @NonNull String rule,
+    @Nullable String rule,
     @NonNull SnowflakeId actorEmployeeId,
     @NonNull LocalDateTime occurredAt) {}

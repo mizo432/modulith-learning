@@ -1,6 +1,7 @@
 package undecided.agiloom.requirementBacklog.spi;
 
 import java.time.LocalDateTime;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -19,6 +20,6 @@ public record FeedbackRegistered(
     SnowflakeId scrumTeamId,
     String content,
     SnowflakeId submitterEmployeeId,
-    Integer rating,
-    FeedbackCategory category,
+    @Nullable Integer rating,
+    @Nullable FeedbackCategory category,
     LocalDateTime occurredAt) {}

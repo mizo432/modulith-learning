@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /** Story Map Taskレスポンス（UC-BL-023 第1段）。 */
@@ -16,10 +17,10 @@ class StoryMapTaskResponse {
   private SnowflakeId id;
   private String activityId;
   private String name;
-  private String description;
-  private String expectedOutcome;
-  private String painPoint;
-  private String opportunity;
+  @Nullable private String description;
+  @Nullable private String expectedOutcome;
+  @Nullable private String painPoint;
+  @Nullable private String opportunity;
   private int displayOrder;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;

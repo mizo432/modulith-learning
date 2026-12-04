@@ -1,6 +1,7 @@
 package undecided.agiloom.requirementBacklog.spi;
 
 import java.time.LocalDateTime;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -18,6 +19,6 @@ import undecided.supporting.snowflake.SnowflakeId;
 public record BacklogItemEstimated(
     SnowflakeId backlogItemId,
     SnowflakeId scrumTeamId,
-    Integer storyPoint,
+    @Nullable Integer storyPoint,
     SnowflakeId actorEmployeeId,
     LocalDateTime occurredAt) {}

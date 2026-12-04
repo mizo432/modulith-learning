@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Data
@@ -17,7 +18,7 @@ class DecisionResponse {
   private String content;
   private String rationale;
   private String deciderEmployeeId;
-  private String impactScope;
+  @Nullable private String impactScope;
   private String recorderEmployeeId;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;

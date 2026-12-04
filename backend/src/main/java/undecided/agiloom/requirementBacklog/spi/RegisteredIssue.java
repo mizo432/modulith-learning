@@ -40,10 +40,10 @@ public class RegisteredIssue {
   private String details;
 
   @Column(name = "impact", columnDefinition = "TEXT")
-  private String impact;
+  private @Nullable String impact;
 
   @Column(name = "background", columnDefinition = "TEXT")
-  private String background;
+  private @Nullable String background;
 
   /** 状態（区分値）。DBにはコード値のみを保持する（ADR-003）。 */
   @Enumerated(EnumType.STRING)
@@ -53,7 +53,7 @@ public class RegisteredIssue {
   /** 緊急度（区分値）。DBにはコード値のみを保持する（ADR-003）。 */
   @Enumerated(EnumType.STRING)
   @Column(name = "urgency", length = 10)
-  private RegisteredIssueUrgency urgency;
+  private @Nullable RegisteredIssueUrgency urgency;
 
   @Column(name = "registrant_employee_id", nullable = false)
   private SnowflakeId registrantEmployeeId;
@@ -66,8 +66,10 @@ public class RegisteredIssue {
 
   @Version
   @Column(name = "version")
-  private Integer version;
+  private @Nullable Integer version;
 
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   protected RegisteredIssue() {}
 
   @Builder(builderMethodName = "builder")

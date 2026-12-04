@@ -3,6 +3,7 @@ package undecided.agiloom.requirementBacklog.internal;
 import java.time.LocalDateTime;
 import lombok.Builder;
 import lombok.Data;
+import org.jspecify.annotations.Nullable;
 import undecided.agiloom.requirementBacklog.spi.AcceptanceCriterion;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -14,8 +15,8 @@ class AcceptanceCriterionResponse {
   private SnowflakeId backlogItemId;
   private String conditionName;
   private String description;
-  private String scenario;
-  private String expectedResult;
+  @Nullable private String scenario;
+  @Nullable private String expectedResult;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
 

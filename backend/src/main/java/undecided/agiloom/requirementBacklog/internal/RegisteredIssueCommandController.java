@@ -1,6 +1,7 @@
 package undecided.agiloom.requirementBacklog.internal;
 
 import jakarta.validation.Valid;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -71,7 +72,7 @@ class RegisteredIssueCommandController {
     return ResponseEntity.ok(registeredIssueResponseConverter.toRegisteredIssueResponse(issue));
   }
 
-  private static RegisteredIssueUrgency parseUrgency(String urgency) {
+  private static @Nullable RegisteredIssueUrgency parseUrgency(@Nullable String urgency) {
     if (urgency == null || urgency.isBlank()) {
       return null;
     }

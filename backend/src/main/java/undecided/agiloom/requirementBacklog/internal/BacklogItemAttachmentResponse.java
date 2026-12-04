@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.generic.documentMgmt.spi.Document;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -20,8 +21,8 @@ class BacklogItemAttachmentResponse {
   private String contentType;
   private long fileSize;
   private int version;
-  private SnowflakeId uploaderEmployeeId;
-  private String uploaderName;
+  @Nullable private SnowflakeId uploaderEmployeeId;
+  @Nullable private String uploaderName;
   private LocalDateTime createdAt;
 
   /** 帳票と系列 ID からレスポンスを生成します。 */

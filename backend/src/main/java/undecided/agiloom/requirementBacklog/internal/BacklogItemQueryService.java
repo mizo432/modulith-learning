@@ -133,7 +133,7 @@ class BacklogItemQueryService {
     List<AssignableSprintResponse> responses = new ArrayList<>();
     for (Sprint sprint : window) {
       responses.add(
-          toAssignableSprintResponse(sprint, sprint.getId().equals(backlogItem.getSprintId())));
+          toAssignableSprintResponse(sprint, Objects.equals(sprint.getId(), backlogItem.getSprintId())));
     }
     SnowflakeId assignedSprintId = backlogItem.getSprintId();
     if (assignedSprintId != null

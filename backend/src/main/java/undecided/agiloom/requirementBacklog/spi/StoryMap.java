@@ -13,7 +13,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -34,9 +33,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(schema = "undecided_ag", name = "story_maps")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class StoryMap {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected StoryMap() {}
 
   /** マップ名の最大長。 */
   public static final int MAP_NAME_MAX_LENGTH = 200;
@@ -61,7 +62,7 @@ public class StoryMap {
 
   /** マップの目的や対象業務（任意、最大2000文字）。 */
   @Column(columnDefinition = "TEXT")
-  protected String description;
+  protected @Nullable String description;
 
   /** 作成者の従業員ID。 */
   @Column(name = "creator_employee_id", nullable = false)
@@ -74,7 +75,7 @@ public class StoryMap {
 
   /** バージョン番号（任意）。 */
   @Column(name = "map_version", length = 50)
-  protected String mapVersion;
+  protected @Nullable String mapVersion;
 
   /** 作成日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -86,12 +87,12 @@ public class StoryMap {
 
   /** 最終更新者の従業員ID。 */
   @Column(name = "updated_by_employee_id")
-  protected SnowflakeId updatedByEmployeeId;
+  protected @Nullable SnowflakeId updatedByEmployeeId;
 
   /** 楽観ロック用のバージョン番号。JPAが管理するフィールドであり、ビルダーでは設定しない。 */
   @Version
   @Column(name = "version")
-  protected Integer version;
+  protected @Nullable Integer version;
 
   /**
    * Story Mapをビルダーパターンで構築します。
@@ -104,13 +105,13 @@ public class StoryMap {
       SnowflakeId scrumTeamId,
       SnowflakeId productId,
       String mapName,
-      String description,
+      @Nullable String description,
       SnowflakeId creatorEmployeeId,
       StoryMapStatus status,
-      String mapVersion,
+      @Nullable String mapVersion,
       LocalDateTime createdAt,
       LocalDateTime updatedAt,
-      SnowflakeId updatedByEmployeeId) {
+      @Nullable SnowflakeId updatedByEmployeeId) {
     StoryMap storyMap = new StoryMap();
     storyMap.id = id;
     storyMap.scrumTeamId = scrumTeamId;

@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Data
@@ -13,9 +14,9 @@ import undecided.supporting.snowflake.SnowflakeId;
 @AllArgsConstructor
 class UpdateBacklogItemCommand {
   @NonNull private SnowflakeId backlogItemId;
-  private String title;
-  private String description;
-  private Integer priority;
-  private SnowflakeId sprintId;
-  private Integer value;
+  @Nullable private String title;
+  @Nullable private String description;
+  @Nullable private Integer priority;
+  @Nullable private SnowflakeId sprintId;
+  @Nullable private Integer value;
 }

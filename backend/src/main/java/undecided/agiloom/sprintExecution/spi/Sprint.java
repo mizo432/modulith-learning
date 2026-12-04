@@ -19,7 +19,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -41,9 +40,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 })
 @Getter
 @Builder
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Sprint {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Sprint() {}
 
   /** Sprintの一意な識別子。 */
   @Id
@@ -63,15 +64,15 @@ public class Sprint {
 
   /** Sprintの目標。チームがSprintの期間中に達成すべき目標を記述します。 */
   @Column(name = "goal", length = 1000)
-  protected String goal;
+  protected @Nullable String goal;
 
   /** Sprintの開始日。スプリント0の場合はnullです。 */
   @Column(name = "start_date")
-  protected LocalDate startDate;
+  protected @Nullable LocalDate startDate;
 
   /** Sprintの終了日。スプリント0の場合はnullです。 */
   @Column(name = "end_date")
-  protected LocalDate endDate;
+  protected @Nullable LocalDate endDate;
 
   /** Sprintの状態（PLANNED, ACTIVE, COMPLETED, CANCELLEDなど）。 */
   @Enumerated(EnumType.STRING)
@@ -85,15 +86,15 @@ public class Sprint {
 
   /** Sprintを担当するチームの名前。 */
   @Column(name = "team_name", length = 100)
-  protected String teamName;
+  protected @Nullable String teamName;
 
   /** チームのベロシティ。Sprintで処理できる作業量の目安です。 */
   @Column(length = 10)
-  protected Integer velocity;
+  protected @Nullable Integer velocity;
 
   /** Sprintに関する補足メモ。 */
   @Column(length = 2000)
-  protected String notes;
+  protected @Nullable String notes;
 
   /** Sprintが作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -105,7 +106,7 @@ public class Sprint {
 
   /** Sprintが論理削除された日時。nullの場合は未削除です。 */
   @Column(name = "deleted_at")
-  protected LocalDateTime deletedAt;
+  protected @Nullable LocalDateTime deletedAt;
 
   /** スプリント0かどうかを示すフラグ。スプリント0は特別な初期スプリントです。 */
   @Column(name = "is_sprint_zero", nullable = false)
@@ -153,7 +154,7 @@ public class Sprint {
         this.updatedAt = now;
     }
 
-    public void update(@NonNull String title, @NonNull String goal, @Nullable LocalDate endDate, @Nullable String notes, @NonNull LocalDateTime now) {
+    public void update(@NonNull String title, @NonNull @Nullable String goal, @Nullable LocalDate endDate, @Nullable String notes, @NonNull LocalDateTime now) {
         checkNotNull(title, () -> new IllegalArgumentException("title must not be null"));
         checkNotNull(goal, () -> new IllegalArgumentException("goal must not be null"));
         // スプリント0の名前変更は禁止

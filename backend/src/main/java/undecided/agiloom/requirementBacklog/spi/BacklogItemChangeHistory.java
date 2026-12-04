@@ -38,17 +38,17 @@ public class BacklogItemChangeHistory {
 
   @Enumerated(EnumType.STRING)
   @Column(name = "from_status", length = 32)
-  private BacklogItemStatus fromStatus;
+  private @Nullable BacklogItemStatus fromStatus;
 
   @Enumerated(EnumType.STRING)
   @Column(name = "to_status", length = 32)
-  private BacklogItemStatus toStatus;
+  private @Nullable BacklogItemStatus toStatus;
 
   @Column(name = "previous_sprint_id")
-  private SnowflakeId previousSprintId;
+  private @Nullable SnowflakeId previousSprintId;
 
   @Column(name = "sprint_id")
-  private SnowflakeId sprintId;
+  private @Nullable SnowflakeId sprintId;
 
   @Column(name = "actor_employee_id", nullable = false)
   private SnowflakeId actorEmployeeId;
@@ -56,6 +56,8 @@ public class BacklogItemChangeHistory {
   @Column(name = "occurred_at", nullable = false)
   private LocalDateTime occurredAt;
 
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   protected BacklogItemChangeHistory() {}
 
   @Builder(builderMethodName = "builder")

@@ -11,7 +11,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -27,9 +26,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(schema = "undecided_ag", name = "story_map_tasks")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class StoryMapTask {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected StoryMapTask() {}
 
   /** Task名の最大長。 */
   public static final int NAME_MAX_LENGTH = 500;
@@ -50,19 +51,19 @@ public class StoryMapTask {
 
   /** Taskの詳細説明（任意、最大1000文字）。 */
   @Column(columnDefinition = "TEXT")
-  protected String description;
+  protected @Nullable String description;
 
   /** ユーザーの期待する結果（任意、最大1000文字）。 */
   @Column(name = "expected_outcome", columnDefinition = "TEXT")
-  protected String expectedOutcome;
+  protected @Nullable String expectedOutcome;
 
   /** 関連するPain Point（任意、最大1000文字）。 */
   @Column(name = "pain_point", columnDefinition = "TEXT")
-  protected String painPoint;
+  protected @Nullable String painPoint;
 
   /** 関連するOpportunity（任意、最大1000文字）。 */
   @Column(columnDefinition = "TEXT")
-  protected String opportunity;
+  protected @Nullable String opportunity;
 
   /** 表示順序。 */
   @Column(name = "display_order", nullable = false)
@@ -79,7 +80,7 @@ public class StoryMapTask {
   /** 楽観ロック用のバージョン番号。JPAが管理するフィールドであり、ビルダーでは設定しない。 */
   @Version
   @Column(name = "version")
-  protected Integer version;
+  protected @Nullable Integer version;
 
   /**
    * Taskをビルダーパターンで構築します。
@@ -91,10 +92,10 @@ public class StoryMapTask {
       SnowflakeId id,
       SnowflakeId activityId,
       String name,
-      String description,
-      String expectedOutcome,
-      String painPoint,
-      String opportunity,
+      @Nullable String description,
+      @Nullable String expectedOutcome,
+      @Nullable String painPoint,
+      @Nullable String opportunity,
       int displayOrder,
       LocalDateTime createdAt,
       LocalDateTime updatedAt) {

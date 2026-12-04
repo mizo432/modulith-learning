@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.agiloom.requirementBacklog.spi.FeatureStatus;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -16,7 +17,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 class FeatureResponse {
   private SnowflakeId id;
   private String name;
-  private String description;
+  @Nullable private String description;
   private FeatureStatus status;
   private String statusLabel;
   private String scrumTeamId;

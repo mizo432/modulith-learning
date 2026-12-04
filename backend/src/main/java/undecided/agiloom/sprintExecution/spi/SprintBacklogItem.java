@@ -13,7 +13,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -31,9 +30,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Table(name = "sprint_backlogs")
 @Getter
 @Builder
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class SprintBacklogItem {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected SprintBacklogItem() {}
 
   /** バックログ項目の一意な識別子。 */
   @Id
@@ -50,7 +51,7 @@ public class SprintBacklogItem {
 
   /** 作業の詳細な説明。 */
   @Column(name = "work_description", length = 2000)
-  protected String workDescription;
+  protected @Nullable String workDescription;
 
   /** タスクの状態（TODO, IN_PROGRESS, DONEなど）。 */
   @Enumerated(EnumType.STRING)
@@ -60,7 +61,7 @@ public class SprintBacklogItem {
 
   /** 担当者のID。nullの場合は未割り当てです。 */
   @Column(name = "assignee_id")
-  protected SnowflakeId assigneeId;
+  protected @Nullable SnowflakeId assigneeId;
 
   /** バックログ項目が作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -72,7 +73,7 @@ public class SprintBacklogItem {
 
   /** バックログ項目が論理削除された日時。nullの場合は未削除です。 */
   @Column(name = "deleted_at")
-  protected LocalDateTime deletedAt;
+  protected @Nullable LocalDateTime deletedAt;
 
     /**
      * Sprintバックログ項目を新規作成します。

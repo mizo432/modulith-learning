@@ -14,7 +14,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 @AllArgsConstructor
 class BacklogItemCommentResponse {
   private SnowflakeId id;
-  private String backlogItemId;
+  @Nullable private String backlogItemId;
   private SnowflakeId authorEmployeeId;
   private String authorName;
   private String body;

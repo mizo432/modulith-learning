@@ -11,7 +11,7 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -26,9 +26,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(schema = "undecided_ag", name = "decisions")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Decision {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Decision() {}
 
   /** 決定内容の最大長。 */
   public static final int CONTENT_MAX_LENGTH = 2000;
@@ -54,7 +56,7 @@ public class Decision {
 
   /** 影響範囲（任意）。 */
   @Column(name = "impact_scope", columnDefinition = "TEXT")
-  protected String impactScope;
+  protected @Nullable String impactScope;
 
   /** 記録した従業員のID（プロダクトオーナー）。 */
   @Column(name = "recorder_employee_id", nullable = false)
@@ -71,7 +73,7 @@ public class Decision {
   /** 楽観ロック用のバージョン番号。JPAが管理するフィールドであり、ビルダーでは設定しない。 */
   @Version
   @Column(name = "version")
-  protected Integer version;
+  protected @Nullable Integer version;
 
   /**
    * 意思決定をビルダーパターンで構築します。
@@ -85,7 +87,7 @@ public class Decision {
       String content,
       String rationale,
       SnowflakeId deciderEmployeeId,
-      String impactScope,
+      @Nullable String impactScope,
       SnowflakeId recorderEmployeeId,
       LocalDateTime createdAt,
       LocalDateTime updatedAt) {

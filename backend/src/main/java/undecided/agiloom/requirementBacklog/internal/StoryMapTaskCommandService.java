@@ -5,9 +5,11 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -135,7 +137,7 @@ class StoryMapTaskCommandService {
     }
     LocalDateTime now = LocalDateTime.now(clock);
     for (int i = 0; i < command.taskIds().size(); i++) {
-      StoryMapTask task = byId.get(command.taskIds().get(i));
+      StoryMapTask task = Objects.requireNonNull(byId.get(command.taskIds().get(i)));
       task.changeDisplayOrder(i, now);
       storyMapTaskRepository.save(task);
     }
@@ -183,7 +185,7 @@ class StoryMapTaskCommandService {
   }
 
   private void validateTexts(
-      String name, String description, String expectedOutcome, String painPoint, String opportunity) {
+      String name, @Nullable String description, @Nullable String expectedOutcome, @Nullable String painPoint, @Nullable String opportunity) {
     if (name.isBlank()) {
       throw new IllegalArgumentException("Story map task name must not be empty");
     }
@@ -197,7 +199,7 @@ class StoryMapTaskCommandService {
     validateText(opportunity, "opportunity");
   }
 
-  private void validateText(String value, String field) {
+  private void validateText(@Nullable String value, String field) {
     if (value != null && value.length() > StoryMapTask.TEXT_MAX_LENGTH) {
       throw new IllegalArgumentException(
           "Story map task " + field + " must not exceed " + StoryMapTask.TEXT_MAX_LENGTH + " characters");

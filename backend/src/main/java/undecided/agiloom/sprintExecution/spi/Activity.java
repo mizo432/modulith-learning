@@ -13,7 +13,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -31,9 +30,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Table(name = "activities")
 @Getter
 @Builder
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Activity {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Activity() {}
 
   /** アクティビティの一意な識別子。 */
   @Id
@@ -55,7 +56,7 @@ public class Activity {
 
   /** アクティビティの詳細な説明。 */
   @Column(length = 2000)
-  protected String description;
+  protected @Nullable String description;
 
   /** アクティビティが作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
