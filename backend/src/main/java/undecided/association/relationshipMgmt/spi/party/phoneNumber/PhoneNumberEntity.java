@@ -5,9 +5,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -25,8 +23,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Table(schema = SchemaRelationshipMgmt.NAME, name = "phone_numbers")
 @Entity
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PhoneNumberEntity {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected PhoneNumberEntity() {}
   /**
    * 電話番号を一意に識別するためのID。
    *

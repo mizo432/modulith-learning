@@ -3,9 +3,7 @@ package undecided.association.relationshipMgmt.spi.party.org;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.association.relationshipMgmt.spi.party.GovtAssignedId;
@@ -25,8 +23,11 @@ import java.time.LocalDateTime;
 @Table(name = "Org", schema = SchemaRelationshipMgmt.NAME)
 @Entity
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Org extends Party {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Org() {}
 
   /** 組織の正式名称。 */
   private OrgName orgName;
@@ -44,7 +45,7 @@ public class Org extends Party {
 
   /** 親組織ID（自己参照）。 */
   @Column(name = "parent_org_id")
-  private SnowflakeId parentOrgId;
+  private @Nullable SnowflakeId parentOrgId;
 
   /** 組織の状態（ACTIVE, INACTIVEなど）。 */
   @Column(name = "status", nullable = false, length = 20)

@@ -5,9 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -20,8 +19,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(name = "organization_role", schema = SchemaRelationshipMgmt.NAME)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OrganizationRole {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected OrganizationRole() {}
   @Id
   @Column(name = "organization_role_id")
   private SnowflakeId organizationRoleId;
@@ -44,7 +46,7 @@ public class OrganizationRole {
 
   /** 有効終了日。 */
   @Column(name = "valid_to")
-  private LocalDateTime validTo;
+  private @Nullable LocalDateTime validTo;
 
   /**
    * 組織ロールを作成します。

@@ -10,8 +10,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.AccessLevel;
+import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -26,8 +25,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(name = "party_role", schema = SchemaRelationshipMgmt.NAME)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Role {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Role() {}
 
   /** ロールの一意な識別子（Snowflake ID）。 */
   @Id
@@ -48,7 +50,7 @@ public class Role {
 
   /** ロールの説明。ロールの詳細な説明や用途を記述します。 */
   @Column(name = "description", length = 200)
-  protected String description;
+  protected @Nullable String description;
 
   /** ロールの有効開始日。この日時からロールが有効となります。 */
   @Column(name = "valid_from", nullable = false)
@@ -56,7 +58,7 @@ public class Role {
 
   /** ロールの有効終了日。この日時までロールが有効となります。nullの場合は現在も有効です。 */
   @Column(name = "valid_to")
-  protected LocalDateTime validTo;
+  protected @Nullable LocalDateTime validTo;
 
   /** このロールが割り当てられている組織の一覧。 */
   @OneToMany
@@ -85,9 +87,9 @@ public class Role {
       String roleCode,
       String roleName,
       String roleTypeCode,
-      String description,
+      @Nullable String description,
       LocalDateTime validFrom,
-      LocalDateTime validTo
+      @Nullable LocalDateTime validTo
   ) {
     Role role = new Role();
     role.roleId = roleId;

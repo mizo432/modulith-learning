@@ -5,9 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 
 /**
@@ -18,8 +17,11 @@ import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 @Entity
 @Table(name = "organization_type", schema = SchemaRelationshipMgmt.NAME)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OrganizationType {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected OrganizationType() {}
   @Id
   @Column(name = "organization_type_code", length = 20)
   private String organizationTypeCode;
@@ -30,7 +32,7 @@ public class OrganizationType {
 
   /** 説明。 */
   @Column(name = "description", length = 200)
-  private String description;
+  private @Nullable String description;
 
   /** 作成日時。 */
   @Column(name = "created_at", nullable = false)

@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.RequiredArgsConstructor;
 import com.github.mizo432.shared.value.StringValue;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 連絡先の基底クラスです。
@@ -21,7 +22,7 @@ public abstract class ContactBase implements StringValue {
   /** 連絡先アドレスの最小文字数。 */
   public static final int MIN_LENGTH = 1;
 
-  protected final String value;
+  protected final @Nullable String value;
 
   /** null の値を持つインスタンスを作成します。 */
   protected ContactBase() {
@@ -29,7 +30,7 @@ public abstract class ContactBase implements StringValue {
   }
 
   /** 指定された値を持つインスタンスを作成します。 */
-  protected ContactBase(String value) {
+  protected ContactBase(@Nullable String value) {
     this.value = value;
   }
 
@@ -56,7 +57,7 @@ public abstract class ContactBase implements StringValue {
    */
   @Override
   @JsonProperty("value")
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 

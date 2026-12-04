@@ -79,58 +79,58 @@ public class Address extends ContactBase {
   private final ContactType type;
 
   /** 都道府県名。 */
-  private final String prefName;
+  private final @Nullable String prefName;
 
   /** 都道府県名かな。 */
-  private final String prefKana;
+  private final @Nullable String prefKana;
 
   /** 郵便番号。 */
-  private final String postalCode;
+  private final @Nullable String postalCode;
 
   /** 国名。 */
-  private final String countryName;
+  private final @Nullable String countryName;
 
   /** 国名かな。 */
-  private final String countryKana;
+  private final @Nullable String countryKana;
 
   /** 市区町村名。 */
-  private final String cityName;
+  private final @Nullable String cityName;
 
   /** 市区町村名かな。 */
-  private final String cityKana;
+  private final @Nullable String cityKana;
 
   /** 区名。 */
-  private final String wardName;
+  private final @Nullable String wardName;
 
   /** 区名かな。 */
-  private final String wardKana;
+  private final @Nullable String wardKana;
 
   /** 大字町名。 */
-  private final String oazaChoName;
+  private final @Nullable String oazaChoName;
 
   /** 大字町名かな。 */
-  private final String oazaChoKana;
+  private final @Nullable String oazaChoKana;
 
   /** 丁目名。 */
-  private final String chomeName;
+  private final @Nullable String chomeName;
 
   /** 丁目名かな。 */
-  private final String chomeKana;
+  private final @Nullable String chomeKana;
 
   /** 小字名。 */
-  private final String koazaName;
+  private final @Nullable String koazaName;
 
   /** 小字名かな。 */
-  private final String koazaKana;
+  private final @Nullable String koazaKana;
 
   /** 建物名。 */
-  private final String buildingName;
+  private final @Nullable String buildingName;
 
   /** 建物名かな。 */
-  private final String buildingKana;
+  private final @Nullable String buildingKana;
 
   /** 部屋番号。 */
-  private final String roomNo;
+  private final @Nullable String roomNo;
 
   /** null の値を持つインスタンスを作成します。 */
   public Address() {
@@ -156,11 +156,11 @@ public class Address extends ContactBase {
     this.roomNo = null;
   }
 
-  private Address(String value, String prefName, String prefKana, String postalCode,
-                  String countryName, String countryKana, String cityName, String cityKana,
-                  String wardName, String wardKana, String oazaChoName, String oazaChoKana,
-                  String chomeName, String chomeKana, String koazaName, String koazaKana,
-                  String buildingName, String buildingKana, String roomNo) {
+  private Address(@Nullable String value, @Nullable String prefName, @Nullable String prefKana, @Nullable String postalCode,
+                  @Nullable String countryName, @Nullable String countryKana, @Nullable String cityName, @Nullable String cityKana,
+                  @Nullable String wardName, @Nullable String wardKana, @Nullable String oazaChoName, @Nullable String oazaChoKana,
+                  @Nullable String chomeName, @Nullable String chomeKana, @Nullable String koazaName, @Nullable String koazaKana,
+                  @Nullable String buildingName, @Nullable String buildingKana, @Nullable String roomNo) {
     super(value);
     this.type = ContactType.ADDRESS;
     this.prefName = prefName;
@@ -476,25 +476,25 @@ public class Address extends ContactBase {
    * <p>M2修正により、19個の重载メソッドの代わりにこのBuilderパターンを使用します。
    */
   public static class Builder {
-    private String address;
-    private String prefName;
-    private String prefKana;
-    private String postalCode;
-    private String countryName;
-    private String countryKana;
-    private String cityName;
-    private String cityKana;
-    private String wardName;
-    private String wardKana;
-    private String oazaChoName;
-    private String oazaChoKana;
-    private String chomeName;
-    private String chomeKana;
-    private String koazaName;
-    private String koazaKana;
-    private String buildingName;
-    private String buildingKana;
-    private String roomNo;
+    private @Nullable String address;
+    private @Nullable String prefName;
+    private @Nullable String prefKana;
+    private @Nullable String postalCode;
+    private @Nullable String countryName;
+    private @Nullable String countryKana;
+    private @Nullable String cityName;
+    private @Nullable String cityKana;
+    private @Nullable String wardName;
+    private @Nullable String wardKana;
+    private @Nullable String oazaChoName;
+    private @Nullable String oazaChoKana;
+    private @Nullable String chomeName;
+    private @Nullable String chomeKana;
+    private @Nullable String koazaName;
+    private @Nullable String koazaKana;
+    private @Nullable String buildingName;
+    private @Nullable String buildingKana;
+    private @Nullable String roomNo;
 
     private Builder() {
     }
@@ -505,7 +505,7 @@ public class Address extends ContactBase {
      * @param address 住所
      * @return このビルダー
      */
-    public Builder address(String address) {
+    public Builder address(@Nullable String address) {
       this.address = address;
       return this;
     }
@@ -516,7 +516,7 @@ public class Address extends ContactBase {
      * @param prefName 都道府県名
      * @return このビルダー
      */
-    public Builder prefName(String prefName) {
+    public Builder prefName(@Nullable String prefName) {
       this.prefName = prefName;
       return this;
     }
@@ -527,7 +527,7 @@ public class Address extends ContactBase {
      * @param prefKana 都道府県名かな
      * @return このビルダー
      */
-    public Builder prefKana(String prefKana) {
+    public Builder prefKana(@Nullable String prefKana) {
       this.prefKana = prefKana;
       return this;
     }
@@ -538,7 +538,7 @@ public class Address extends ContactBase {
      * @param postalCode 郵便番号
      * @return このビルダー
      */
-    public Builder postalCode(String postalCode) {
+    public Builder postalCode(@Nullable String postalCode) {
       this.postalCode = postalCode;
       return this;
     }
@@ -549,7 +549,7 @@ public class Address extends ContactBase {
      * @param countryName 国名
      * @return このビルダー
      */
-    public Builder countryName(String countryName) {
+    public Builder countryName(@Nullable String countryName) {
       this.countryName = countryName;
       return this;
     }
@@ -560,7 +560,7 @@ public class Address extends ContactBase {
      * @param countryKana 国名かな
      * @return このビルダー
      */
-    public Builder countryKana(String countryKana) {
+    public Builder countryKana(@Nullable String countryKana) {
       this.countryKana = countryKana;
       return this;
     }
@@ -571,7 +571,7 @@ public class Address extends ContactBase {
      * @param cityName 市区町村名
      * @return このビルダー
      */
-    public Builder cityName(String cityName) {
+    public Builder cityName(@Nullable String cityName) {
       this.cityName = cityName;
       return this;
     }
@@ -582,7 +582,7 @@ public class Address extends ContactBase {
      * @param cityKana 市区町村名かな
      * @return このビルダー
      */
-    public Builder cityKana(String cityKana) {
+    public Builder cityKana(@Nullable String cityKana) {
       this.cityKana = cityKana;
       return this;
     }
@@ -593,7 +593,7 @@ public class Address extends ContactBase {
      * @param wardName 区名
      * @return このビルダー
      */
-    public Builder wardName(String wardName) {
+    public Builder wardName(@Nullable String wardName) {
       this.wardName = wardName;
       return this;
     }
@@ -604,7 +604,7 @@ public class Address extends ContactBase {
      * @param wardKana 区名かな
      * @return このビルダー
      */
-    public Builder wardKana(String wardKana) {
+    public Builder wardKana(@Nullable String wardKana) {
       this.wardKana = wardKana;
       return this;
     }
@@ -615,7 +615,7 @@ public class Address extends ContactBase {
      * @param oazaChoName 大字町名
      * @return このビルダー
      */
-    public Builder oazaChoName(String oazaChoName) {
+    public Builder oazaChoName(@Nullable String oazaChoName) {
       this.oazaChoName = oazaChoName;
       return this;
     }
@@ -626,7 +626,7 @@ public class Address extends ContactBase {
      * @param oazaChoKana 大字町名かな
      * @return このビルダー
      */
-    public Builder oazaChoKana(String oazaChoKana) {
+    public Builder oazaChoKana(@Nullable String oazaChoKana) {
       this.oazaChoKana = oazaChoKana;
       return this;
     }
@@ -637,7 +637,7 @@ public class Address extends ContactBase {
      * @param chomeName 丁目名
      * @return このビルダー
      */
-    public Builder chomeName(String chomeName) {
+    public Builder chomeName(@Nullable String chomeName) {
       this.chomeName = chomeName;
       return this;
     }
@@ -648,7 +648,7 @@ public class Address extends ContactBase {
      * @param chomeKana 丁目名かな
      * @return このビルダー
      */
-    public Builder chomeKana(String chomeKana) {
+    public Builder chomeKana(@Nullable String chomeKana) {
       this.chomeKana = chomeKana;
       return this;
     }
@@ -659,7 +659,7 @@ public class Address extends ContactBase {
      * @param koazaName 小字名
      * @return このビルダー
      */
-    public Builder koazaName(String koazaName) {
+    public Builder koazaName(@Nullable String koazaName) {
       this.koazaName = koazaName;
       return this;
     }
@@ -670,7 +670,7 @@ public class Address extends ContactBase {
      * @param koazaKana 小字名かな
      * @return このビルダー
      */
-    public Builder koazaKana(String koazaKana) {
+    public Builder koazaKana(@Nullable String koazaKana) {
       this.koazaKana = koazaKana;
       return this;
     }
@@ -681,7 +681,7 @@ public class Address extends ContactBase {
      * @param buildingName 建物名
      * @return このビルダー
      */
-    public Builder buildingName(String buildingName) {
+    public Builder buildingName(@Nullable String buildingName) {
       this.buildingName = buildingName;
       return this;
     }
@@ -692,7 +692,7 @@ public class Address extends ContactBase {
      * @param buildingKana 建物名かな
      * @return このビルダー
      */
-    public Builder buildingKana(String buildingKana) {
+    public Builder buildingKana(@Nullable String buildingKana) {
       this.buildingKana = buildingKana;
       return this;
     }
@@ -703,7 +703,7 @@ public class Address extends ContactBase {
      * @param roomNo 部屋番号
      * @return このビルダー
      */
-    public Builder roomNo(String roomNo) {
+    public Builder roomNo(@Nullable String roomNo) {
       this.roomNo = roomNo;
       return this;
     }
@@ -772,7 +772,7 @@ public class Address extends ContactBase {
    *
    * @return 都道府県名。{@code null} の可能性があります。
    */
-  public String getPrefName() {
+  public @Nullable String getPrefName() {
     return prefName;
   }
 
@@ -781,7 +781,7 @@ public class Address extends ContactBase {
    *
    * @return 都道府県名かな。{@code null} の可能性があります。
    */
-  public String getPrefKana() {
+  public @Nullable String getPrefKana() {
     return prefKana;
   }
 
@@ -790,7 +790,7 @@ public class Address extends ContactBase {
    *
    * @return 郵便番号。{@code null} の可能性があります。
    */
-  public String getPostalCode() {
+  public @Nullable String getPostalCode() {
     return postalCode;
   }
 
@@ -799,7 +799,7 @@ public class Address extends ContactBase {
    *
    * @return 国名。{@code null} の可能性があります。
    */
-  public String getCountryName() {
+  public @Nullable String getCountryName() {
     return countryName;
   }
 
@@ -808,7 +808,7 @@ public class Address extends ContactBase {
    *
    * @return 国名かな。{@code null} の可能性があります。
    */
-  public String getCountryKana() {
+  public @Nullable String getCountryKana() {
     return countryKana;
   }
 
@@ -817,7 +817,7 @@ public class Address extends ContactBase {
    *
    * @return 市区町村名。{@code null} の可能性があります。
    */
-  public String getCityName() {
+  public @Nullable String getCityName() {
     return cityName;
   }
 
@@ -826,7 +826,7 @@ public class Address extends ContactBase {
    *
    * @return 市区町村名かな。{@code null} の可能性があります。
    */
-  public String getCityKana() {
+  public @Nullable String getCityKana() {
     return cityKana;
   }
 
@@ -835,7 +835,7 @@ public class Address extends ContactBase {
    *
    * @return 区名。{@code null} の可能性があります。
    */
-  public String getWardName() {
+  public @Nullable String getWardName() {
     return wardName;
   }
 
@@ -844,7 +844,7 @@ public class Address extends ContactBase {
    *
    * @return 区名かな。{@code null} の可能性があります。
    */
-  public String getWardKana() {
+  public @Nullable String getWardKana() {
     return wardKana;
   }
 
@@ -853,7 +853,7 @@ public class Address extends ContactBase {
    *
    * @return 大字町名。{@code null} の可能性があります。
    */
-  public String getOazaChoName() {
+  public @Nullable String getOazaChoName() {
     return oazaChoName;
   }
 
@@ -862,7 +862,7 @@ public class Address extends ContactBase {
    *
    * @return 大字町名かな。{@code null} の可能性があります。
    */
-  public String getOazaChoKana() {
+  public @Nullable String getOazaChoKana() {
     return oazaChoKana;
   }
 
@@ -871,7 +871,7 @@ public class Address extends ContactBase {
    *
    * @return 丁目名。{@code null} の可能性があります。
    */
-  public String getChomeName() {
+  public @Nullable String getChomeName() {
     return chomeName;
   }
 
@@ -880,7 +880,7 @@ public class Address extends ContactBase {
    *
    * @return 丁目名かな。{@code null} の可能性があります。
    */
-  public String getChomeKana() {
+  public @Nullable String getChomeKana() {
     return chomeKana;
   }
 
@@ -889,7 +889,7 @@ public class Address extends ContactBase {
    *
    * @return 小字名。{@code null} の可能性があります。
    */
-  public String getKoazaName() {
+  public @Nullable String getKoazaName() {
     return koazaName;
   }
 
@@ -898,7 +898,7 @@ public class Address extends ContactBase {
    *
    * @return 小字名かな。{@code null} の可能性があります。
    */
-  public String getKoazaKana() {
+  public @Nullable String getKoazaKana() {
     return koazaKana;
   }
 
@@ -907,7 +907,7 @@ public class Address extends ContactBase {
    *
    * @return 建物名。{@code null} の可能性があります。
    */
-  public String getBuildingName() {
+  public @Nullable String getBuildingName() {
     return buildingName;
   }
 
@@ -916,7 +916,7 @@ public class Address extends ContactBase {
    *
    * @return 建物名かな。{@code null} の可能性があります。
    */
-  public String getBuildingKana() {
+  public @Nullable String getBuildingKana() {
     return buildingKana;
   }
 
@@ -925,7 +925,7 @@ public class Address extends ContactBase {
    *
    * @return 部屋番号。{@code null} の可能性があります。
    */
-  public String getRoomNo() {
+  public @Nullable String getRoomNo() {
     return roomNo;
   }
 
@@ -1020,7 +1020,7 @@ public class Address extends ContactBase {
      * @return データベースに保存する {@code String}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public String convertToDatabaseColumn(Address attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable Address attribute) {
       if (attribute == null) {
         return null;
       }

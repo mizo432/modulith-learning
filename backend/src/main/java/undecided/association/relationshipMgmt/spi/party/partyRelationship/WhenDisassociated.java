@@ -19,7 +19,7 @@ import com.github.mizo432.shared.value.DateTimeValue;
 @EqualsAndHashCode
 public class WhenDisassociated implements DateTimeValue {
 
-  private final LocalDateTime value;
+  private final @Nullable LocalDateTime value;
 
   /** null の {@code LocalDateTime} を持つインスタンスを作成します。 */
   public WhenDisassociated() {
@@ -64,7 +64,7 @@ public class WhenDisassociated implements DateTimeValue {
    * @return 関連付け解除日時。{@code null} の可能性があります。
    */
   @Override
-  public LocalDateTime value() {
+  public @Nullable LocalDateTime value() {
     return value;
   }
 
@@ -84,7 +84,7 @@ public class WhenDisassociated implements DateTimeValue {
       implements AttributeConverter<WhenDisassociated, LocalDateTime> {
 
     @Override
-    public LocalDateTime convertToDatabaseColumn(WhenDisassociated attribute) {
+    public @Nullable LocalDateTime convertToDatabaseColumn(@Nullable WhenDisassociated attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

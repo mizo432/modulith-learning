@@ -8,9 +8,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import com.github.mizo432.shared.common.precondition.ObjectPrecondition;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -25,8 +23,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(name = "employees", schema = "relationship_mgmt")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SimpleEmployee {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected SimpleEmployee() {}
 
   /** 従業員の一意な識別子（Snowflake ID）。 */
   @Id

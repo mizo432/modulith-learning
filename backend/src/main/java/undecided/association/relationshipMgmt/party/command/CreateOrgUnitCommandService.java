@@ -1,6 +1,7 @@
 package undecided.association.relationshipMgmt.party.command;
 import java.time.Clock;
 
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,7 +74,7 @@ public class CreateOrgUnitCommandService implements CreateOrgUnitCommand {
 
     OrgUnit orgUnit = OrgUnit.create(
         SnowflakeId.of(snowflakeIdGenerator.nextId()),
-        orgUnitDto.getOrgUnitCode().value(),
+        Objects.requireNonNull(orgUnitDto.getOrgUnitCode().value()),
         LocalDateTime.now(clock),
         orgUnitDto.getOrgUnitName(),
         orgUnitDto.getOrgUnitCode(),

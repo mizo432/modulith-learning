@@ -4,7 +4,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.association.relationshipMgmt.spi.party.Party;
@@ -24,8 +23,11 @@ import java.time.LocalDateTime;
 @Table(name = "People", schema = SchemaRelationshipMgmt.NAME)
 @Entity
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Person extends Party {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Person() {}
 
   /** 個人の法的名前。公式な文書や識別に使用されます。 */
   protected LegalName legalName;
@@ -34,7 +36,7 @@ public class Person extends Party {
   protected DateOfBirth dateOfBirth;
 
   /** 個人の死亡日。nullの場合は生存中とみなされます。 */
-  protected DateOfDie dateOfDie;
+  protected @Nullable DateOfDie dateOfDie;
 
   /**
    * 個人インスタンスを作成します。

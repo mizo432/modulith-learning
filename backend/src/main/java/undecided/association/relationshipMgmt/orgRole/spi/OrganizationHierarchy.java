@@ -4,9 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -19,8 +17,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(name = "organization_hierarchy", schema = SchemaRelationshipMgmt.NAME)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OrganizationHierarchy {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected OrganizationHierarchy() {}
   @Id
   @Column(name = "hierarchy_id")
   private SnowflakeId hierarchyId;

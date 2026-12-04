@@ -29,7 +29,7 @@ public class HoldersName implements StringValue<HoldersName> {
   private static final String REGEX =
       "^[\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\u3005a-zA-Z0-9\s]+$";
 
-  private final String value;
+  private final @Nullable String value;
 
   protected HoldersName() {
     value = null;
@@ -83,7 +83,7 @@ public class HoldersName implements StringValue<HoldersName> {
    * @return 口座名義人の名前
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -112,7 +112,7 @@ public class HoldersName implements StringValue<HoldersName> {
   public static class HoldersNameConverter implements AttributeConverter<HoldersName, String> {
 
     @Override
-    public String convertToDatabaseColumn(HoldersName attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable HoldersName attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

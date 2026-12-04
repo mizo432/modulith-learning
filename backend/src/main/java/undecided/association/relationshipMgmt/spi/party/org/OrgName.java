@@ -27,7 +27,7 @@ public class OrgName implements StringCode<OrgName> {
   /** 組織名の最大文字数。 */
   public static final int MAX_LENGTH = 100;
 
-  private final String value;
+  private final @Nullable String value;
 
   protected OrgName() {
     value = null;
@@ -79,7 +79,7 @@ public class OrgName implements StringCode<OrgName> {
    * @return 組織名の文字列
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -114,7 +114,7 @@ public class OrgName implements StringCode<OrgName> {
      * @return データベースに保存する {@code String}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public String convertToDatabaseColumn(OrgName attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable OrgName attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

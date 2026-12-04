@@ -27,7 +27,7 @@ public class GovtAssignedId implements StringCode<GovtAssignedId> {
   /** 政府発行IDの最大桁数。 */
   public static final int MAX_LENGTH = 50;
 
-  private final String value;
+  private final @Nullable String value;
 
   protected GovtAssignedId() {
     value = null;
@@ -83,7 +83,7 @@ public class GovtAssignedId implements StringCode<GovtAssignedId> {
    * @return 政府発行IDの文字列
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -113,7 +113,7 @@ public class GovtAssignedId implements StringCode<GovtAssignedId> {
       implements AttributeConverter<GovtAssignedId, String> {
 
     @Override
-    public String convertToDatabaseColumn(GovtAssignedId attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable GovtAssignedId attribute) {
       return attribute != null ? attribute.value() : null;
     }
 

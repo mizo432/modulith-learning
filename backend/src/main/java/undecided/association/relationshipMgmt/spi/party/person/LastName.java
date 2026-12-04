@@ -24,7 +24,7 @@ public class LastName implements StringCode<LastName> {
   /** 姓の最大文字数。 */
   public static final int MAX_LENGTH = 50;
 
-  private final String value;
+  private final @Nullable String value;
 
   protected LastName() {
     value = null;
@@ -76,7 +76,7 @@ public class LastName implements StringCode<LastName> {
    * @return 姓の文字列
    */
   @Override
-  public String value() {
+  public @Nullable String value() {
     return value;
   }
 
@@ -96,6 +96,7 @@ public class LastName implements StringCode<LastName> {
    * @return 姓の文字列
    */
   @Override
+  @SuppressWarnings("NullAway")
   public String toString() {
     return SensitiveDataMasker.maskName(value);
   }
@@ -111,7 +112,7 @@ public class LastName implements StringCode<LastName> {
      * @return 暗号化された {@code String}。属性が {@code null} の場合は {@code null}
      */
     @Override
-    public String convertToDatabaseColumn(LastName attribute) {
+    public @Nullable String convertToDatabaseColumn(@Nullable LastName attribute) {
       if (attribute == null) {
         return null;
       }

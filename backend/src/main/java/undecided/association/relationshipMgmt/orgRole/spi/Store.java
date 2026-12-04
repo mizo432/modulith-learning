@@ -5,9 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -19,8 +18,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(name = "store", schema = SchemaRelationshipMgmt.NAME)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Store {
+
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Store() {}
   @Id
   @Column(name = "store_id")
   private SnowflakeId storeId;
@@ -35,11 +37,11 @@ public class Store {
 
   /** 住所。 */
   @Column(name = "address", length = 200)
-  private String address;
+  private @Nullable String address;
 
   /** 電話番号。 */
   @Column(name = "phone_number", length = 20)
-  private String phoneNumber;
+  private @Nullable String phoneNumber;
 
   /** 状態（有効/無効）。 */
   @Column(name = "status", nullable = false, length = 20)
@@ -51,7 +53,7 @@ public class Store {
 
   /** 有効終了日。 */
   @Column(name = "valid_to")
-  private LocalDateTime validTo;
+  private @Nullable LocalDateTime validTo;
 
   /**
    * 店舗を作成します。
