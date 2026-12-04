@@ -37,6 +37,9 @@ jest.mock('../../services/storyMapService', () => ({
     listStoryMaps: jest.fn(),
     getStoryMapTree: jest.fn(),
     getChangeHistories: jest.fn(),
+    publishStoryMap: jest.fn(),
+    createStoryMapVersion: jest.fn(),
+    getStoryMapVersions: jest.fn(),
     createStoryMap: jest.fn(),
     updateStoryMap: jest.fn(),
     deleteStoryMap: jest.fn(),
@@ -266,6 +269,7 @@ describe('StoryMapBoard（UC-BL-023 第1段）', () => {
     (backlogItemService.getBacklogItemsByTeam as jest.Mock).mockResolvedValue(mockItems);
     (storyMapService.listStoryMaps as jest.Mock).mockResolvedValue([mockMap]);
     (storyMapService.getStoryMapTree as jest.Mock).mockResolvedValue(mockTree);
+    (storyMapService.getStoryMapVersions as jest.Mock).mockResolvedValue([]);
     (personaService.getPersonas as jest.Mock).mockResolvedValue(mockPersonas);
   });
 
@@ -515,5 +519,83 @@ describe('StoryMapBoard 変更履歴（UC-BL-023 第3段）', () => {
 
     expect(await screen.findByText('Activity「探す」を作成')).toBeInTheDocument();
     expect(storyMapService.getChangeHistories).toHaveBeenCalledWith('map-1', 'emp-1');
+  });
+
+  it('POが公開ボタンを押したとき、公開APIが呼ばれること', async () => {
+    const user = userEvent.setup();
+    (storyMapService.publishStoryMap as jest.Mock).mockResolvedValue({
+      ...mockMap,
+      status: 'PUBLISHED',
+      statusLabel: '公開',
+      mapVersion: '1',
+    });
+    renderBoard();
+    await screen.findByText('探す');
+
+    await user.click(screen.getByRole('button', {name: '公開'}));
+
+    await waitFor(() =>
+      expect(storyMapService.publishStoryMap).toHaveBeenCalledWith('map-1', 'emp-1'),
+    );
+  });
+
+  it('公開済みマップでは編集ボタンが表示されず、新しいバージョンを作成できること', async () => {
+    const user = userEvent.setup();
+    const publishedMap = {
+      ...mockMap,
+      status: 'PUBLISHED' as const,
+      statusLabel: '公開',
+      mapVersion: '1',
+    };
+    const publishedTree = {...mockTree, status: 'PUBLISHED' as const, statusLabel: '公開', mapVersion: '1'};
+    (storyMapService.listStoryMaps as jest.Mock).mockResolvedValue([publishedMap]);
+    (storyMapService.getStoryMapTree as jest.Mock).mockResolvedValue(publishedTree);
+    (storyMapService.getStoryMapVersions as jest.Mock).mockResolvedValue([
+      publishedMap,
+      {...mockMap, id: 'map-2', status: 'DRAFT' as const, statusLabel: '下書き', mapVersion: '2'},
+    ]);
+    (storyMapService.createStoryMapVersion as jest.Mock).mockResolvedValue({
+      ...mockMap,
+      id: 'map-2',
+      mapVersion: '2',
+    });
+    renderBoard();
+    await screen.findByText('探す');
+
+    expect(screen.queryByRole('button', {name: 'Activityを追加'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'マップを編集'})).not.toBeInTheDocument();
+    expect(screen.getByText('バージョン 1')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', {name: '新しいバージョンを作成'}));
+
+    await waitFor(() =>
+      expect(storyMapService.createStoryMapVersion).toHaveBeenCalledWith('map-1', 'emp-1'),
+    );
+  });
+
+  it('バージョン一覧から別のバージョンへ切り替えられること', async () => {
+    const user = userEvent.setup();
+    const publishedMap = {
+      ...mockMap,
+      status: 'PUBLISHED' as const,
+      statusLabel: '公開',
+      mapVersion: '1',
+    };
+    const publishedTree = {...mockTree, status: 'PUBLISHED' as const, statusLabel: '公開', mapVersion: '1'};
+    (storyMapService.listStoryMaps as jest.Mock).mockResolvedValue([publishedMap]);
+    (storyMapService.getStoryMapTree as jest.Mock).mockResolvedValue(publishedTree);
+    (storyMapService.getStoryMapVersions as jest.Mock).mockResolvedValue([
+      publishedMap,
+      {...mockMap, id: 'map-2', status: 'DRAFT' as const, statusLabel: '下書き', mapVersion: '2'},
+    ]);
+    renderBoard();
+    await screen.findByText('探す');
+
+    await user.click(screen.getByRole('combobox', {name: 'バージョン'}));
+    await user.click(await screen.findByRole('option', {name: 'バージョン 2（下書き）'}));
+
+    await waitFor(() =>
+      expect(storyMapService.getStoryMapTree).toHaveBeenCalledWith('map-2', 'emp-1'),
+    );
   });
 });

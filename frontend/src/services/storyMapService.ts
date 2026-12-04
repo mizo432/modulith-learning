@@ -8,6 +8,7 @@ export interface StoryMap {
   id: string;
   scrumTeamId: string;
   productId: string;
+  seriesId?: string | null;
   mapName: string;
   description?: string | null;
   status: StoryMapStatus;
@@ -425,6 +426,36 @@ const storyMapService = {
   ): Promise<StoryMapTree> {
     const response = await api.delete(`/v1/story-maps/${storyMapId}/personas`, {
       data: {personaId, actorEmployeeId},
+    });
+    return response.data;
+  },
+
+  /** Story Mapを公開する（POのみ。公開後のマップを返す） */
+  async publishStoryMap(storyMapId: string, actorEmployeeId: string): Promise<StoryMap> {
+    const response = await api.post(`/v1/story-maps/${storyMapId}/publish`, {
+      actorEmployeeId,
+    });
+    return response.data;
+  },
+
+  /** 公開済みStory Mapの新しいバージョンを作成する（作成したマップを返す） */
+  async createStoryMapVersion(
+    storyMapId: string,
+    actorEmployeeId: string,
+  ): Promise<StoryMap> {
+    const response = await api.post(`/v1/story-maps/${storyMapId}/versions`, {
+      actorEmployeeId,
+    });
+    return response.data;
+  },
+
+  /** 同じ系列のバージョン一覧を取得する（バージョン番号の昇順） */
+  async getStoryMapVersions(
+    storyMapId: string,
+    actorEmployeeId: string,
+  ): Promise<StoryMap[]> {
+    const response = await api.get(`/v1/story-maps/${storyMapId}/versions`, {
+      params: {actorEmployeeId},
     });
     return response.data;
   },

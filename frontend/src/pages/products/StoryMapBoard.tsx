@@ -69,6 +69,7 @@ const StoryMapBoard: React.FC = () => {
   const [maps, setMaps] = useState<StoryMap[]>([]);
   const [selectedMapId, setSelectedMapId] = useState<string>('');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [versions, setVersions] = useState<StoryMap[]>([]);
   const [histories, setHistories] = useState<StoryMapChangeHistory[]>([]);
   const [tree, setTree] = useState<StoryMapTree | null>(null);
   const [personas, setPersonas] = useState<Persona[]>([]);
@@ -113,10 +114,19 @@ const StoryMapBoard: React.FC = () => {
       team.smEmployeeId === actor ||
       (team.memberEmployeeIds ?? []).includes(actor));
 
+  const isPo = !!team && !!actor && team.poEmployeeId === actor;
+  const canEditCurrentMap = canEdit && tree?.status !== 'PUBLISHED';
+
   const loadTree = useCallback(
     async (mapId: string) => {
       const loaded = await storyMapService.getStoryMapTree(mapId, actor);
       setTree(loaded);
+      try {
+        const loadedVersions = await storyMapService.getStoryMapVersions(mapId, actor);
+        setVersions(Array.isArray(loadedVersions) ? loadedVersions : []);
+      } catch {
+        setVersions([]);
+      }
     },
     [actor],
   );
@@ -181,6 +191,26 @@ const StoryMapBoard: React.FC = () => {
   const handleSelectMap = async (mapId: string) => {
     setSelectedMapId(mapId);
     await runMutation(async () => loadTree(mapId));
+  };
+
+  const publishMap = async () => {
+    if (!tree) {
+      return;
+    }
+    await runMutation(async () => {
+      await storyMapService.publishStoryMap(tree.id, actor);
+      await loadMaps(tree.id);
+    });
+  };
+
+  const createVersion = async () => {
+    if (!tree) {
+      return;
+    }
+    await runMutation(async () => {
+      const created = await storyMapService.createStoryMapVersion(tree.id, actor);
+      await loadMaps(created.id);
+    });
   };
 
   const openCreateMap = () => {
@@ -541,7 +571,7 @@ const StoryMapBoard: React.FC = () => {
             マップを作成
           </Button>
         )}
-        {canEdit && tree && (
+        {canEditCurrentMap && tree && (
           <>
             <Button variant="outlined" onClick={openEditMap}>
               マップを編集
@@ -559,6 +589,34 @@ const StoryMapBoard: React.FC = () => {
           <Button variant="outlined" onClick={openHistory}>
             変更履歴
           </Button>
+        )}
+        {tree?.mapVersion && <Chip label={`バージョン ${tree.mapVersion}`} size="small" />}
+        {isPo && tree && tree.status !== 'PUBLISHED' && (
+          <Button variant="contained" onClick={publishMap}>
+            公開
+          </Button>
+        )}
+        {canEdit && tree && tree.status === 'PUBLISHED' && (
+          <Button variant="contained" onClick={createVersion}>
+            新しいバージョンを作成
+          </Button>
+        )}
+        {versions.length > 1 && (
+          <FormControl sx={{minWidth: 180}} size="small">
+            <InputLabel id="story-map-version-label">バージョン</InputLabel>
+            <Select
+              labelId="story-map-version-label"
+              label="バージョン"
+              value={tree?.id ?? ''}
+              onChange={(e) => handleSelectMap(e.target.value)}
+            >
+              {versions.map((version) => (
+                <MenuItem key={version.id} value={version.id}>
+                  バージョン {version.mapVersion ?? '-'}（{version.statusLabel}）
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
         )}
       </Stack>
 
@@ -595,7 +653,7 @@ const StoryMapBoard: React.FC = () => {
               key={personaId}
               size="small"
               label={personaName(personaId)}
-              onDelete={canEdit ? () => removeMapPersona(personaId) : undefined}
+              onDelete={canEditCurrentMap ? () => removeMapPersona(personaId) : undefined}
             />
           ))}
           {(tree.personaIds ?? []).length === 0 && (
@@ -603,7 +661,7 @@ const StoryMapBoard: React.FC = () => {
               未設定
             </Typography>
           )}
-          {canEdit && (
+          {canEditCurrentMap && (
             <>
               <FormControl size="small" sx={{minWidth: 200}}>
                 <InputLabel id="map-persona-label">追加するPersona</InputLabel>
@@ -638,7 +696,7 @@ const StoryMapBoard: React.FC = () => {
                 <Typography variant="h6" sx={{flexGrow: 1}}>
                   {activity.name}
                 </Typography>
-                {canEdit && (
+                {canEditCurrentMap && (
                   <>
                     <IconButton
                       size="small"
@@ -682,7 +740,7 @@ const StoryMapBoard: React.FC = () => {
                       <Typography variant="subtitle1" sx={{flexGrow: 1}}>
                         {task.name}
                       </Typography>
-                      {canEdit && (
+                      {canEditCurrentMap && (
                         <>
                           <IconButton
                             size="small"
@@ -719,7 +777,7 @@ const StoryMapBoard: React.FC = () => {
                               <Chip size="small" label={`SP ${story.storyPoint}`} />
                             )}
                           </Stack>
-                          {canEdit && (
+                          {canEditCurrentMap && (
                             <Stack direction="row" spacing={0.5} alignItems="center" sx={{mt: 0.5}}>
                               <IconButton
                                 size="small"
@@ -762,7 +820,7 @@ const StoryMapBoard: React.FC = () => {
                         </Paper>
                       ))}
                     </Stack>
-                    {canEdit && (
+                    {canEditCurrentMap && (
                       <Button size="small" sx={{mt: 1}} onClick={() => setPlaceTaskId(task.id)}>
                         Storyを配置
                       </Button>
@@ -770,7 +828,7 @@ const StoryMapBoard: React.FC = () => {
                   </Paper>
                 ))}
               </Stack>
-              {canEdit && (
+              {canEditCurrentMap && (
                 <Button size="small" sx={{mt: 1}} onClick={() => openAddTask(activity.id)}>
                   Taskを追加
                 </Button>
@@ -785,7 +843,7 @@ const StoryMapBoard: React.FC = () => {
             <Typography variant="h6" sx={{flexGrow: 1}}>
               Release Slice
             </Typography>
-            {canEdit && (
+            {canEditCurrentMap && (
               <Button variant="outlined" onClick={openAddSlice}>
                 Sliceを追加
               </Button>
@@ -800,7 +858,7 @@ const StoryMapBoard: React.FC = () => {
                   </Typography>
                   <Chip size="small" label={`Story ${slice.storyCount}件`} />
                   <Chip size="small" label={`合計 ${slice.totalStoryPoints} pt`} />
-                  {canEdit && (
+                  {canEditCurrentMap && (
                     <>
                       <IconButton
                         size="small"
@@ -842,7 +900,7 @@ const StoryMapBoard: React.FC = () => {
                           <Chip size="small" label={`SP ${story.storyPoint}`} />
                         )}
                       </Stack>
-                      {canEdit && (
+                      {canEditCurrentMap && (
                         <Stack direction="row" spacing={0.5} alignItems="center" sx={{mt: 0.5}}>
                           <FormControl size="small" sx={{minWidth: 160}}>
                             <Select
@@ -875,7 +933,7 @@ const StoryMapBoard: React.FC = () => {
                     </Paper>
                   ))}
                 </Stack>
-                {canEdit && (
+                {canEditCurrentMap && (
                   <Stack direction="row" spacing={1} alignItems="center" sx={{mt: 1}}>
                     <FormControl size="small" sx={{minWidth: 220}}>
                       <InputLabel id={`assign-story-${slice.id}-label`}>割り当てるStory</InputLabel>
