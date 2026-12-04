@@ -26,3 +26,21 @@
 - 対象範囲の全パッケージに @NullMarked（package-info）がある
 - `./gradlew :backend:compileJava` が NullAway エラーなしで通る
 - backend small テスト全体がパスする
+
+## 結果
+
+- package-info: 50件（既存38件へ注釈追加、新規12件）。ただし personRole.spi.employee は対象外とした（下記「制約」参照）
+- NullAway エラー解消の波: 第1波100件（javac 表示上限）→ 第2波71件 → 第3波5件 → 0件
+- 対応の要点:
+  - 値オブジェクト（StringCode 系・DateTimeValue 系）: 「空」インスタンスのセマンティクスのため value を @Nullable にし、コンバーターも @Nullable 契約にした。マスク付き toString はマスカが null を返すため、挙動を変えないようメソッド単位の @SuppressWarnings(NullAway) で対応
+  - エンティティ28クラス: Lombok @NoArgsConstructor を理由コメント付き @SuppressWarnings(NullAway) の明示コンストラクタに置換。@Column の nullable と突き合わせて @Nullable を付与
+  - Address: 本体・ゲッター・Builder・コンバーターへ @Nullable を伝播
+  - ファクトリ引数・サービス: Role.create / RoleAssignmentForOrg.create / Employee.create の引数を呼び出し側に合わせて @Nullable 化。CreateOrgCommandService / CreateOrgUnitCommandService は DTO の code を Objects.requireNonNull で受けた
+- 検証（実測）:
+  - :backend:compileJava 成功（NullAway エラー 0件）
+  - backend small: 2746件 / 失敗0 / スキップ1（ベースライン一致）
+  - medium（undecided.association.*）: 51件 / 失敗0 / エラー0 / スキップ0
+
+## 制約（personRole.spi.employee）
+
+このパッケージの package-info に注釈を付けると package-info.class が生成され、Hibernate 7.4.15 が EntityManagerFactory 起動時にパッケージ名をクラスとして読み込もうとして ClassNotFoundException で失敗する（Spring ORM 7.1.0 の PersistenceManagedTypesScanner が package-info.class を管理対象パッケージとして渡す経路）。@NullMarked でも @NamedInterface でも再現し、注釈を外すと解消することを medium テストで実証した。他の49パッケージでは発生しない。恒久対応はサブ Issue で追跡する。
