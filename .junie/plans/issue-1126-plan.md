@@ -78,3 +78,11 @@ UC-BL-023「Story Mappingを行う」（#827）の第2段。第1段（Story Map�
 ## 結果
 
 （完了時に追記）
+
+## 結果（2026-12-04 完了）
+
+- バックエンド: StoryMapReleaseSlice（INF-BL-17）・ReleaseSliceStory（INF-BL-18）のエンティティ／リポジトリ／コマンド／サービス／REST を実装。割り当ては同一マップ内で1 Story 1 Slice（Q1=A：他 Slice への割り当ては付け替え、同一 Slice は 409）、配置済み Story のみ割り当て可（Q2=A：未配置は 400）。マップ削除・Slice 削除のカスケード、ツリー取得への Slice 集計（件数・ポイント合計）を含む。Flyway マイグレーション V20261204173000 を追加
+- RDRA: INF-BL-18 と UC-BL-023 代替フロー 8a に設計判断（Q1=A／Q2=A）を追記
+- フロントエンド: storyMapService に Slice 系 API を追加し、SCR-007 に Release Slice（USM-05）領域（追加・編集・削除・並べ替え・割り当て・移動・解除、件数とポイント合計の表示）を実装
+- 検証（実測）: バックエンド Small 2761件・失敗0・スキップ1／Medium は StoryMap 系 7件（うち Release Slice 3件）・失敗0／フロントエンド 37スイート 383件（382成功・1スキップ）、npmBuild 成功
+- 所要時間: 約1時間25分（見込み約4時間）
