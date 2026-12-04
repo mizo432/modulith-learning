@@ -78,10 +78,43 @@ export interface StoryMapActivityNode {
   tasks: StoryMapTaskNode[];
 }
 
+/** Story Map Release Slice（UC-BL-023、INF-BL-17） */
+export interface StoryMapReleaseSlice {
+  id: string;
+  storyMapId: string;
+  name: string;
+  description?: string | null;
+  displayOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** ツリー内のSlice割り当てStory（UC-BL-023、INF-BL-18） */
+export interface StoryMapAssignedStoryNode {
+  assignmentId: string;
+  backlogItemId: string;
+  title: string;
+  storyPoint?: number | null;
+  status: string;
+  statusLabel: string;
+}
+
+/** ツリー内のRelease Slice（Story数とポイント合計を含む） */
+export interface StoryMapReleaseSliceNode {
+  id: string;
+  name: string;
+  description?: string | null;
+  displayOrder: number;
+  storyCount: number;
+  totalStoryPoints: number;
+  stories: StoryMapAssignedStoryNode[];
+}
+
 /** Story Mapツリー（SCR-007） */
 export interface StoryMapTree extends StoryMap {
   personaIds: string[];
   activities: StoryMapActivityNode[];
+  releaseSlices: StoryMapReleaseSliceNode[];
 }
 
 const storyMapService = {
@@ -284,6 +317,81 @@ const storyMapService = {
       actorEmployeeId,
     });
     return response.data;
+  },
+
+  /** Release Sliceを追加する */
+  async addReleaseSlice(
+    storyMapId: string,
+    request: {
+      name: string;
+      description?: string | null;
+      actorEmployeeId: string;
+    },
+  ): Promise<StoryMapReleaseSlice> {
+    const response = await api.post(`/v1/story-maps/${storyMapId}/release-slices`, request);
+    return response.data;
+  },
+
+  /** Release Sliceを更新する */
+  async updateReleaseSlice(
+    sliceId: string,
+    request: {
+      name: string;
+      description?: string | null;
+      actorEmployeeId: string;
+    },
+  ): Promise<StoryMapReleaseSlice> {
+    const response = await api.put(`/v1/story-map-release-slices/${sliceId}`, request);
+    return response.data;
+  },
+
+  /** Release Sliceを削除する */
+  async deleteReleaseSlice(sliceId: string, actorEmployeeId: string): Promise<void> {
+    await api.delete(`/v1/story-map-release-slices/${sliceId}`, {data: {actorEmployeeId}});
+  },
+
+  /** Release Sliceを並べ替える（更新後のツリーを返す） */
+  async reorderReleaseSlices(
+    storyMapId: string,
+    orderedIds: string[],
+    actorEmployeeId: string,
+  ): Promise<StoryMapTree> {
+    const response = await api.post(`/v1/story-maps/${storyMapId}/release-slices/reorder`, {
+      orderedIds,
+      actorEmployeeId,
+    });
+    return response.data;
+  },
+
+  /** 配置済みのStoryをRelease Sliceへ割り当てる（割り当て後のツリーを返す） */
+  async assignStoryToSlice(
+    sliceId: string,
+    backlogItemId: string,
+    actorEmployeeId: string,
+  ): Promise<StoryMapTree> {
+    const response = await api.post(`/v1/story-map-release-slices/${sliceId}/stories`, {
+      backlogItemId,
+      actorEmployeeId,
+    });
+    return response.data;
+  },
+
+  /** 割り当てを別のRelease Sliceへ移動する（移動後のツリーを返す） */
+  async moveAssignment(
+    assignmentId: string,
+    releaseSliceId: string,
+    actorEmployeeId: string,
+  ): Promise<StoryMapTree> {
+    const response = await api.put(`/v1/release-slice-stories/${assignmentId}`, {
+      releaseSliceId,
+      actorEmployeeId,
+    });
+    return response.data;
+  },
+
+  /** 割り当てを解除する */
+  async removeAssignment(assignmentId: string, actorEmployeeId: string): Promise<void> {
+    await api.delete(`/v1/release-slice-stories/${assignmentId}`, {data: {actorEmployeeId}});
   },
 
   /** Story MapのPersona設定を解除する（解除後のツリーを返す） */
