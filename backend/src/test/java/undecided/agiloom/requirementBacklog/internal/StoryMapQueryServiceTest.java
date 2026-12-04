@@ -19,6 +19,8 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemStatus;
+import undecided.agiloom.requirementBacklog.spi.ReleaseSliceStory;
+import undecided.agiloom.requirementBacklog.spi.StoryMapReleaseSlice;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
 import undecided.agiloom.requirementBacklog.spi.StoryMapActivity;
 import undecided.agiloom.requirementBacklog.spi.StoryMapStatus;
@@ -42,6 +44,8 @@ class StoryMapQueryServiceTest {
   private static final SnowflakeId TASK_ID = SnowflakeId.of(3000L);
   private static final SnowflakeId ITEM_ID = SnowflakeId.of(4000L);
   private static final SnowflakeId PLACEMENT_ID = SnowflakeId.of(5000L);
+  private static final SnowflakeId SLICE_ID = SnowflakeId.of(6000L);
+  private static final SnowflakeId ASSIGNMENT_ID = SnowflakeId.of(7000L);
 
   @Mock private StoryMapRepository storyMapRepository;
   @Mock private StoryMapActivityRepository storyMapActivityRepository;
@@ -163,6 +167,54 @@ class StoryMapQueryServiceTest {
     assertThat(storyNode.backlogItem().getTitle()).isEqualTo("検索フォームを表示する");
     assertThat(storyNode.backlogItem().getStoryPoint()).isEqualTo(3);
     assertThat(storyNode.backlogItem().getStatus()).isEqualTo(BacklogItemStatus.ESTIMATED);
+  }
+
+  @Test
+  @DisplayName("ツリーを取得したとき、Release Sliceと割り当てStoryが解決されていること")
+  void shouldGetTreeWithReleaseSlices() {
+    StoryMapReleaseSlice slice =
+        StoryMapReleaseSlice.builder()
+            .id(SLICE_ID)
+            .storyMapId(MAP_ID)
+            .name("MVP")
+            .displayOrder(0)
+            .createdAt(LocalDateTime.now())
+            .updatedAt(LocalDateTime.now())
+            .build();
+    ReleaseSliceStory assignment =
+        ReleaseSliceStory.builder()
+            .id(ASSIGNMENT_ID)
+            .releaseSliceId(SLICE_ID)
+            .backlogItemId(ITEM_ID)
+            .createdAt(LocalDateTime.now())
+            .build();
+    BacklogItem item =
+        BacklogItem.builder()
+            .id(ITEM_ID)
+            .title("検索フォームを表示する")
+            .status(BacklogItemStatus.ESTIMATED)
+            .storyPoint(5)
+            .scrumTeamId(TEAM_ID)
+            .creatorEmployeeId(PO_ID)
+            .createdAt(LocalDateTime.now())
+            .updatedAt(LocalDateTime.now())
+            .build();
+    when(storyMapActivityRepository.findByStoryMapIdOrderByDisplayOrderAsc(MAP_ID))
+        .thenReturn(List.of());
+    when(releaseSliceRepository.findByStoryMapIdOrderByDisplayOrderAsc(MAP_ID))
+        .thenReturn(List.of(slice));
+    when(releaseSliceStoryRepository.findByReleaseSliceIdIn(List.of(SLICE_ID)))
+        .thenReturn(List.of(assignment));
+    when(backlogItemRepository.findAllById(List.of(ITEM_ID))).thenReturn(List.of(item));
+
+    StoryMapTreeData tree = service.getTree(MAP_ID, STAKEHOLDER_ID);
+
+    assertThat(tree.releaseSlices()).hasSize(1);
+    StoryMapTreeData.SliceNode sliceNode = tree.releaseSlices().get(0);
+    assertThat(sliceNode.slice()).isEqualTo(slice);
+    assertThat(sliceNode.stories()).hasSize(1);
+    assertThat(sliceNode.stories().get(0).assignment()).isEqualTo(assignment);
+    assertThat(sliceNode.stories().get(0).backlogItem().getStoryPoint()).isEqualTo(5);
   }
 
   @Test
