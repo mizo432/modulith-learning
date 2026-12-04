@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
@@ -73,6 +74,32 @@ class StoryMapQueryService {
   }
 
   /** チームのStory Map一覧を作成順で取得します。参照権限が必要です。 */
+  /** 同じ系列の Story Map をバージョン番号の昇順で返します（第4段 #1127）。 */
+  public List<StoryMap> getVersions(
+      @NonNull SnowflakeId storyMapId, @NonNull SnowflakeId actorEmployeeId) {
+    StoryMap storyMap = support.requireMap(storyMapId);
+    support.requireViewer(storyMap, actorEmployeeId);
+    SnowflakeId seriesId =
+        storyMap.getSeriesId() != null ? storyMap.getSeriesId() : storyMap.getId();
+    List<StoryMap> versions =
+        new java.util.ArrayList<>(
+            storyMapRepository.findBySeriesIdOrderByCreatedAtAsc(seriesId));
+    versions.sort(
+        java.util.Comparator.comparingInt(m -> versionNumberOf(m.getMapVersion())));
+    return versions;
+  }
+
+  private int versionNumberOf(@Nullable String mapVersion) {
+    if (mapVersion == null) {
+      return 0;
+    }
+    try {
+      return Integer.parseInt(mapVersion);
+    } catch (NumberFormatException e) {
+      return Integer.MAX_VALUE;
+    }
+  }
+
   public List<StoryMap> findMaps(
       @NonNull SnowflakeId scrumTeamId, @NonNull SnowflakeId actorEmployeeId) {
     ScrumTeamSubset team = support.requireTeam(scrumTeamId);

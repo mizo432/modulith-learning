@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
+import undecided.agiloom.requirementBacklog.spi.StoryMapStatus;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -39,12 +40,32 @@ class StoryMapSupport {
         .orElseThrow(() -> new IllegalArgumentException("Story map not found: " + storyMapId));
   }
 
-  /** 操作者がマップの編集権限（チームメンバー）を持つことを確認します。 */
+  /**
+   * 操作者がマップの編集権限（チームメンバー）を持つことを確認します。 公開済みマップは編集できないため、状態もあわせて確認します（第4段 #1127）。
+   */
   void requireEditor(@NonNull StoryMap storyMap, @NonNull SnowflakeId actorEmployeeId) {
+    requireTeamMember(storyMap, actorEmployeeId);
+    if (storyMap.getStatus() == StoryMapStatus.PUBLISHED) {
+      throw new IllegalStateException(
+          "Published story map cannot be edited: " + storyMap.getId());
+    }
+  }
+
+  /** 操作者がチームメンバーであることを確認します（公開済みマップにも可能な操作用）。 */
+  void requireTeamMember(@NonNull StoryMap storyMap, @NonNull SnowflakeId actorEmployeeId) {
     ScrumTeamSubset team = requireTeam(storyMap.getScrumTeamId());
     if (!team.isTeamMember(actorEmployeeId)) {
       throw new BacklogItemPermissionDeniedException(
           "Only team members can edit a story map");
+    }
+  }
+
+  /** 操作者がプロダクトオーナーであることを確認します（公開は PO のみ、SCR-007 権限定義）。 */
+  void requireProductOwner(@NonNull StoryMap storyMap, @NonNull SnowflakeId actorEmployeeId) {
+    ScrumTeamSubset team = requireTeam(storyMap.getScrumTeamId());
+    if (!team.isPo(actorEmployeeId)) {
+      throw new BacklogItemPermissionDeniedException(
+          "Only the product owner can publish a story map");
     }
   }
 

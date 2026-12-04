@@ -25,6 +25,7 @@
 | creatorId | Long | はい | 作成者の識別子 |
 | status | Enum | はい | 状態（DRAFT, IN_PROGRESS, PUBLISHED） |
 | version | String | いいえ | バージョン番号 |
+| seriesId | Long | はい | バージョン系列の識別子。複製されたマップは同じ系列IDを持ち、バージョン一覧は系列で辿る（第4段 #1127 で追加） |
 | createdAt | DateTime | はい | 作成日時 |
 | updatedAt | DateTime | はい | 最終更新日時 |
 | updatedById | Long | いいえ | 最終更新者の識別子 |

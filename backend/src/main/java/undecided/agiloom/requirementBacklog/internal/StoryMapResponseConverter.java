@@ -18,6 +18,7 @@ class StoryMapResponseConverter {
         .id(map.getId())
         .scrumTeamId(String.valueOf(map.getScrumTeamId()))
         .productId(String.valueOf(map.getProductId()))
+        .seriesId(map.getSeriesId() == null ? null : String.valueOf(map.getSeriesId()))
         .mapName(map.getMapName())
         .description(map.getDescription())
         .status(map.getStatus().name())

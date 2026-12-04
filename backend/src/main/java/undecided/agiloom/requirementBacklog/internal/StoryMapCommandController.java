@@ -81,6 +81,32 @@ class StoryMapCommandController {
     return ResponseEntity.ok(converter.toTreeResponse(storyMapQueryService.getTree(idOf(storyMapId), actor)));
   }
 
+  @PostMapping("/story-maps/{storyMapId}/publish")
+  ResponseEntity<StoryMapResponse> publishStoryMap(
+      @PathVariable String storyMapId, @Valid @RequestBody PublishStoryMapRequest request) {
+    storyMapCommandService.execute(
+        PublishStoryMapCommand.builder()
+            .storyMapId(idOf(storyMapId))
+            .actorEmployeeId(idOf(request.getActorEmployeeId()))
+            .build());
+    return ResponseEntity.ok(
+        converter.toStoryMapResponse(storyMapQueryService.findById(idOf(storyMapId))));
+  }
+
+  @PostMapping("/story-maps/{storyMapId}/versions")
+  ResponseEntity<StoryMapResponse> createStoryMapVersion(
+      @PathVariable String storyMapId,
+      @Valid @RequestBody CreateStoryMapVersionRequest request) {
+    SnowflakeId newStoryMapId =
+        storyMapCommandService.execute(
+            CreateStoryMapVersionCommand.builder()
+                .storyMapId(idOf(storyMapId))
+                .actorEmployeeId(idOf(request.getActorEmployeeId()))
+                .build());
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(converter.toStoryMapResponse(storyMapQueryService.findById(newStoryMapId)));
+  }
+
   @DeleteMapping("/story-maps/{storyMapId}")
   ResponseEntity<Void> deleteStoryMap(
       @PathVariable String storyMapId, @Valid @RequestBody DeleteStoryMapRequest request) {
