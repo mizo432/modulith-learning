@@ -9,6 +9,9 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  List,
+  ListItem,
+  ListItemText,
   FormControl,
   IconButton,
   InputLabel,
@@ -21,6 +24,7 @@ import {
 } from '@mui/material';
 import storyMapService, {
   StoryMap,
+  StoryMapChangeHistory,
   StoryMapActivityNode,
   StoryMapStatus,
   StoryMapReleaseSliceNode,
@@ -64,6 +68,8 @@ const StoryMapBoard: React.FC = () => {
   const [items, setItems] = useState<BacklogItem[]>([]);
   const [maps, setMaps] = useState<StoryMap[]>([]);
   const [selectedMapId, setSelectedMapId] = useState<string>('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [histories, setHistories] = useState<StoryMapChangeHistory[]>([]);
   const [tree, setTree] = useState<StoryMapTree | null>(null);
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [personaToAdd, setPersonaToAdd] = useState('');
@@ -493,6 +499,17 @@ const StoryMapBoard: React.FC = () => {
     activity.tasks.map((task) => ({activity, task})),
   );
 
+  const openHistory = () => {
+    if (!selectedMapId) return;
+    storyMapService
+      .getChangeHistories(selectedMapId, actor)
+      .then((list) => {
+        setHistories(list);
+        setHistoryOpen(true);
+      })
+      .catch((err) => setError(errorMessage(err)));
+  };
+
   return (
     <Box>
       <Typography variant="h5" gutterBottom>
@@ -537,7 +554,38 @@ const StoryMapBoard: React.FC = () => {
             </Button>
           </>
         )}
+      
+        {tree && (
+          <Button variant="outlined" onClick={openHistory}>
+            変更履歴
+          </Button>
+        )}
       </Stack>
+
+      <Dialog open={historyOpen} onClose={() => setHistoryOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>変更履歴</DialogTitle>
+        <DialogContent>
+          {histories.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              変更履歴はありません
+            </Typography>
+          ) : (
+            <List>
+              {histories.map((history) => (
+                <ListItem key={history.id} alignItems="flex-start">
+                  <ListItemText
+                    primary={history.changeContent ?? ''}
+                    secondary={`${new Date(history.changedAt).toLocaleString('ja-JP')}・${history.changeTypeLabel}${history.targetEntityLabel ? `・${history.targetEntityLabel}` : ''}・変更者 ${history.changedById}`}
+                  />
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setHistoryOpen(false)}>閉じる</Button>
+        </DialogActions>
+      </Dialog>
 
       {tree && (
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{mb: 2}}>

@@ -117,6 +117,18 @@ export interface StoryMapTree extends StoryMap {
   releaseSlices: StoryMapReleaseSliceNode[];
 }
 
+export interface StoryMapChangeHistory {
+  id: string;
+  changeType: string;
+  changeTypeLabel: string;
+  targetEntity: string | null;
+  targetEntityLabel: string | null;
+  targetId: string | null;
+  changeContent: string | null;
+  changedById: string;
+  changedAt: string;
+}
+
 const storyMapService = {
   /** チームのStory Map一覧を取得する */
   async listStoryMaps(scrumTeamId: string, actorEmployeeId: string): Promise<StoryMap[]> {
@@ -129,6 +141,17 @@ const storyMapService = {
   /** Story Mapのツリーを取得する */
   async getStoryMapTree(storyMapId: string, actorEmployeeId: string): Promise<StoryMapTree> {
     const response = await api.get(`/v1/story-maps/${storyMapId}`, {
+      params: {actorEmployeeId},
+    });
+    return response.data;
+  },
+
+  /** Story Mapの変更履歴を取得する */
+  async getChangeHistories(
+    storyMapId: string,
+    actorEmployeeId: string,
+  ): Promise<StoryMapChangeHistory[]> {
+    const response = await api.get(`/v1/story-maps/${storyMapId}/change-histories`, {
       params: {actorEmployeeId},
     });
     return response.data;
