@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.agiloom.requirementBacklog.spi.SourceControlRepositorySetting;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -18,8 +19,8 @@ import undecided.supporting.snowflake.SnowflakeId;
 @AllArgsConstructor
 class SourceControlRepositorySettingResponse {
   private SnowflakeId scrumTeamId;
-  private String owner;
-  private String repository;
+  @Nullable private String owner;
+  @Nullable private String repository;
   private boolean tokenConfigured;
 
   static SourceControlRepositorySettingResponse from(SourceControlRepositorySetting setting) {

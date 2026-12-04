@@ -2,6 +2,7 @@ package undecided.agiloom.sprintExecution.internal.presentation;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.util.Objects;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import undecided.agiloom.sprintExecution.spi.Sprint;
@@ -89,7 +90,7 @@ public class SprintCommandController {
 
     private SprintSettingsResponse toSprintSettingsResponse(SprintSettings settings) {
         return SprintSettingsResponse.builder()
-                .productId(settings.getProductId().value().toString())
+                .productId(Objects.requireNonNull(settings.getProductId().value()).toString())
                 .businessDays(settings.getBusinessDays())
                 .endDayOfWeek(settings.getEndDayOfWeek())
                 .build();

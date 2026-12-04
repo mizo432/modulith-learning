@@ -13,8 +13,8 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -28,9 +28,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Entity
 @Table(schema = "undecided_ag", name = "undecided_items")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class UndecidedItem {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected UndecidedItem() {}
 
   /** タイトルの最大長。 */
   public static final int TITLE_MAX_LENGTH = 200;
@@ -53,7 +55,7 @@ public class UndecidedItem {
 
   /** 詳細（任意、TEXT型で上限なし）。 */
   @Column(columnDefinition = "TEXT")
-  protected String details;
+  protected @Nullable String details;
 
   /** 状態（区分値）。DBにはコード値のみを保持する（ADR-003）。 */
   @Enumerated(EnumType.STRING)
@@ -62,11 +64,11 @@ public class UndecidedItem {
 
   /** 決定内容（決定済みの場合に記録、TEXT型）。 */
   @Column(name = "decision_content", columnDefinition = "TEXT")
-  protected String decisionContent;
+  protected @Nullable String decisionContent;
 
   /** 却下理由（却下の場合に記録、TEXT型）。 */
   @Column(name = "rejection_reason", columnDefinition = "TEXT")
-  protected String rejectionReason;
+  protected @Nullable String rejectionReason;
 
   /** 登録した従業員のID。 */
   @Column(name = "creator_employee_id", nullable = false)
@@ -83,7 +85,7 @@ public class UndecidedItem {
   /** 楽観ロック用のバージョン番号。JPAが管理するフィールドであり、ビルダーでは設定しない。 */
   @Version
   @Column(name = "version")
-  protected Integer version;
+  protected @Nullable Integer version;
 
   /**
    * 未決定事項をビルダーパターンで構築します。
@@ -97,10 +99,10 @@ public class UndecidedItem {
       SnowflakeId scrumTeamId,
       String title,
       UndecidedItemCategory category,
-      String details,
+      @Nullable String details,
       UndecidedItemStatus status,
-      String decisionContent,
-      String rejectionReason,
+      @Nullable String decisionContent,
+      @Nullable String rejectionReason,
       SnowflakeId creatorEmployeeId,
       LocalDateTime createdAt,
       LocalDateTime updatedAt) {

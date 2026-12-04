@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 /** Story Map Persona設定リクエスト（UC-BL-023、INF-BL-19）。 */
+// Jackson が setter 経由で値を設定するため、生成直後の未初期化を静的には検証できない
+@SuppressWarnings("NullAway")
 @Data
 class SetStoryMapPersonaRequest {
   @NotBlank private String personaId;

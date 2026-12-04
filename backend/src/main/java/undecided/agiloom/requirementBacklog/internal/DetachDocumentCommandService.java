@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.generic.documentMgmt.spi.Document;
 import undecided.generic.documentMgmt.spi.DocumentFacade;
+import undecided.supporting.snowflake.SnowflakeId;
 
 /**
  * バックログアイテムからファイルの添付を解除するコマンドサービス。
@@ -44,9 +45,11 @@ class DetachDocumentCommandService {
             .findById(command.getDocumentId())
             .orElseThrow(
                 () -> new IllegalArgumentException("帳票が存在しません: " + command.getDocumentId()));
+    SnowflakeId actorEmployeeId = command.getActorEmployeeId();
     boolean isUploader =
-        document.getUploaderEmployeeId() != null
-            && document.getUploaderEmployeeId().equals(command.getActorEmployeeId());
+        actorEmployeeId != null
+            && document.getUploaderEmployeeId() != null
+            && document.getUploaderEmployeeId().equals(actorEmployeeId);
     if (!isUploader) {
       throw new BacklogItemPermissionDeniedException("ファイルを削除できるのはアップロードした本人のみです");
     }

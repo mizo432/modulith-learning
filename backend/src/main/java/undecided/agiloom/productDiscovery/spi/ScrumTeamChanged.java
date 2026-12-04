@@ -1,6 +1,7 @@
 package undecided.agiloom.productDiscovery.spi;
 
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -27,13 +28,13 @@ import undecided.supporting.snowflake.SnowflakeId;
  */
 public record ScrumTeamChanged(
     SnowflakeId scrumTeamId,
-    SnowflakeId productId,
+    @Nullable SnowflakeId productId,
     String name,
     String businessDomain,
-    SnowflakeId poEmployeeId,
-    String poName,
-    SnowflakeId smEmployeeId,
-    String smName,
+    @Nullable SnowflakeId poEmployeeId,
+    @Nullable String poName,
+    @Nullable SnowflakeId smEmployeeId,
+    @Nullable String smName,
     List<SnowflakeId> memberEmployeeIds,
     List<SnowflakeId> stakeholderEmployeeIds,
     boolean removed) {

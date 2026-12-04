@@ -2,6 +2,7 @@ package undecided.agiloom.sprintExecution.internal.presentation;
 
 import java.util.List;
 import jakarta.validation.constraints.NotNull;
+import java.util.Objects;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -69,7 +70,7 @@ public class SprintQueryController {
         SnowflakeId sprintId = SnowflakeId.of(Long.parseLong(id));
         SprintCapacity capacity = sprintCapacityQueryService.getCapacity(sprintId);
         return SprintCapacityResponse.builder()
-                .sprintId(capacity.sprintId().value().toString())
+                .sprintId(Objects.requireNonNull(capacity.sprintId().value()).toString())
                 .businessDays(capacity.businessDays())
                 .velocityPerBusinessDay(capacity.velocityPerBusinessDay())
                 .assignablePoints(capacity.assignablePoints())
@@ -81,14 +82,14 @@ public class SprintQueryController {
     SprintResponse toResponse(Sprint sprint) {
         return SprintResponse.builder()
                 .id(sprint.getId())
-                .productId(sprint.getProductId().value().toString())
+                .productId(Objects.requireNonNull(sprint.getProductId().value()).toString())
                 .sprintNumber(sprint.getSprintNumber())
                 .title(sprint.getTitle())
                 .goal(sprint.getGoal())
                 .startDate(sprint.getStartDate())
                 .endDate(sprint.getEndDate())
                 .status(sprint.getStatus())
-                .teamId(sprint.getTeamId().value().toString())
+                .teamId(Objects.requireNonNull(sprint.getTeamId().value()).toString())
                 .teamName(sprint.getTeamName())
                 .velocity(sprint.getVelocity())
                 .notes(sprint.getNotes())
@@ -100,7 +101,7 @@ public class SprintQueryController {
 
     private SprintSettingsResponse toSprintSettingsResponse(SprintSettings settings) {
         return SprintSettingsResponse.builder()
-                .productId(settings.getProductId().value().toString())
+                .productId(Objects.requireNonNull(settings.getProductId().value()).toString())
                 .businessDays(settings.getBusinessDays())
                 .endDayOfWeek(settings.getEndDayOfWeek())
                 .build();

@@ -13,7 +13,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -31,9 +30,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Table(name = "sprint_dependencies")
 @Getter
 @Builder
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Dependency {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected Dependency() {}
 
   /** 依存関係の一意な識別子。 */
   @Id
@@ -55,7 +56,7 @@ public class Dependency {
 
   /** 依存関係の詳細な説明。 */
   @Column(length = 1000)
-  protected String description;
+  protected @Nullable String description;
 
   /** 依存関係が作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -67,7 +68,7 @@ public class Dependency {
 
   /** 依存関係が論理削除された日時。nullの場合は未削除です。 */
   @Column(name = "deleted_at")
-  protected LocalDateTime deletedAt;
+  protected @Nullable LocalDateTime deletedAt;
 
     /**
      * 依存関係を新規作成します。

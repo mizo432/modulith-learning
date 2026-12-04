@@ -13,7 +13,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -26,9 +25,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Table(schema = "undecided_ag", name = "feature_backlog_items")
 @IdClass(FeatureBacklogItem.FeatureBacklogItemId.class)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class FeatureBacklogItem {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected FeatureBacklogItem() {}
 
   /** フィーチャーID（複合主キー）。 */
   @Id
@@ -51,8 +52,10 @@ public class FeatureBacklogItem {
    */
   @Getter
   @AllArgsConstructor
-  @NoArgsConstructor
   public static class FeatureBacklogItemId implements Serializable {
+    // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+    @SuppressWarnings("NullAway")
+    public FeatureBacklogItemId() {}
     private static final long serialVersionUID = 1L;
     private SnowflakeId featureId;
     private SnowflakeId backlogItemId;

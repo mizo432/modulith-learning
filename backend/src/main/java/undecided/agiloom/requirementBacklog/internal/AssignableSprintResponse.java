@@ -1,6 +1,7 @@
 package undecided.agiloom.requirementBacklog.internal;
 
 import java.time.LocalDate;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 割り当て可能なスプリントの応答（Issue #525）。
@@ -18,6 +19,6 @@ record AssignableSprintResponse(
     Integer sprintNumber,
     String title,
     String status,
-    LocalDate startDate,
-    LocalDate endDate,
+    @Nullable LocalDate startDate,
+    @Nullable LocalDate endDate,
     boolean assigned) {}

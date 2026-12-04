@@ -1,6 +1,7 @@
 package undecided.agiloom.requirementBacklog.spi;
 
 import java.time.LocalDateTime;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -20,5 +21,5 @@ public record IssueUpdated(
     String title,
     SnowflakeId actorEmployeeId,
     RegisteredIssueStatus status,
-    RegisteredIssueUrgency urgency,
+    @Nullable RegisteredIssueUrgency urgency,
     LocalDateTime occurredAt) {}

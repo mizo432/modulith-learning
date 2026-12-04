@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -108,8 +109,8 @@ class BacklogItemCommandController {
         attachDocumentCommandService.execute(
             AttachDocumentCommand.builder()
                 .backlogItemId(itemId)
-                .fileName(file.getOriginalFilename())
-                .contentType(file.getContentType())
+                .fileName(Objects.requireNonNull(file.getOriginalFilename()))
+                .contentType(Objects.requireNonNull(file.getContentType()))
                 .fileSize(file.getSize())
                 .content(inputStreamOf(file))
                 .uploaderEmployeeId(

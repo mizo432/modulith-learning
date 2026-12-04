@@ -18,7 +18,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -37,9 +36,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Table(schema = "undecided_ag", name = "scrum_teams")
 @Getter
 @Builder
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class ScrumTeam {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected ScrumTeam() {}
 
   /** スクラムチームの一意な識別子。 */
   @Id protected SnowflakeId id;
@@ -54,19 +55,19 @@ public class ScrumTeam {
 
   /** PO（Product Owner）の従業員ID。 */
   @Column(name = "po_employee_id")
-  protected SnowflakeId poEmployeeId;
+  protected @Nullable SnowflakeId poEmployeeId;
 
   /** POの名前（非正規化フィールド）。 */
   @Column(name = "po_name", length = 100)
-  protected String poName;
+  protected @Nullable String poName;
 
   /** SM（Scrum Master）の従業員ID。 */
   @Column(name = "sm_employee_id")
-  protected SnowflakeId smEmployeeId;
+  protected @Nullable SnowflakeId smEmployeeId;
 
   /** SMの名前（非正規化フィールド）。 */
   @Column(name = "sm_name", length = 100)
-  protected String smName;
+  protected @Nullable String smName;
 
   /** チームメンバーの従業員IDリスト（PO/SMを含む）。 */
   @Column(name = "member_employee_ids", columnDefinition = "BIGINT[]")

@@ -5,9 +5,11 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -126,7 +128,7 @@ class StoryMapActivityCommandService {
     }
     LocalDateTime now = LocalDateTime.now(clock);
     for (int i = 0; i < command.activityIds().size(); i++) {
-      StoryMapActivity activity = byId.get(command.activityIds().get(i));
+      StoryMapActivity activity = Objects.requireNonNull(byId.get(command.activityIds().get(i)));
       activity.changeDisplayOrder(i, now);
       storyMapActivityRepository.save(activity);
     }
@@ -152,7 +154,7 @@ class StoryMapActivityCommandService {
     }
   }
 
-  private void validateDescription(String description) {
+  private void validateDescription(@Nullable String description) {
     if (description != null && description.length() > StoryMapActivity.DESCRIPTION_MAX_LENGTH) {
       throw new IllegalArgumentException(
           "Story map activity description must not exceed "

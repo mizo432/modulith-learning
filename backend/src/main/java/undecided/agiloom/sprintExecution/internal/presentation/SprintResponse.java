@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.agiloom.sprintExecution.spi.SprintStatus;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -18,14 +19,14 @@ public class SprintResponse {
     private String productId;
     private Integer sprintNumber;
     private String title;
-    private String goal;
-    private LocalDate startDate;
-    private LocalDate endDate;
+    private @Nullable String goal;
+    private @Nullable LocalDate startDate;
+    private @Nullable LocalDate endDate;
     private SprintStatus status;
     private String teamId;
-    private String teamName;
-    private Integer velocity;
-    private String notes;
+    private @Nullable String teamName;
+    private @Nullable Integer velocity;
+    private @Nullable String notes;
     private Boolean isSprintZero;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.agiloom.requirementBacklog.spi.SourceControlLinkType;
 
 /** ES-03 から取得した関連付け候補1件の表示情報（UC-BL-025、Issue #1131）。 */
@@ -15,8 +16,8 @@ class SourceControlCandidateResponse {
   private SourceControlLinkType linkType;
   private String linkTypeLabel;
   private String identifier;
-  private String title;
-  private String url;
+  @Nullable private String title;
+  @Nullable private String url;
 
   static SourceControlCandidateResponse from(SourceControlCandidate candidate) {
     return SourceControlCandidateResponse.builder()

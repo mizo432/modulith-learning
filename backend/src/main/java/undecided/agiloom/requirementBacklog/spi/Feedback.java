@@ -39,15 +39,15 @@ public class Feedback {
   private String content;
 
   @Column(name = "rating")
-  private Integer rating;
+  private @Nullable Integer rating;
 
   @Column(name = "problem_id")
-  private SnowflakeId problemId;
+  private @Nullable SnowflakeId problemId;
 
   /** 分類（VAR-BL-08）。任意項目です。DBにはコード値のみを保持する（ADR-003）。 */
   @Enumerated(EnumType.STRING)
   @Column(name = "category", length = 30)
-  private FeedbackCategory category;
+  private @Nullable FeedbackCategory category;
 
   /** 状態（区分値）。DBにはコード値のみを保持する（ADR-003）。 */
   @Enumerated(EnumType.STRING)
@@ -56,7 +56,7 @@ public class Feedback {
 
   /** 判断理由（UC-BL-005）。対応状況とあわせて追跡する。 */
   @Column(name = "handling_reason", columnDefinition = "TEXT")
-  private String handlingReason;
+  private @Nullable String handlingReason;
 
   @Column(name = "submitter_employee_id", nullable = false)
   private SnowflakeId submitterEmployeeId;
@@ -69,8 +69,10 @@ public class Feedback {
 
   @Version
   @Column(name = "version")
-  private Integer version;
+  private @Nullable Integer version;
 
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   protected Feedback() {}
 
   @Builder(builderMethodName = "builder")

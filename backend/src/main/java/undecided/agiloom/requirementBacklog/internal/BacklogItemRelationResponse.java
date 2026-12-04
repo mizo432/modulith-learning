@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemRelationType;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -16,7 +17,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 class BacklogItemRelationResponse {
   private SnowflakeId relationId;
   private SnowflakeId relatedItemId;
-  private String relatedItemTitle;
+  @Nullable private String relatedItemTitle;
   private BacklogItemRelationType relationType;
   private String relationTypeLabel;
   private String description;

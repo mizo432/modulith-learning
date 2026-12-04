@@ -2,7 +2,9 @@ package undecided.agiloom.requirementBacklog.internal;
 import java.time.Clock;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,7 +68,7 @@ class AssignBacklogItemSprintCommandService {
     }
 
     SnowflakeId previousSprintId = normalize(backlogItem.getSprintId());
-    if (sprint.getId().equals(previousSprintId)) {
+    if (Objects.equals(sprint.getId(), previousSprintId)) {
       return;
     }
     backlogItem.assignToSprint(sprint.getId(), LocalDateTime.now(clock));
@@ -104,7 +106,7 @@ class AssignBacklogItemSprintCommandService {
   }
 
   /** DBから読み込んだ未設定のIDは SnowflakeId.EMPTY になるため、nullへ正規化する。 */
-  private SnowflakeId normalize(SnowflakeId id) {
+  private @Nullable SnowflakeId normalize(@Nullable SnowflakeId id) {
     return id == null || id.isEmpty() ? null : id;
   }
 

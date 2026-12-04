@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NonNull;
@@ -144,7 +145,7 @@ class StoryMapStoryCommandService {
       throw new IllegalArgumentException("Reorder ids must match existing placements");
     }
     for (int i = 0; i < command.placementIds().size(); i++) {
-      StoryMapStory placement = byId.get(command.placementIds().get(i));
+      StoryMapStory placement = Objects.requireNonNull(byId.get(command.placementIds().get(i)));
       placement.changeDisplayOrder(i);
       storyMapStoryRepository.save(placement);
     }

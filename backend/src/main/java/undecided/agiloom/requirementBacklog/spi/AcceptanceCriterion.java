@@ -38,10 +38,10 @@ public class AcceptanceCriterion {
   private String description;
 
   @Column(name = "scenario", columnDefinition = "TEXT")
-  private String scenario;
+  private @Nullable String scenario;
 
   @Column(name = "expected_result", columnDefinition = "TEXT")
-  private String expectedResult;
+  private @Nullable String expectedResult;
 
   @Column(name = "created_at", nullable = false, updatable = false)
   private LocalDateTime createdAt;
@@ -51,8 +51,10 @@ public class AcceptanceCriterion {
 
   @Version
   @Column(name = "version")
-  private Integer version;
+  private @Nullable Integer version;
 
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
   protected AcceptanceCriterion() {}
 
   @Builder(builderMethodName = "builder")

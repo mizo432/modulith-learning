@@ -1,5 +1,6 @@
 package undecided.agiloom.sprintExecution.internal.query;
 
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,7 +45,7 @@ public class SprintCapacityQueryService {
             .findById(sprintId)
             .orElseThrow(() -> new IllegalArgumentException("Sprint not found: " + sprintId));
     int targetBusinessDays =
-        businessDayCounter.countBusinessDays(target.getStartDate(), target.getEndDate());
+        businessDayCounter.countBusinessDays(Objects.requireNonNull(target.getStartDate()), Objects.requireNonNull(target.getEndDate()));
 
     long completedPoints = 0L;
     long completedDays = 0L;
@@ -54,7 +55,7 @@ public class SprintCapacityQueryService {
       }
       completedPoints += sprintPointsQuery.sumCompletedStoryPoints(sprint.getId());
       completedDays +=
-          businessDayCounter.countBusinessDays(sprint.getStartDate(), sprint.getEndDate());
+          businessDayCounter.countBusinessDays(Objects.requireNonNull(sprint.getStartDate()), Objects.requireNonNull(sprint.getEndDate()));
     }
     double velocity = completedDays == 0 ? 0.0 : (double) completedPoints / (double) completedDays;
     long assignablePoints = Math.round(velocity * targetBusinessDays);

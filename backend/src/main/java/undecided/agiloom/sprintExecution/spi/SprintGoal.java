@@ -14,7 +14,6 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -34,9 +33,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 })
 @Getter
 @Builder
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class SprintGoal {
+  // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  protected SprintGoal() {}
 
   /** Sprint目標の一意な識別子。 */
   @Id
@@ -53,7 +54,7 @@ public class SprintGoal {
 
   /** 目標に関連する項目の一覧。バックログ項目やタスクのIDなどを記録します。 */
   @Column(name = "related_items", length = 2000)
-  protected String relatedItems;
+  protected @Nullable String relatedItems;
 
   /** Sprint目標が作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -65,7 +66,7 @@ public class SprintGoal {
 
   /** Sprint目標が論理削除された日時。nullの場合は未削除です。 */
   @Column(name = "deleted_at")
-  protected LocalDateTime deletedAt;
+  protected @Nullable LocalDateTime deletedAt;
 
     /**
      * Sprint目標を新規作成します。

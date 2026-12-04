@@ -3,6 +3,7 @@ import java.time.Clock;
 
 import java.time.LocalDate;
 import jakarta.validation.constraints.NotNull;
+import java.util.Objects;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,7 +42,7 @@ public class SprintSettingsQueryController {
 
   private SprintSettingsResponse toResponse(SprintSettings settings) {
     return SprintSettingsResponse.builder()
-        .productId(settings.getProductId().value().toString())
+        .productId(Objects.requireNonNull(settings.getProductId().value()).toString())
         .businessDays(settings.getBusinessDays())
         .endDayOfWeek(settings.getEndDayOfWeek())
         .build();
