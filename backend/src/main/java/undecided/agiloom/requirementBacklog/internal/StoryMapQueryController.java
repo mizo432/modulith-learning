@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import undecided.supporting.snowflake.SnowflakeId;
 
-/** Story Mapクエリコントローラ（UC-BL-023 第1段）。一覧とツリー（SCR-007）の取得を扱います。 */
+/** Story Mapクエリコントローラ（UC-BL-023）。一覧・ツリー（SCR-007）と変更履歴の取得を扱います。 */
 @RestController
 @RequestMapping("/api/v1")
 class StoryMapQueryController {
@@ -34,6 +34,16 @@ class StoryMapQueryController {
       @PathVariable String storyMapId, @RequestParam String actorEmployeeId) {
     return converter.toTreeResponse(
         storyMapQueryService.getTree(idOf(storyMapId), idOf(actorEmployeeId)));
+  }
+
+  @GetMapping("/story-maps/{storyMapId}/change-histories")
+  List<StoryMapChangeHistoryResponse> listChangeHistories(
+      @PathVariable String storyMapId, @RequestParam String actorEmployeeId) {
+    return storyMapQueryService
+        .getChangeHistories(idOf(storyMapId), idOf(actorEmployeeId))
+        .stream()
+        .map(converter::toChangeHistoryResponse)
+        .toList();
   }
 
   private static SnowflakeId idOf(String value) {

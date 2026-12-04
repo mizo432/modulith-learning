@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
 import undecided.agiloom.requirementBacklog.spi.StoryMapReleaseSlice;
 import undecided.agiloom.requirementBacklog.spi.StoryMapUpdated;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeTarget;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeType;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;
 
@@ -31,6 +33,7 @@ class StoryMapReleaseSliceCommandService {
   private final StoryMapReleaseSliceRepository releaseSliceRepository;
   private final ReleaseSliceStoryRepository releaseSliceStoryRepository;
   private final StoryMapSupport support;
+  private final StoryMapHistoryRecorder historyRecorder;
   private final SnowflakeIdGenerator snowflakeIdGenerator;
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
@@ -39,12 +42,14 @@ class StoryMapReleaseSliceCommandService {
       @NonNull StoryMapReleaseSliceRepository releaseSliceRepository,
       @NonNull ReleaseSliceStoryRepository releaseSliceStoryRepository,
       @NonNull StoryMapSupport support,
+      @NonNull StoryMapHistoryRecorder historyRecorder,
       @NonNull SnowflakeIdGenerator snowflakeIdGenerator,
       @NonNull ApplicationEventPublisher eventPublisher,
       @NonNull Clock clock) {
     this.releaseSliceRepository = releaseSliceRepository;
     this.releaseSliceStoryRepository = releaseSliceStoryRepository;
     this.support = support;
+    this.historyRecorder = historyRecorder;
     this.snowflakeIdGenerator = snowflakeIdGenerator;
     this.eventPublisher = eventPublisher;
     this.clock = clock;
@@ -72,6 +77,13 @@ class StoryMapReleaseSliceCommandService {
             .updatedAt(now)
             .build();
     slice = releaseSliceRepository.save(slice);
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.CREATE,
+        StoryMapChangeTarget.RELEASE_SLICE,
+        slice.getId(),
+        "Release Slice「" + slice.getName() + "」を作成",
+        command.actorEmployeeId());
     support.touchMap(storyMap, command.actorEmployeeId(), now);
     publishUpdated(storyMap, command.actorEmployeeId(), now);
     return slice.getId();
@@ -87,6 +99,13 @@ class StoryMapReleaseSliceCommandService {
     LocalDateTime now = LocalDateTime.now(clock);
     slice.update(command.name(), command.description(), now);
     releaseSliceRepository.save(slice);
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.UPDATE,
+        StoryMapChangeTarget.RELEASE_SLICE,
+        slice.getId(),
+        "Release Slice「" + slice.getName() + "」を更新",
+        command.actorEmployeeId());
     support.touchMap(storyMap, command.actorEmployeeId(), now);
     publishUpdated(storyMap, command.actorEmployeeId(), now);
   }
@@ -97,6 +116,13 @@ class StoryMapReleaseSliceCommandService {
     StoryMap storyMap = support.requireMap(slice.getStoryMapId());
     support.requireEditor(storyMap, command.actorEmployeeId());
     releaseSliceStoryRepository.deleteByReleaseSliceId(slice.getId());
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.DELETE,
+        StoryMapChangeTarget.RELEASE_SLICE,
+        slice.getId(),
+        "Release Slice「" + slice.getName() + "」を削除",
+        command.actorEmployeeId());
     releaseSliceRepository.delete(slice);
     LocalDateTime now = LocalDateTime.now(clock);
     support.touchMap(storyMap, command.actorEmployeeId(), now);
@@ -122,6 +148,13 @@ class StoryMapReleaseSliceCommandService {
       slice.changeDisplayOrder(i, now);
       releaseSliceRepository.save(slice);
     }
+    historyRecorder.record(
+        storyMap.getId(),
+        StoryMapChangeType.REORDER,
+        StoryMapChangeTarget.RELEASE_SLICE,
+        null,
+        "Release Sliceを並べ替え",
+        command.actorEmployeeId());
     support.touchMap(storyMap, command.actorEmployeeId(), now);
     publishUpdated(storyMap, command.actorEmployeeId(), now);
   }

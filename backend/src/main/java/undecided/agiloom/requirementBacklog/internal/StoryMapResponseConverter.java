@@ -3,6 +3,8 @@ package undecided.agiloom.requirementBacklog.internal;
 import java.util.List;
 import org.springframework.stereotype.Component;
 import undecided.agiloom.requirementBacklog.spi.StoryMap;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeHistory;
+import undecided.agiloom.requirementBacklog.spi.StoryMapChangeTarget;
 import undecided.agiloom.requirementBacklog.spi.StoryMapActivity;
 import undecided.agiloom.requirementBacklog.spi.StoryMapReleaseSlice;
 import undecided.agiloom.requirementBacklog.spi.StoryMapTask;
@@ -25,6 +27,25 @@ class StoryMapResponseConverter {
         .updatedByEmployeeId(String.valueOf(map.getUpdatedByEmployeeId()))
         .createdAt(map.getCreatedAt())
         .updatedAt(map.getUpdatedAt())
+        .build();
+  }
+
+  StoryMapChangeHistoryResponse toChangeHistoryResponse(StoryMapChangeHistory history) {
+    String targetEntityLabel = null;
+    if (history.getTargetEntity() != null) {
+      targetEntityLabel =
+          StoryMapChangeTarget.valueOf(history.getTargetEntity()).label();
+    }
+    return StoryMapChangeHistoryResponse.builder()
+        .id(history.getId())
+        .changeType(history.getChangeType().name())
+        .changeTypeLabel(history.getChangeType().label())
+        .targetEntity(history.getTargetEntity())
+        .targetEntityLabel(targetEntityLabel)
+        .targetId(history.getTargetId())
+        .changeContent(history.getChangeContent())
+        .changedById(history.getChangedById())
+        .changedAt(history.getChangedAt())
         .build();
   }
 
