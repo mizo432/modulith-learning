@@ -6,3 +6,4 @@ INF-AS-ORG-04	会社	リソース	会社の基本情報	UC-AS-ORG-004, UC-AS-ORG
 INF-AS-ORG-05	店舗	リソース	店舗の基本情報	UC-AS-ORG-005, UC-AS-ORG-010	Y	Y	DB
 INF-AS-ORG-06	組織種類	対照表	組織の種類（会社、部署、店舗など）	UC-AS-ORG-001, UC-AS-ORG-004, UC-AS-ORG-005	N	N	DB and enum
 INF-AS-ORG-07	組織登録完了	イベント	組織が登録されたことを示すイベント	UC-AS-ORG-001, UC-AS-ORG-004, UC-AS-ORG-005	N	N	
+INF-AS-ORG-08	組織変更履歴	リソース	組織の変更履歴（変更タイプ・変更日時・変更内容の概要）	UC-AS-ORG-002, UC-AS-ORG-003, UC-AS-ORG-011, UC-AS-ORG-013	Y	Y	DB

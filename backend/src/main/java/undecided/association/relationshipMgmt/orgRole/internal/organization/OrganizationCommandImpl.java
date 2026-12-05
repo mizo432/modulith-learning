@@ -1,13 +1,17 @@
 package undecided.association.relationshipMgmt.orgRole.internal.organization;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import undecided.association.relationshipMgmt.orgRole.spi.Organization;
+import undecided.association.relationshipMgmt.orgRole.spi.OrganizationChangeHistory;
 import undecided.supporting.snowflake.SnowflakeId;
+import undecided.supporting.snowflake.SnowflakeIdGenerator;
 
 /** {@link OrganizationCommand} の実装クラスです。 */
 @RequiredArgsConstructor
@@ -18,6 +22,12 @@ public class OrganizationCommandImpl implements OrganizationCommand {
   private static final String STATUS_INACTIVE = "INACTIVE";
 
   private final OrganizationRepository repository;
+
+  private final OrganizationChangeHistoryRepository historyRepository;
+
+  private final SnowflakeIdGenerator snowflakeIdGenerator;
+
+  private final Clock clock;
 
   @Override
   public void update(SnowflakeId organizationId, Organization organization) {
@@ -30,7 +40,9 @@ public class OrganizationCommandImpl implements OrganizationCommand {
       throw new IllegalStateException(
           "Organization is inactive (abolished) and cannot be updated: " + organizationId);
     }
-    repository.save(current.update(organization));
+    current.update(organization);
+    repository.save(current);
+    recordHistory(current, OrganizationChangeHistory.CHANGE_TYPE_UPDATE, "組織情報を更新しました");
   }
 
   @Override
@@ -43,7 +55,9 @@ public class OrganizationCommandImpl implements OrganizationCommand {
     if (STATUS_INACTIVE.equals(current.getStatus())) {
       throw new IllegalStateException("Organization is already inactive: " + organizationId);
     }
-    repository.save(current.deactivate());
+    current.deactivate();
+    repository.save(current);
+    recordHistory(current, OrganizationChangeHistory.CHANGE_TYPE_DEACTIVATE, "組織を無効化しました");
   }
 
   @Override
@@ -86,6 +100,28 @@ public class OrganizationCommandImpl implements OrganizationCommand {
             repository.findById(cursor).map(Organization::getParentOrganizationId).orElse(null);
       }
     }
-    repository.save(current.changeParent(newParentOrganizationId));
+    current.changeParent(newParentOrganizationId);
+    repository.save(current);
+    recordHistory(
+        current, OrganizationChangeHistory.CHANGE_TYPE_HIERARCHY_CHANGE, "親組織を変更しました");
+  }
+
+  /**
+   * 組織変更履歴を1件記録します（UC-AS-ORG-013）。
+   *
+   * @param organization 変更後の組織
+   * @param changeType 変更タイプ
+   * @param summary 変更内容の概要
+   */
+  private void recordHistory(Organization organization, String changeType, String summary) {
+    historyRepository.save(
+        new OrganizationChangeHistory(
+            snowflakeIdGenerator.nextIdValue(),
+            organization.getOrganizationId(),
+            organization.getName(),
+            changeType,
+            LocalDateTime.now(clock),
+            null,
+            summary));
   }
 }

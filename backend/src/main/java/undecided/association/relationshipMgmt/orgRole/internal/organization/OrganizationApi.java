@@ -1,13 +1,19 @@
 package undecided.association.relationshipMgmt.orgRole.internal.organization;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import undecided.association.relationshipMgmt.orgRole.spi.Organization;
+import undecided.association.relationshipMgmt.orgRole.spi.OrganizationChangeHistory;
+import undecided.association.relationshipMgmt.orgRole.spi.OrganizationChangeHistoryQuery;
 import undecided.association.relationshipMgmt.orgRole.spi.OrganizationQuery;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -17,6 +23,8 @@ import undecided.supporting.snowflake.SnowflakeId;
 @RequiredArgsConstructor
 public class OrganizationApi {
   private final OrganizationQuery organizationQuery;
+
+  private final OrganizationChangeHistoryQuery historyQuery;
 
   /**
    * すべての組織データを取得します。
@@ -41,5 +49,34 @@ public class OrganizationApi {
     return organizationQuery
         .findById(snowflakeId)
         .orElseThrow(() -> new EntityNotFoundException("Organization not found: " + id));
+  }
+
+  /**
+   * 組織変更履歴を検索します（UC-AS-ORG-013）。
+   *
+   * @param organizationId 対象組織ID（任意）
+   * @param changeType 変更タイプ（任意）
+   * @param from 変更日時の下限（任意）
+   * @param to 変更日時の上限（任意）
+   * @return 条件に一致する組織変更履歴のリスト（変更日時の新しい順）
+   */
+  @GetMapping("/history")
+  List<OrganizationChangeHistory> findHistory(
+      @RequestParam(name = "organizationId", required = false) @Nullable String organizationId,
+      @RequestParam(name = "changeType", required = false) @Nullable String changeType,
+      @RequestParam(name = "from", required = false)
+          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          @Nullable
+          LocalDateTime from,
+      @RequestParam(name = "to", required = false)
+          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          @Nullable
+          LocalDateTime to) {
+    @Nullable
+    SnowflakeId organizationSnowflakeId =
+        (organizationId == null || organizationId.isBlank())
+            ? null
+            : SnowflakeId.of(Long.parseLong(organizationId));
+    return historyQuery.search(organizationSnowflakeId, changeType, from, to);
   }
 }
