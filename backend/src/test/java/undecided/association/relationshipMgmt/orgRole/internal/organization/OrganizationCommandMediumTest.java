@@ -91,6 +91,29 @@ class OrganizationCommandMediumTest {
     assertThat(source.getName()).isEqualTo("対象組織");
   }
 
+  @Test
+  @DisplayName("組織を無効化するとINACTIVEが永続化されること")
+  void shouldPersistDeactivatedOrganization() {
+    SnowflakeId id = SnowflakeId.of(1000000004L);
+    organizationRepository.save(organization(id, "ORG-M-004", "対象組織", "ACTIVE"));
+
+    organizationCommand.deactivate(id);
+
+    Organization saved = organizationRepository.findById(id).orElseThrow();
+    assertThat(saved.getStatus()).isEqualTo("INACTIVE");
+    assertThat(saved.getName()).isEqualTo("対象組織");
+  }
+
+  @Test
+  @DisplayName("既にINACTIVEの組織は無効化できないこと")
+  void shouldRejectDeactivateOfInactiveOrganization() {
+    SnowflakeId id = SnowflakeId.of(1000000005L);
+    organizationRepository.save(organization(id, "ORG-M-005", "廃止済み組織", "INACTIVE"));
+
+    assertThatThrownBy(() -> organizationCommand.deactivate(id))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
   private void setValidTo(Organization organization, LocalDateTime validTo) {
     try {
       java.lang.reflect.Field field = Organization.class.getDeclaredField("validTo");

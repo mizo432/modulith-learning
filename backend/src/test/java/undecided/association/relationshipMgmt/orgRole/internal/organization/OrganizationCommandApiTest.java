@@ -2,6 +2,7 @@ package undecided.association.relationshipMgmt.orgRole.internal.organization;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -59,5 +60,13 @@ class OrganizationCommandApiTest {
     ArgumentCaptor<Organization> captor = ArgumentCaptor.forClass(Organization.class);
     verify(organizationCommand).update(org.mockito.ArgumentMatchers.eq(SnowflakeId.of(1L)), captor.capture());
     assertThat(captor.getValue().getName()).isEqualTo("新名称");
+  }
+
+  @Test
+  @DisplayName("POST /{id}/deactivateで204を返し、コマンドへ委譲すること")
+  void shouldDelegateDeactivateToCommandAndReturnNoContent() throws Exception {
+    mockMvc.perform(post("/api/organizations/1/deactivate")).andExpect(status().isNoContent());
+
+    verify(organizationCommand).deactivate(SnowflakeId.of(1L));
   }
 }

@@ -88,4 +88,43 @@ class OrganizationCommandImplTest {
       verify(organizationRepository, never()).save(any());
     }
   }
+
+  @Nested
+  @DisplayName("deactivateメソッドのテスト")
+  class DeactivateMethodTest {
+
+    @Test
+    @DisplayName("存在する組織を無効化して保存すること")
+    void shouldDeactivateAndSaveExistingOrganization() {
+      when(organizationRepository.findById(ORGANIZATION_ID))
+          .thenReturn(Optional.of(organization("対象組織", "ACTIVE")));
+
+      organizationCommand.deactivate(ORGANIZATION_ID);
+
+      ArgumentCaptor<Organization> captor = ArgumentCaptor.forClass(Organization.class);
+      verify(organizationRepository).save(captor.capture());
+      assertThat(captor.getValue().getStatus()).isEqualTo("INACTIVE");
+    }
+
+    @Test
+    @DisplayName("存在しない組織はEntityNotFoundExceptionになること")
+    void shouldThrowEntityNotFoundWhenOrganizationDoesNotExist() {
+      when(organizationRepository.findById(ORGANIZATION_ID)).thenReturn(Optional.empty());
+
+      assertThatThrownBy(() -> organizationCommand.deactivate(ORGANIZATION_ID))
+          .isInstanceOf(EntityNotFoundException.class);
+      verify(organizationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("既にINACTIVEの組織は無効化できず保存しないこと")
+    void shouldRejectDeactivateOfInactiveOrganization() {
+      when(organizationRepository.findById(ORGANIZATION_ID))
+          .thenReturn(Optional.of(organization("廃止済み組織", "INACTIVE")));
+
+      assertThatThrownBy(() -> organizationCommand.deactivate(ORGANIZATION_ID))
+          .isInstanceOf(IllegalStateException.class);
+      verify(organizationRepository, never()).save(any());
+    }
+  }
 }
