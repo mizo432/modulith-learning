@@ -15,6 +15,8 @@ import undecided.association.relationshipMgmt.orgRole.spi.Organization;
 import undecided.association.relationshipMgmt.orgRole.spi.OrganizationChangeHistory;
 import undecided.association.relationshipMgmt.orgRole.spi.OrganizationChangeHistoryQuery;
 import undecided.association.relationshipMgmt.orgRole.spi.OrganizationQuery;
+import undecided.association.relationshipMgmt.personRole.spi.Affiliation;
+import undecided.association.relationshipMgmt.personRole.spi.AffiliationQuery;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /** 組織に関連するAPIエンドポイントを提供するコントローラクラスです。 このクラスは組織データの取得およびIDを基にした検索機能を提供します。 */
@@ -25,6 +27,8 @@ public class OrganizationApi {
   private final OrganizationQuery organizationQuery;
 
   private final OrganizationChangeHistoryQuery historyQuery;
+
+  private final AffiliationQuery affiliationQuery;
 
   /**
    * すべての組織データを取得します。
@@ -78,5 +82,17 @@ public class OrganizationApi {
             ? null
             : SnowflakeId.of(Long.parseLong(organizationId));
     return historyQuery.search(organizationSnowflakeId, changeType, from, to);
+  }
+
+  /**
+   * 指定した組織の所属従業員一覧を取得します（UC-AS-ORG-014）。
+   *
+   * @param id 対象組織のID（文字列で受け取りSnowflakeIdに変換）
+   * @return 所属の一覧（所属が無い場合は空リスト）
+   */
+  @GetMapping("/{id}/employees")
+  List<Affiliation> findMembers(@PathVariable("id") String id) {
+    SnowflakeId snowflakeId = SnowflakeId.of(Long.parseLong(id));
+    return affiliationQuery.findByOrganizationId(snowflakeId);
   }
 }
