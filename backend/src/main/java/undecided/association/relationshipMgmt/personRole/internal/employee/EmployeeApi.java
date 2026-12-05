@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import undecided.association.relationshipMgmt.personRole.spi.employee.Employee;
+import undecided.association.relationshipMgmt.personRole.spi.employees.Employee;
 
 @RestController
 @RequestMapping("/api/employees")

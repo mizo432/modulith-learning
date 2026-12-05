@@ -1,4 +1,4 @@
-package undecided.association.relationshipMgmt.personRole.spi.employee;
+package undecided.association.relationshipMgmt.personRole.spi.employees;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;
