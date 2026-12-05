@@ -31,8 +31,8 @@
 4. `spi/employees/EmployeeResigned`（record、public）: `SnowflakeId employeeId, LocalDateTime resignedAt`
 5. `spi/employees/dto/InvalidateSimpleEmployeeCommand`: `void invalidate(SnowflakeId employeeId)`
 6. `internal/command/InvalidateSimpleEmployeeCommandService`: 取得（無ければ NotFoundBusinessException）→ `invalidate()` → save → `EmployeeResigned` 発行（@Transactional）
-7. `internal/employee/EmployeeApi`: POST /{employeeId}/invalidate を追加。ID は文字列→SnowflakeId（#796 と同じ）
-8. `internal/employee/EmployeeExceptionHandler`（@RestControllerAdvice(assignableTypes = EmployeeApi.class)、パッケージプライベート）: NotFoundBusinessException→404、IllegalStateException→409 を ProblemDetail（RFC 9457）で返す
+7. `internal/employee/EmployeeCommandApi`（新規）: POST /api/employees/{employeeId}/invalidate。ID は文字列→SnowflakeId（#796 と同じ）。既存の `EmployeeApi`（GET）に足すと CQRS の ArchUnit 規約（RestController に Query と Command を混在させない）に反するため、OrganizationCommandApi の前例どおり分ける
+8. `internal/employee/EmployeeExceptionHandler`（@RestControllerAdvice(assignableTypes = EmployeeCommandApi.class)、パッケージプライベート）: NotFoundBusinessException→404、IllegalStateException→409 を ProblemDetail（RFC 9457）で返す
 
 ## Tidy First
 
@@ -42,7 +42,7 @@
 
 - Small: `SimpleEmployeeTest` に create 時 ACTIVE、invalidate で INACTIVE、INACTIVE への invalidate で IllegalStateException を追加
 - Small: `InvalidateSimpleEmployeeCommandServiceTest`（正常: INACTIVE で保存・Clock 時刻でイベント発行／対象なし／既に INACTIVE で保存もイベントもしない）
-- Small: `EmployeeApiTest`（MockMvc standalone。204 と委譲、404・409 の Problem Details）
+- Small: `EmployeeCommandApiTest`（MockMvc standalone。204 と委譲、404・409 の Problem Details）
 - Medium: `InvalidateSimpleEmployeeCommandServiceMediumTest`（実 DB で INACTIVE が永続化される、既に INACTIVE は拒否）
 
 ## 検証
@@ -51,4 +51,8 @@
 
 ## 結果
 
-（実装後に記入）
+- Small（対象）: personRole 配下 90件成功（新規10件: SimpleEmployeeTest の invalidate 3件、EmployeeStatusTest 1件、InvalidateSimpleEmployeeCommandServiceTest 3件、EmployeeCommandApiTest 3件）
+- Medium: InvalidateSimpleEmployeeCommandServiceMediumTest 2件成功。既存の SimpleEmployeeMediumTest・CreateSimpleEmployeeCommandServiceMediumTest も合わせて計7件成功（status 列追加の回帰なし）
+- backend Small 全体: 2827件・失敗0・スキップ1（#802 着地時点の2817件から +10件）
+- 初回の全体実行で ModulithTest と ArchitectureTest$CQRSTest が失敗した。POST を既存の EmployeeApi（GET）へ足したため、RestController に Query と Command を混在させない規約に反した。EmployeeCommandApi へ分離して解消した
+- 対象外として残したもの: RL-AS-PERSON-05（退社後の更新制限、UC-AS-PERSON-002 の条件）の更新系への適用、EmployeeResigned の購読側

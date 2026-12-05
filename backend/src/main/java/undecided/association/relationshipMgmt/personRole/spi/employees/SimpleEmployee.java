@@ -5,6 +5,8 @@ import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import com.github.mizo432.shared.common.precondition.ObjectPrecondition;
@@ -61,6 +63,11 @@ public class SimpleEmployee {
   @Column(name = "party_id")
   protected @Nullable SnowflakeId partyId;
 
+  /** 従業員の状態（有効／無効）。無効は退社処理済みを表します（UC-AS-PERSON-003）。 */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "status", nullable = false, length = EmployeeStatus.MAX_LENGTH)
+  protected EmployeeStatus status = EmployeeStatus.ACTIVE;
+
   /**
    * 従業員を新規作成します。
    *
@@ -84,6 +91,7 @@ public class SimpleEmployee {
     employee.searchName = searchName;
     employee.fullName = fullName;
     employee.partyId = partyId;
+    employee.status = EmployeeStatus.ACTIVE;
     return employee;
   }
 
@@ -103,5 +111,26 @@ public class SimpleEmployee {
     this.searchName = searchName;
     this.fullName = fullName;
     this.partyId = partyId;
+  }
+
+  /**
+   * 従業員が有効（在籍中）かどうかを返します。
+   *
+   * @return 有効な場合は true
+   */
+  public boolean isActive() {
+    return status == EmployeeStatus.ACTIVE;
+  }
+
+  /**
+   * 従業員を無効化（退社処理）します（UC-AS-PERSON-003、TR-AS-PERSON-02）。
+   *
+   * @throws IllegalStateException 既に無効な場合
+   */
+  public void invalidate() {
+    if (status == EmployeeStatus.INACTIVE) {
+      throw new IllegalStateException("Employee is already inactive: " + employeeId);
+    }
+    this.status = EmployeeStatus.INACTIVE;
   }
 }
