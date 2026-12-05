@@ -1,6 +1,7 @@
 package undecided.association.relationshipMgmt.personRole.spi.employees;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -183,6 +184,52 @@ class SimpleEmployeeTest {
       jakarta.persistence.Table table = SimpleEmployee.class.getAnnotation(jakarta.persistence.Table.class);
       assertThat(table).isNotNull();
       assertThat(table.name()).isEqualTo("employees");
+    }
+  }
+
+  @Nested
+  @DisplayName("invalidateメソッドのテスト（UC-AS-PERSON-003）")
+  class InvalidateMethodTest {
+
+    private SimpleEmployee newEmployee() {
+      return SimpleEmployee.create(
+          SnowflakeId.of(4000000001L),
+          EmployeeNo.of("1234567890"),
+          SearchName.of("田中太郎"),
+          FullName.of("田中太郎"),
+          null);
+    }
+
+    @Test
+    @DisplayName("作成直後の従業員は有効（ACTIVE）であること")
+    void shouldBeActiveWhenCreated() {
+      SimpleEmployee employee = newEmployee();
+
+      assertThat(employee.getStatus()).isEqualTo(EmployeeStatus.ACTIVE);
+      assertThat(employee.isActive()).isTrue();
+    }
+
+    @Test
+    @DisplayName("有効な従業員を無効化するとINACTIVEになること")
+    void shouldBecomeInactiveWhenInvalidated() {
+      SimpleEmployee employee = newEmployee();
+
+      employee.invalidate();
+
+      assertThat(employee.getStatus()).isEqualTo(EmployeeStatus.INACTIVE);
+      assertThat(employee.isActive()).isFalse();
+    }
+
+    @Test
+    @DisplayName("既に無効な従業員を無効化するとIllegalStateExceptionになること")
+    void shouldRejectInvalidatingInactiveEmployee() {
+      SimpleEmployee employee = newEmployee();
+      employee.invalidate();
+
+      assertThatThrownBy(employee::invalidate)
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("4000000001");
+      assertThat(employee.getStatus()).isEqualTo(EmployeeStatus.INACTIVE);
     }
   }
 }
