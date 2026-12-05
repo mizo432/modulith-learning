@@ -1,0 +1,70 @@
+package undecided.association.relationshipMgmt.personRole.internal.query;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import undecided.TestcontainersConfiguration;
+import undecided.association.relationshipMgmt.personRole.internal.repository.AffiliationRepository;
+import undecided.association.relationshipMgmt.personRole.spi.Affiliation;
+import undecided.association.relationshipMgmt.personRole.spi.AffiliationQuery;
+import undecided.supporting.snowflake.SnowflakeId;
+
+/** {@link AffiliationQuery} の Medium テストです。 */
+@Tag("medium")
+@SpringBootTest
+@ActiveProfiles("test")
+@Import(TestcontainersConfiguration.class)
+class AffiliationQueryMediumTest {
+
+  @Autowired private AffiliationQuery affiliationQuery;
+
+  @Autowired private AffiliationRepository affiliationRepository;
+
+  @BeforeEach
+  void setUp() {
+    affiliationRepository.deleteAll();
+  }
+
+  private Affiliation affiliation(long id, long employeeId, long organizationId) {
+    return new Affiliation(
+        SnowflakeId.of(id),
+        SnowflakeId.of(employeeId),
+        SnowflakeId.of(organizationId),
+        "一般",
+        true,
+        LocalDateTime.of(2026, 4, 1, 0, 0),
+        LocalDateTime.of(2027, 3, 31, 23, 59));
+  }
+
+  @Test
+  @DisplayName("指定した組織の所属だけが返ること")
+  void shouldReturnAffiliationsOfOrganization() {
+    affiliationRepository.save(affiliation(1L, 10L, 100L));
+    affiliationRepository.save(affiliation(2L, 11L, 100L));
+    affiliationRepository.save(affiliation(3L, 12L, 200L));
+
+    List<Affiliation> result = affiliationQuery.findByOrganizationId(SnowflakeId.of(100L));
+
+    assertThat(result).hasSize(2);
+    assertThat(result)
+        .extracting(Affiliation::getEmployeeId)
+        .containsExactlyInAnyOrder(SnowflakeId.of(10L), SnowflakeId.of(11L));
+  }
+
+  @Test
+  @DisplayName("所属が無い組織は空リストが返ること")
+  void shouldReturnEmptyForOrganizationWithoutAffiliations() {
+    List<Affiliation> result = affiliationQuery.findByOrganizationId(SnowflakeId.of(999L));
+
+    assertThat(result).isEmpty();
+  }
+}

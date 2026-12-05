@@ -19,6 +19,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.association.relationshipMgmt.orgRole.spi.OrganizationChangeHistory;
 import undecided.association.relationshipMgmt.orgRole.spi.OrganizationChangeHistoryQuery;
 import undecided.association.relationshipMgmt.orgRole.spi.OrganizationQuery;
+import undecided.association.relationshipMgmt.personRole.spi.Affiliation;
+import undecided.association.relationshipMgmt.personRole.spi.AffiliationQuery;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /** {@link OrganizationApi} の単体テストです。組織変更履歴の取得を検証します。 */
@@ -31,12 +33,15 @@ class OrganizationApiTest {
 
   @Mock private OrganizationChangeHistoryQuery historyQuery;
 
+  @Mock private AffiliationQuery affiliationQuery;
+
   private MockMvc mockMvc;
 
   @BeforeEach
   void setUp() {
     mockMvc =
-        MockMvcBuilders.standaloneSetup(new OrganizationApi(organizationQuery, historyQuery))
+        MockMvcBuilders.standaloneSetup(
+            new OrganizationApi(organizationQuery, historyQuery, affiliationQuery))
             .build();
   }
 
@@ -72,5 +77,25 @@ class OrganizationApiTest {
         .andExpect(status().isOk());
 
     verify(historyQuery).search(SnowflakeId.of(5L), "UPDATE", null, null);
+  }
+
+  @Test
+  @DisplayName("組織の所属従業員一覧を取得すること")
+  void shouldFindMembersByOrganizationId() throws Exception {
+    Affiliation affiliation =
+        new Affiliation(
+            SnowflakeId.of(1L),
+            SnowflakeId.of(10L),
+            SnowflakeId.of(5L),
+            "課長",
+            true,
+            LocalDateTime.of(2026, 4, 1, 0, 0),
+            LocalDateTime.of(2027, 3, 31, 23, 59));
+    when(affiliationQuery.findByOrganizationId(SnowflakeId.of(5L)))
+        .thenReturn(List.of(affiliation));
+
+    mockMvc.perform(get("/api/organizations/5/employees")).andExpect(status().isOk());
+
+    verify(affiliationQuery).findByOrganizationId(SnowflakeId.of(5L));
   }
 }
