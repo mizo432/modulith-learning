@@ -3,6 +3,7 @@ package undecided.association.relationshipMgmt.orgRole.internal.organization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,6 +32,18 @@ public class OrganizationCommandApi {
   @PutMapping("/{id}")
   ResponseEntity<Void> put(@PathVariable("id") String id, @RequestBody Organization organization) {
     command.update(SnowflakeId.of(Long.parseLong(id)), organization);
+    return ResponseEntity.noContent().build();
+  }
+
+  /**
+   * 組織を無効化します（UC-AS-ORG-003）。
+   *
+   * @param id 無効化対象の組織ID（文字列で受け取りSnowflakeIdに変換）
+   * @return 204 No Contentレスポンス
+   */
+  @PostMapping("/{id}/deactivate")
+  ResponseEntity<Void> deactivate(@PathVariable("id") String id) {
+    command.deactivate(SnowflakeId.of(Long.parseLong(id)));
     return ResponseEntity.noContent().build();
   }
 }
