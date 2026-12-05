@@ -1,8 +1,8 @@
 package undecided.association.relationshipMgmt.personRole.internal.command;
 
 import org.springframework.stereotype.Component;
-import undecided.association.relationshipMgmt.personRole.spi.employee.SimpleEmployee;
-import undecided.association.relationshipMgmt.personRole.spi.employee.dto.EmployeeDto;
+import undecided.association.relationshipMgmt.personRole.spi.employees.SimpleEmployee;
+import undecided.association.relationshipMgmt.personRole.spi.employees.dto.EmployeeDto;
 
 /** 従業員エンティティのファクトリ実装クラスです。 EmployeeDtoからSimpleEmployeeエンティティへの変換を行います。 */
 @Component

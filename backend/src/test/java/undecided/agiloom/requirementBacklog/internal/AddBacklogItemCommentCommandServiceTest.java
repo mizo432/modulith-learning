@@ -23,7 +23,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemComment;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemCommentAdded;
-import undecided.association.relationshipMgmt.personRole.spi.employee.EmployeeEmailQuery;
+import undecided.association.relationshipMgmt.personRole.spi.employees.EmployeeEmailQuery;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;
 

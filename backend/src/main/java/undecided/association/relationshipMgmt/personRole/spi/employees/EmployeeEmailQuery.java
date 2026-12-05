@@ -1,4 +1,4 @@
-package undecided.association.relationshipMgmt.personRole.spi.employee;
+package undecided.association.relationshipMgmt.personRole.spi.employees;
 
 import java.util.Optional;
 import undecided.supporting.snowflake.SnowflakeId;

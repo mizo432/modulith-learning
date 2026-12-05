@@ -9,8 +9,8 @@ import undecided.association.relationshipMgmt.personRole.internal.repository.Emp
 import undecided.association.relationshipMgmt.spi.party.contact.ContactUse;
 import undecided.association.relationshipMgmt.spi.party.contact.ContactUseQuery;
 import undecided.association.relationshipMgmt.spi.party.contact.ContactUseType;
-import undecided.association.relationshipMgmt.personRole.spi.employee.EmployeeEmailQuery;
-import undecided.association.relationshipMgmt.personRole.spi.employee.SimpleEmployee;
+import undecided.association.relationshipMgmt.personRole.spi.employees.EmployeeEmailQuery;
+import undecided.association.relationshipMgmt.personRole.spi.employees.SimpleEmployee;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**

@@ -1,4 +1,4 @@
-package undecided.association.relationshipMgmt.personRole.spi.employee.dto;
+package undecided.association.relationshipMgmt.personRole.spi.employees.dto;
 
 
 public interface CreateSimpleEmployeeCommand {

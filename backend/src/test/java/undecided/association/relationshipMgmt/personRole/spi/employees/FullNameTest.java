@@ -1,4 +1,4 @@
-package undecided.association.relationshipMgmt.personRole.spi.employee;
+package undecided.association.relationshipMgmt.personRole.spi.employees;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -9,46 +9,46 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @Tag("small")
-@DisplayName("SearchNameの単体テスト")
-class SearchNameTest {
+@DisplayName("FullNameの単体テスト")
+class FullNameTest {
 
   @Nested
   @DisplayName("of メソッドのテスト")
   class OfTest {
 
     @Test
-    @DisplayName("有効な全角文字が渡された場合、SearchNameインスタンスを返すこと")
-    void shouldReturnSearchNameWhenValidValue() {
+    @DisplayName("有効な全角文字が渡された場合、FullNameインスタンスを返すこと")
+    void shouldReturnFullNameWhenValidValue() {
       // Arrange
       String value = "山田太郎";
 
       // Act
-      SearchName searchName = SearchName.of(value);
+      FullName fullName = FullName.of(value);
 
       // Assert
-      assertThat(searchName).isNotNull();
-      assertThat(searchName.getValue()).isEqualTo(value);
+      assertThat(fullName).isNotNull();
+      assertThat(fullName.getValue()).isEqualTo(value);
     }
 
     @Test
     @DisplayName("nullが渡された場合、IllegalArgumentExceptionがスローされること")
     void shouldThrowExceptionWhenValueIsNull() {
       // Act & Assert
-      assertThatThrownBy(() -> SearchName.of(null))
+      assertThatThrownBy(() -> FullName.of(null))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessage("SearchName cannot be null");
+          .hasMessage("FullName cannot be null");
     }
 
     @Test
-    @DisplayName("50文字を超える値が渡された場合、IllegalArgumentExceptionがスローされること")
+    @DisplayName("255文字を超える値が渡された場合、IllegalArgumentExceptionがスローされること")
     void shouldThrowExceptionWhenValueExceedsMaxLength() {
       // Arrange
-      String value = "あ".repeat(51); // 51文字
+      String value = "あ".repeat(256); // 256文字
 
       // Act & Assert
-      assertThatThrownBy(() -> SearchName.of(value))
+      assertThatThrownBy(() -> FullName.of(value))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessage("SearchName cannot exceed 50 characters");
+          .hasMessage("FullName cannot exceed 255 characters");
     }
 
     @Test
@@ -58,9 +58,9 @@ class SearchNameTest {
       String value = "山田Taro"; // 半角英字を含む
 
       // Act & Assert
-      assertThatThrownBy(() -> SearchName.of(value))
+      assertThatThrownBy(() -> FullName.of(value))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("SearchName must match the pattern");
+          .hasMessageContaining("FullName must match the pattern");
     }
 
     @Test
@@ -70,23 +70,23 @@ class SearchNameTest {
       String value = "";
 
       // Act & Assert
-      assertThatThrownBy(() -> SearchName.of(value))
+      assertThatThrownBy(() -> FullName.of(value))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("SearchName must match the pattern");
+          .hasMessageContaining("FullName must match the pattern");
     }
 
     @Test
-    @DisplayName("50文字の全角文字が渡された場合、SearchNameインスタンスを返すこと")
-    void shouldReturnSearchNameWhenMaxLengthValue() {
+    @DisplayName("255文字の全角文字が渡された場合、FullNameインスタンスを返すこと")
+    void shouldReturnFullNameWhenMaxLengthValue() {
       // Arrange
-      String value = "あ".repeat(50); // 50文字
+      String value = "あ".repeat(255); // 255文字
 
       // Act
-      SearchName searchName = SearchName.of(value);
+      FullName fullName = FullName.of(value);
 
       // Assert
-      assertThat(searchName).isNotNull();
-      assertThat(searchName.getValue()).isEqualTo(value);
+      assertThat(fullName).isNotNull();
+      assertThat(fullName.getValue()).isEqualTo(value);
     }
   }
 
@@ -99,10 +99,10 @@ class SearchNameTest {
     void shouldReturnSetValue() {
       // Arrange
       String value = "山田太郎";
-      SearchName searchName = SearchName.of(value);
+      FullName fullName = FullName.of(value);
 
       // Act
-      String actual = searchName.getValue();
+      String actual = fullName.getValue();
 
       // Assert
       assertThat(actual).isEqualTo(value);
@@ -118,10 +118,10 @@ class SearchNameTest {
     void shouldReturnStringValue() {
       // Arrange
       String value = "山田太郎";
-      SearchName searchName = SearchName.of(value);
+      FullName fullName = FullName.of(value);
 
       // Act
-      String actual = searchName.toString();
+      String actual = fullName.toString();
 
       // Assert
       assertThat(actual).isEqualTo(value);
@@ -136,52 +136,52 @@ class SearchNameTest {
     @DisplayName("同じインスタンスの場合、trueを返すこと")
     void shouldReturnTrueWhenSameInstance() {
       // Arrange
-      SearchName searchName = SearchName.of("山田太郎");
+      FullName fullName = FullName.of("山田太郎");
 
       // Act & Assert
-      assertThat(searchName.equals(searchName)).isTrue();
+      assertThat(fullName.equals(fullName)).isTrue();
     }
 
     @Test
     @DisplayName("nullと比較した場合、falseを返すこと")
     void shouldReturnFalseWhenComparedWithNull() {
       // Arrange
-      SearchName searchName = SearchName.of("山田太郎");
+      FullName fullName = FullName.of("山田太郎");
 
       // Act & Assert
-      assertThat(searchName.equals(null)).isFalse();
+      assertThat(fullName.equals(null)).isFalse();
     }
 
     @Test
     @DisplayName("異なるクラスと比較した場合、falseを返すこと")
     void shouldReturnFalseWhenComparedWithDifferentClass() {
       // Arrange
-      SearchName searchName = SearchName.of("山田太郎");
+      FullName fullName = FullName.of("山田太郎");
 
       // Act & Assert
-      assertThat(searchName.equals("山田太郎")).isFalse();
+      assertThat(fullName.equals("山田太郎")).isFalse();
     }
 
     @Test
     @DisplayName("同じ値を持つインスタンスと比較した場合、trueを返すこと")
     void shouldReturnTrueWhenSameValue() {
       // Arrange
-      SearchName searchName1 = SearchName.of("山田太郎");
-      SearchName searchName2 = SearchName.of("山田太郎");
+      FullName fullName1 = FullName.of("山田太郎");
+      FullName fullName2 = FullName.of("山田太郎");
 
       // Act & Assert
-      assertThat(searchName1.equals(searchName2)).isTrue();
+      assertThat(fullName1.equals(fullName2)).isTrue();
     }
 
     @Test
     @DisplayName("異なる値を持つインスタンスと比較した場合、falseを返すこと")
     void shouldReturnFalseWhenDifferentValue() {
       // Arrange
-      SearchName searchName1 = SearchName.of("山田太郎");
-      SearchName searchName2 = SearchName.of("鈴木花子");
+      FullName fullName1 = FullName.of("山田太郎");
+      FullName fullName2 = FullName.of("鈴木花子");
 
       // Act & Assert
-      assertThat(searchName1.equals(searchName2)).isFalse();
+      assertThat(fullName1.equals(fullName2)).isFalse();
     }
   }
 
@@ -193,22 +193,22 @@ class SearchNameTest {
     @DisplayName("同じ値を持つインスタンスは同じhashCodeを返すこと")
     void shouldReturnSameHashCodeWhenSameValue() {
       // Arrange
-      SearchName searchName1 = SearchName.of("山田太郎");
-      SearchName searchName2 = SearchName.of("山田太郎");
+      FullName fullName1 = FullName.of("山田太郎");
+      FullName fullName2 = FullName.of("山田太郎");
 
       // Act & Assert
-      assertThat(searchName1.hashCode()).isEqualTo(searchName2.hashCode());
+      assertThat(fullName1.hashCode()).isEqualTo(fullName2.hashCode());
     }
 
     @Test
     @DisplayName("異なる値を持つインスタンスは異なるhashCodeを返すこと")
     void shouldReturnDifferentHashCodeWhenDifferentValue() {
       // Arrange
-      SearchName searchName1 = SearchName.of("山田太郎");
-      SearchName searchName2 = SearchName.of("鈴木花子");
+      FullName fullName1 = FullName.of("山田太郎");
+      FullName fullName2 = FullName.of("鈴木花子");
 
       // Act & Assert
-      assertThat(searchName1.hashCode()).isNotEqualTo(searchName2.hashCode());
+      assertThat(fullName1.hashCode()).isNotEqualTo(fullName2.hashCode());
     }
   }
 }
