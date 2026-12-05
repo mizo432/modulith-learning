@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -35,9 +36,12 @@ class SprintSettingsQueryControllerTest {
   @BeforeEach
   void setUp() {
     productId = SnowflakeId.of(100L);
-    controller =
-        new SprintSettingsQueryController(
-            sprintSettingsQueryService, Clock.systemDefaultZone());
+    // isPastDate の判定が実行日に依存しないよう、今日を各テスト共通の開始日に固定する
+    Clock fixedClock =
+        Clock.fixed(
+            LocalDate.of(2026, 11, 16).atStartOfDay(ZoneId.systemDefault()).toInstant(),
+            ZoneId.systemDefault());
+    controller = new SprintSettingsQueryController(sprintSettingsQueryService, fixedClock);
   }
 
   @Nested
