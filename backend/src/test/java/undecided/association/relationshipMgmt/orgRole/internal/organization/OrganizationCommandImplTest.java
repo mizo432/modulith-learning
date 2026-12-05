@@ -8,7 +8,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -18,8 +21,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import undecided.association.relationshipMgmt.orgRole.spi.Organization;
+import undecided.association.relationshipMgmt.orgRole.spi.OrganizationChangeHistory;
+import undecided.supporting.snowflake.SnowflakeIdGenerator;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /** {@link OrganizationCommandImpl} の単体テストです。UC-AS-ORG-002 の更新ルールを検証します。 */
@@ -32,6 +38,14 @@ class OrganizationCommandImplTest {
   private static final LocalDateTime VALID_FROM = LocalDateTime.of(2026, 1, 1, 0, 0);
 
   @Mock private OrganizationRepository organizationRepository;
+
+  @Mock private OrganizationChangeHistoryRepository historyRepository;
+
+  @Mock private SnowflakeIdGenerator snowflakeIdGenerator;
+
+  @Spy
+  private Clock clock =
+      Clock.fixed(Instant.parse("2026-12-05T10:30:00Z"), ZoneId.of("Asia/Tokyo"));
 
   @InjectMocks private OrganizationCommandImpl organizationCommand;
 
@@ -255,6 +269,80 @@ class OrganizationCommandImplTest {
       assertThatThrownBy(() -> organizationCommand.changeParent(rootId, grandChildId))
           .isInstanceOf(IllegalStateException.class);
       verify(organizationRepository, never()).save(any());
+    }
+  }
+
+  @Nested
+  @DisplayName("変更履歴の記録テスト（UC-AS-ORG-013）")
+  class HistoryRecordingTest {
+
+    private static final SnowflakeId HISTORY_ID = SnowflakeId.of(999L);
+    private static final LocalDateTime CHANGED_AT = LocalDateTime.of(2026, 12, 5, 19, 30);
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUpHistory() {
+      org.mockito.Mockito.lenient()
+          .when(snowflakeIdGenerator.nextIdValue())
+          .thenReturn(HISTORY_ID);
+    }
+
+    private OrganizationChangeHistory captureHistory() {
+      ArgumentCaptor<OrganizationChangeHistory> captor =
+          ArgumentCaptor.forClass(OrganizationChangeHistory.class);
+      verify(historyRepository).save(captor.capture());
+      return captor.getValue();
+    }
+
+    @Test
+    @DisplayName("更新するとUPDATEの履歴を記録すること")
+    void shouldRecordUpdateHistory() {
+      when(organizationRepository.findById(ORGANIZATION_ID))
+          .thenReturn(Optional.of(organization("旧名称", "ACTIVE")));
+
+      organizationCommand.update(ORGANIZATION_ID, organization("新名称", "ACTIVE"));
+
+      OrganizationChangeHistory history = captureHistory();
+      assertThat(history.getHistoryId()).isEqualTo(HISTORY_ID);
+      assertThat(history.getOrganizationId()).isEqualTo(ORGANIZATION_ID);
+      assertThat(history.getOrganizationName()).isEqualTo("新名称");
+      assertThat(history.getChangeType()).isEqualTo(OrganizationChangeHistory.CHANGE_TYPE_UPDATE);
+      assertThat(history.getChangedAt()).isEqualTo(CHANGED_AT);
+      assertThat(history.getChangedBy()).isNull();
+    }
+
+    @Test
+    @DisplayName("無効化するとDEACTIVATEの履歴を記録すること")
+    void shouldRecordDeactivateHistory() {
+      when(organizationRepository.findById(ORGANIZATION_ID))
+          .thenReturn(Optional.of(organization("組織A", "ACTIVE")));
+
+      organizationCommand.deactivate(ORGANIZATION_ID);
+
+      OrganizationChangeHistory history = captureHistory();
+      assertThat(history.getChangeType())
+          .isEqualTo(OrganizationChangeHistory.CHANGE_TYPE_DEACTIVATE);
+      assertThat(history.getOrganizationName()).isEqualTo("組織A");
+      assertThat(history.getChangedAt()).isEqualTo(CHANGED_AT);
+    }
+
+    @Test
+    @DisplayName("階層変更するとHIERARCHY_CHANGEの履歴を記録すること")
+    void shouldRecordHierarchyChangeHistory() {
+      SnowflakeId parentId = SnowflakeId.of(50L);
+      Organization parent =
+          new Organization(
+              parentId, SnowflakeId.of(51L), "ORG050", "親組織", "COMPANY", null, "ACTIVE", VALID_FROM);
+      when(organizationRepository.findById(ORGANIZATION_ID))
+          .thenReturn(Optional.of(organization("組織A", "ACTIVE")));
+      when(organizationRepository.findById(parentId)).thenReturn(Optional.of(parent));
+
+      organizationCommand.changeParent(ORGANIZATION_ID, parentId);
+
+      OrganizationChangeHistory history = captureHistory();
+      assertThat(history.getChangeType())
+          .isEqualTo(OrganizationChangeHistory.CHANGE_TYPE_HIERARCHY_CHANGE);
+      assertThat(history.getOrganizationId()).isEqualTo(ORGANIZATION_ID);
+      assertThat(history.getChangedAt()).isEqualTo(CHANGED_AT);
     }
   }
 }
