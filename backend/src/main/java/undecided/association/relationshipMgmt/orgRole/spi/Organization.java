@@ -110,6 +110,17 @@ public class Organization {
     return this;
   }
 
+  /**
+   * 親組織を変更します（UC-AS-ORG-011）。
+   *
+   * @param newParentOrganizationId 新しい親組織ID。null の場合はルート組織になります
+   * @return 親組織を変更された組織インスタンス
+   */
+  public Organization changeParent(@Nullable SnowflakeId newParentOrganizationId) {
+    this.parentOrganizationId = newParentOrganizationId;
+    return this;
+  }
+
   public Organization update(Organization organization) {
     if (organization.validTo != null && organization.validFrom.isAfter(organization.validTo)) {
       throw new IllegalArgumentException(

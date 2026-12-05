@@ -123,4 +123,53 @@ class OrganizationCommandMediumTest {
       throw new IllegalStateException(e);
     }
   }
+
+  private Organization orgWithParent(
+      SnowflakeId id, long partyId, String code, SnowflakeId parentId, String status) {
+    return new Organization(
+        id, SnowflakeId.of(partyId), code, "組織" + code, "DEPARTMENT", parentId, status, VALID_FROM);
+  }
+
+  @Test
+  @DisplayName("親組織を変更すると変更が永続化されること")
+  void shouldPersistChangedParent() {
+    SnowflakeId rootId = SnowflakeId.of(1000000011L);
+    SnowflakeId childId = SnowflakeId.of(1000000012L);
+    organizationRepository.save(orgWithParent(rootId, 9000000011L, "ORG-M-011", null, "ACTIVE"));
+    organizationRepository.save(orgWithParent(childId, 9000000012L, "ORG-M-012", null, "ACTIVE"));
+
+    organizationCommand.changeParent(childId, rootId);
+
+    Organization saved = organizationRepository.findById(childId).orElseThrow();
+    assertThat(saved.getParentOrganizationId()).isEqualTo(rootId);
+  }
+
+  @Test
+  @DisplayName("子孫を親にすると循環になるため拒否すること（RL-AS-ORG-06）")
+  void shouldRejectDescendantAsParent() {
+    SnowflakeId rootId = SnowflakeId.of(1000000013L);
+    SnowflakeId childId = SnowflakeId.of(1000000014L);
+    SnowflakeId grandChildId = SnowflakeId.of(1000000015L);
+    organizationRepository.save(orgWithParent(rootId, 9000000013L, "ORG-M-013", null, "ACTIVE"));
+    organizationRepository.save(orgWithParent(childId, 9000000014L, "ORG-M-014", rootId, "ACTIVE"));
+    organizationRepository.save(
+        orgWithParent(grandChildId, 9000000015L, "ORG-M-015", childId, "ACTIVE"));
+
+    assertThatThrownBy(() -> organizationCommand.changeParent(rootId, grandChildId))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(organizationRepository.findById(rootId).orElseThrow().getParentOrganizationId())
+        .isEqualTo(SnowflakeId.EMPTY);
+  }
+
+  @Test
+  @DisplayName("INACTIVEの親組織には付け替えできないこと（RL-AS-ORG-07）")
+  void shouldRejectInactiveParent() {
+    SnowflakeId parentId = SnowflakeId.of(1000000016L);
+    SnowflakeId childId = SnowflakeId.of(1000000017L);
+    organizationRepository.save(orgWithParent(parentId, 9000000016L, "ORG-M-016", null, "INACTIVE"));
+    organizationRepository.save(orgWithParent(childId, 9000000017L, "ORG-M-017", null, "ACTIVE"));
+
+    assertThatThrownBy(() -> organizationCommand.changeParent(childId, parentId))
+        .isInstanceOf(IllegalStateException.class);
+  }
 }

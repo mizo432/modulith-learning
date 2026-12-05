@@ -127,4 +127,134 @@ class OrganizationCommandImplTest {
       verify(organizationRepository, never()).save(any());
     }
   }
+
+  @Nested
+  @DisplayName("changeParentメソッドのテスト")
+  class ChangeParentMethodTest {
+
+    private Organization org(SnowflakeId id, SnowflakeId parentId, String status) {
+      return new Organization(
+          id,
+          SnowflakeId.of(9000L + id.value()),
+          "ORG" + id.value(),
+          "組織" + id.value(),
+          "DEPARTMENT",
+          parentId,
+          status,
+          VALID_FROM);
+    }
+
+    @Test
+    @DisplayName("親組織を変更して保存すること")
+    void shouldChangeParentAndSave() {
+      SnowflakeId targetId = SnowflakeId.of(11L);
+      SnowflakeId parentId = SnowflakeId.of(12L);
+      when(organizationRepository.findById(targetId))
+          .thenReturn(Optional.of(org(targetId, null, "ACTIVE")));
+      when(organizationRepository.findById(parentId))
+          .thenReturn(Optional.of(org(parentId, null, "ACTIVE")));
+
+      organizationCommand.changeParent(targetId, parentId);
+
+      ArgumentCaptor<Organization> captor = ArgumentCaptor.forClass(Organization.class);
+      verify(organizationRepository).save(captor.capture());
+      assertThat(captor.getValue().getParentOrganizationId()).isEqualTo(parentId);
+    }
+
+    @Test
+    @DisplayName("親にnullを指定するとルート化して保存すること")
+    void shouldMakeRootWhenParentIsNull() {
+      SnowflakeId targetId = SnowflakeId.of(11L);
+      when(organizationRepository.findById(targetId))
+          .thenReturn(Optional.of(org(targetId, SnowflakeId.of(12L), "ACTIVE")));
+
+      organizationCommand.changeParent(targetId, null);
+
+      ArgumentCaptor<Organization> captor = ArgumentCaptor.forClass(Organization.class);
+      verify(organizationRepository).save(captor.capture());
+      assertThat(captor.getValue().getParentOrganizationId()).isNull();
+    }
+
+    @Test
+    @DisplayName("存在しない組織はEntityNotFoundExceptionになること")
+    void shouldThrowEntityNotFoundWhenOrganizationDoesNotExist() {
+      SnowflakeId targetId = SnowflakeId.of(11L);
+      when(organizationRepository.findById(targetId)).thenReturn(Optional.empty());
+
+      assertThatThrownBy(() -> organizationCommand.changeParent(targetId, SnowflakeId.of(12L)))
+          .isInstanceOf(EntityNotFoundException.class);
+      verify(organizationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("INACTIVEの組織は階層を変更できず保存しないこと（RL-AS-ORG-08）")
+    void shouldRejectChangeParentOfInactiveOrganization() {
+      SnowflakeId targetId = SnowflakeId.of(11L);
+      when(organizationRepository.findById(targetId))
+          .thenReturn(Optional.of(org(targetId, null, "INACTIVE")));
+
+      assertThatThrownBy(() -> organizationCommand.changeParent(targetId, SnowflakeId.of(12L)))
+          .isInstanceOf(IllegalStateException.class);
+      verify(organizationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("存在しない親組織はEntityNotFoundExceptionになること（RL-AS-ORG-07）")
+    void shouldThrowEntityNotFoundWhenParentDoesNotExist() {
+      SnowflakeId targetId = SnowflakeId.of(11L);
+      SnowflakeId parentId = SnowflakeId.of(12L);
+      when(organizationRepository.findById(targetId))
+          .thenReturn(Optional.of(org(targetId, null, "ACTIVE")));
+      when(organizationRepository.findById(parentId)).thenReturn(Optional.empty());
+
+      assertThatThrownBy(() -> organizationCommand.changeParent(targetId, parentId))
+          .isInstanceOf(EntityNotFoundException.class);
+      verify(organizationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("INACTIVEの親組織には付け替えできず保存しないこと（RL-AS-ORG-07）")
+    void shouldRejectInactiveParent() {
+      SnowflakeId targetId = SnowflakeId.of(11L);
+      SnowflakeId parentId = SnowflakeId.of(12L);
+      when(organizationRepository.findById(targetId))
+          .thenReturn(Optional.of(org(targetId, null, "ACTIVE")));
+      when(organizationRepository.findById(parentId))
+          .thenReturn(Optional.of(org(parentId, null, "INACTIVE")));
+
+      assertThatThrownBy(() -> organizationCommand.changeParent(targetId, parentId))
+          .isInstanceOf(IllegalStateException.class);
+      verify(organizationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("自分自身を親にはできず保存しないこと（RL-AS-ORG-06）")
+    void shouldRejectSelfAsParent() {
+      SnowflakeId targetId = SnowflakeId.of(11L);
+      when(organizationRepository.findById(targetId))
+          .thenReturn(Optional.of(org(targetId, null, "ACTIVE")));
+
+      assertThatThrownBy(() -> organizationCommand.changeParent(targetId, targetId))
+          .isInstanceOf(IllegalStateException.class);
+      verify(organizationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("子孫を親にすると循環になるため拒否し保存しないこと（RL-AS-ORG-06）")
+    void shouldRejectDescendantAsParent() {
+      SnowflakeId rootId = SnowflakeId.of(11L);
+      SnowflakeId childId = SnowflakeId.of(12L);
+      SnowflakeId grandChildId = SnowflakeId.of(13L);
+      when(organizationRepository.findById(rootId))
+          .thenReturn(Optional.of(org(rootId, null, "ACTIVE")));
+      when(organizationRepository.findById(grandChildId))
+          .thenReturn(Optional.of(org(grandChildId, childId, "ACTIVE")));
+      when(organizationRepository.findById(childId))
+          .thenReturn(Optional.of(org(childId, rootId, "ACTIVE")));
+
+      assertThatThrownBy(() -> organizationCommand.changeParent(rootId, grandChildId))
+          .isInstanceOf(IllegalStateException.class);
+      verify(organizationRepository, never()).save(any());
+    }
+  }
 }
