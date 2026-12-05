@@ -100,6 +100,16 @@ public class Organization {
    * @return 更新された組織インスタンス
    * @throws IllegalArgumentException 有効開始日が有効終了日より後の場合
    */
+  /**
+   * 組織を無効化します（UC-AS-ORG-003）。状態を INACTIVE にします。
+   *
+   * @return 無効化された組織インスタンス
+   */
+  public Organization deactivate() {
+    this.status = "INACTIVE";
+    return this;
+  }
+
   public Organization update(Organization organization) {
     if (organization.validTo != null && organization.validFrom.isAfter(organization.validTo)) {
       throw new IllegalArgumentException(

@@ -112,4 +112,23 @@ class OrganizationTest {
           .isInstanceOf(IllegalArgumentException.class);
     }
   }
+
+  @Nested
+  @DisplayName("deactivateメソッドのテスト")
+  class DeactivateMethodTest {
+
+    @Test
+    @DisplayName("状態がINACTIVEになり、他の項目は変わらないこと")
+    void shouldSetStatusToInactive() {
+      Organization current = organization("名称", "ACTIVE", VALID_FROM, null);
+
+      Organization deactivated = current.deactivate();
+
+      assertThat(deactivated.getStatus()).isEqualTo("INACTIVE");
+      assertThat(deactivated.getName()).isEqualTo("名称");
+      assertThat(deactivated.getOrganizationId()).isEqualTo(SnowflakeId.of(1L));
+      assertThat(deactivated.getValidFrom()).isEqualTo(VALID_FROM);
+      assertThat(deactivated.getValidTo()).isNull();
+    }
+  }
 }

@@ -13,4 +13,11 @@ public interface OrganizationCommand {
    * @param organization 更新後の組織情報
    */
   void update(SnowflakeId organizationId, Organization organization);
+
+  /**
+   * 組織を無効化します。
+   *
+   * @param organizationId 無効化する組織のID
+   */
+  void deactivate(SnowflakeId organizationId);
 }

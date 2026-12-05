@@ -29,4 +29,17 @@ public class OrganizationCommandImpl implements OrganizationCommand {
     }
     repository.save(current.update(organization));
   }
+
+  @Override
+  public void deactivate(SnowflakeId organizationId) {
+    Organization current =
+        repository
+            .findById(organizationId)
+            .orElseThrow(
+                () -> new EntityNotFoundException("Organization not found: " + organizationId));
+    if (STATUS_INACTIVE.equals(current.getStatus())) {
+      throw new IllegalStateException("Organization is already inactive: " + organizationId);
+    }
+    repository.save(current.deactivate());
+  }
 }
