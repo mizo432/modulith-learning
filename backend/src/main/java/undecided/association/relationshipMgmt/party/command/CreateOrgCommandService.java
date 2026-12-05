@@ -1,18 +1,17 @@
 package undecided.association.relationshipMgmt.party.command;
 import java.time.Clock;
-
+import java.time.LocalDateTime;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.association.relationshipMgmt.party.repository.OrgRepository;
-import undecided.association.relationshipMgmt.spi.party.org.dto.CreateOrgCommand;
 import undecided.association.relationshipMgmt.spi.party.org.Org;
+import undecided.association.relationshipMgmt.spi.party.org.dto.CreateOrgCommand;
 import undecided.association.relationshipMgmt.spi.party.org.dto.OrgDto;
-import java.time.LocalDateTime;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;
-import org.jspecify.annotations.Nullable;
 
 /**
  * 組織新規作成のコマンドサービスです。

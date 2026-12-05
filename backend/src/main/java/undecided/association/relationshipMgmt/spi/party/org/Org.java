@@ -3,6 +3,8 @@ package undecided.association.relationshipMgmt.spi.party.org;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
+import com.github.mizo432.shared.value.datetime.ValidInterval;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
@@ -11,8 +13,6 @@ import undecided.association.relationshipMgmt.spi.party.Party;
 import undecided.association.relationshipMgmt.spi.party.PartyTypeCode;
 import undecided.association.relationshipMgmt.spi.party.SearchName;
 import undecided.supporting.snowflake.SnowflakeId;
-import com.github.mizo432.shared.value.datetime.ValidInterval;
-import java.time.LocalDateTime;
 
 /**
  * 組織（法人、団体など）を表すJPAエンティティクラス。

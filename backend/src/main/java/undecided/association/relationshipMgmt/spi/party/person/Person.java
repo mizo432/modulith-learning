@@ -2,15 +2,14 @@ package undecided.association.relationshipMgmt.spi.party.person;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
+import java.time.LocalDateTime;
+import com.github.mizo432.shared.common.precondition.ObjectPrecondition;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import undecided.association.relationshipMgmt.SchemaRelationshipMgmt;
 import undecided.association.relationshipMgmt.spi.party.Party;
 import undecided.association.relationshipMgmt.spi.party.PartyTypeCode;
-import com.github.mizo432.shared.common.precondition.ObjectPrecondition;
 import undecided.supporting.snowflake.SnowflakeId;
-import java.time.LocalDateTime;
 
 /**
  * 個人を表すJPAエンティティです。
