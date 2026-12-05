@@ -89,4 +89,31 @@ public class Organization {
     this.status = status;
     this.validFrom = validFrom;
   }
+
+  /**
+   * 組織の基本情報を更新します。
+   *
+   * <p>識別項目（組織ID、パーティーID、組織コード）は変更しません。有効期間は RL-AS-ORG-05（有効開始日 ≤
+   * 有効終了日）を満たす必要があります。
+   *
+   * @param organization 更新後の組織情報
+   * @return 更新された組織インスタンス
+   * @throws IllegalArgumentException 有効開始日が有効終了日より後の場合
+   */
+  public Organization update(Organization organization) {
+    if (organization.validTo != null && organization.validFrom.isAfter(organization.validTo)) {
+      throw new IllegalArgumentException(
+          "validFrom must not be after validTo: "
+              + organization.validFrom
+              + " > "
+              + organization.validTo);
+    }
+    this.name = organization.name;
+    this.organizationTypeCode = organization.organizationTypeCode;
+    this.parentOrganizationId = organization.parentOrganizationId;
+    this.status = organization.status;
+    this.validFrom = organization.validFrom;
+    this.validTo = organization.validTo;
+    return this;
+  }
 }
