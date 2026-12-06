@@ -1,6 +1,5 @@
 package undecided.association.relationshipMgmt.party.command;
 
-import com.github.mizo432.shared.exception.NotFoundBusinessException;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -29,8 +28,7 @@ public class UpdateOrgCommandService implements UpdateOrgCommand {
    *
    * @param partyId 更新対象のパーティID
    * @param orgDto 組織情報のDTO。orgName、orgCode、orgTypeCode、parentOrgIdが更新対象です。
-   * @throws IllegalArgumentException partyIdやDTOがnullの場合、必須フィールドが未設定の場合、または親組織が存在しない場合
-   * @throws NotFoundBusinessException 更新対象の組織が存在しない場合
+   * @throws IllegalArgumentException partyIdやDTOがnullの場合、必須フィールドが未設定の場合、更新対象の組織が存在しない場合、または親組織が存在しない場合
    * @throws IllegalStateException 更新対象の組織が無効化されている場合（RL-AS-PARTY-04）
    */
   @Override
@@ -56,9 +54,7 @@ public class UpdateOrgCommandService implements UpdateOrgCommand {
         orgRepository
             .findById(partyId)
             .orElseThrow(
-                () ->
-                    new NotFoundBusinessException(
-                        "Org", "partyId", String.valueOf(partyId.value())));
+                () -> new IllegalArgumentException("指定されたOrgが存在しません: " + partyId));
 
     // RL-AS-PARTY-04: 無効化されたパーティーは更新できない
     if (OrgStatus.INACTIVE.equals(org.getStatus())) {

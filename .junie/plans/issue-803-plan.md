@@ -25,7 +25,7 @@
   - Org の orgCode を変更する場合は Party.code も同期する（登録時に code = orgCode の値で設定する不変条件を維持するため）
 - RL-AS-PARTY-04（無効化後の更新制限）: Org は status が INACTIVE の場合に IllegalStateException で拒否する。Person には状態フィールドが無いため本 Issue では対象外（無効化の状態表現は #804 で導入される）
 - RL-AS-PARTY-03（有効期間の整合性）: 更新対象に有効期間（validFrom/validTo）が含まれないため対象外
-- 対象パーティーが存在しない場合は NotFoundBusinessException（#808 の前例）
+- 対象パーティーが存在しない場合は IllegalArgumentException（party モジュールの登録サービスの前例。当初 #808 の NotFoundBusinessException を想定したが、relationshipMgmt モジュールの allowedDependencies に exception モジュールが含まれず Spring Modulith 検証に違反するため、検証で判明して方針を変更した）
 - 親組織の扱いは登録の前例に倣う: parentOrgId が null でない場合は存在を確認し、存在しなければ IllegalArgumentException。自分自身を親に指定した場合も IllegalArgumentException
 - 必須チェックは登録サービスの前例に倣う（DTO が null、更新対象の必須フィールドが未設定の場合は IllegalArgumentException）
 - イベント発行（EVT-AS-PARTY-002）は対象外（登録も発行していないモジュール前例）

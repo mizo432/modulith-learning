@@ -7,7 +7,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.github.mizo432.shared.exception.NotFoundBusinessException;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -123,11 +122,12 @@ class UpdateOrgCommandServiceTest {
   }
 
   @Test
-  @DisplayName("対象のOrgが存在しない場合、NotFoundBusinessExceptionをスローすること")
+  @DisplayName("対象のOrgが存在しない場合、IllegalArgumentExceptionをスローすること")
   void shouldThrowWhenOrgNotFound() {
     when(orgRepository.findById(partyId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.update(partyId, updateDto()))
-        .isInstanceOf(NotFoundBusinessException.class);
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("指定されたOrgが存在しません");
   }
 
   @Test

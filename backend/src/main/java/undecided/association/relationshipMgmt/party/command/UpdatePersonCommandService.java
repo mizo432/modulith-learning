@@ -1,6 +1,5 @@
 package undecided.association.relationshipMgmt.party.command;
 
-import com.github.mizo432.shared.exception.NotFoundBusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,8 +26,7 @@ public class UpdatePersonCommandService implements UpdatePersonCommand {
    *
    * @param partyId 更新対象のパーティID
    * @param personDto 個人情報のDTO。legalName、dateOfBirth、dateOfDieが更新対象です。
-   * @throws IllegalArgumentException partyIdやDTOがnullの場合、または必須フィールドが未設定の場合
-   * @throws NotFoundBusinessException 更新対象の個人が存在しない場合
+   * @throws IllegalArgumentException partyIdやDTOがnullの場合、必須フィールドが未設定の場合、または更新対象の個人が存在しない場合
    */
   @Override
   @Transactional
@@ -50,9 +48,7 @@ public class UpdatePersonCommandService implements UpdatePersonCommand {
         personRepository
             .findById(partyId)
             .orElseThrow(
-                () ->
-                    new NotFoundBusinessException(
-                        "Person", "partyId", String.valueOf(partyId.value())));
+                () -> new IllegalArgumentException("指定されたPersonが存在しません: " + partyId));
 
     person.update(personDto.getLegalName(), personDto.getDateOfBirth(), personDto.getDateOfDie());
     personRepository.save(person);

@@ -3,7 +3,6 @@ package undecided.association.relationshipMgmt.party.command;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.github.mizo432.shared.exception.NotFoundBusinessException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,7 +70,7 @@ class UpdatePersonCommandServiceMediumTest {
   }
 
   @Test
-  @DisplayName("対象のPersonが存在しない場合、NotFoundBusinessExceptionをスローすること")
+  @DisplayName("対象のPersonが存在しない場合、IllegalArgumentExceptionをスローすること")
   void shouldThrowWhenPersonNotFound() {
     PersonDto dto =
         new PersonDto(
@@ -80,7 +79,8 @@ class UpdatePersonCommandServiceMediumTest {
             DateOfBirth.of(LocalDate.of(1992, 5, 2)),
             null);
     assertThatThrownBy(() -> service.update(SnowflakeId.of(999999999L), dto))
-        .isInstanceOf(NotFoundBusinessException.class);
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("指定されたPersonが存在しません");
   }
 
   @Test

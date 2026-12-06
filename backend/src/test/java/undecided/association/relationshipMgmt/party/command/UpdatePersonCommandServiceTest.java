@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.github.mizo432.shared.exception.NotFoundBusinessException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -111,10 +110,11 @@ class UpdatePersonCommandServiceTest {
   }
 
   @Test
-  @DisplayName("対象のPersonが存在しない場合、NotFoundBusinessExceptionをスローすること")
+  @DisplayName("対象のPersonが存在しない場合、IllegalArgumentExceptionをスローすること")
   void shouldThrowWhenPersonNotFound() {
     when(personRepository.findById(partyId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.update(partyId, updateDto()))
-        .isInstanceOf(NotFoundBusinessException.class);
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("指定されたPersonが存在しません");
   }
 }
