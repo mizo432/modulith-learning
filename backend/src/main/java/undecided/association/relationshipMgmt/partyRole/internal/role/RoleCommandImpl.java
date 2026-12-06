@@ -1,11 +1,15 @@
 package undecided.association.relationshipMgmt.partyRole.internal.role;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.association.relationshipMgmt.partyRole.spi.role.Role;
+import undecided.association.relationshipMgmt.partyRole.spi.role.RoleChangeHistory;
 import undecided.supporting.snowflake.SnowflakeId;
+import undecided.supporting.snowflake.SnowflakeIdGenerator;
 
 /** ロール定義の変更（Command）を担当するサービスクラスです。 */
 @RequiredArgsConstructor
@@ -14,6 +18,12 @@ import undecided.supporting.snowflake.SnowflakeId;
 public class RoleCommandImpl implements RoleCommand {
 
   private final RoleRepository roleRepository;
+
+  private final RoleChangeHistoryRepository historyRepository;
+
+  private final SnowflakeIdGenerator snowflakeIdGenerator;
+
+  private final Clock clock;
 
   @Override
   public void insert(Role role) {
@@ -42,6 +52,7 @@ public class RoleCommandImpl implements RoleCommand {
       throw new IllegalStateException("Role code already exists: " + role.getRoleCode());
     }
     roleRepository.save(role);
+    recordHistory(role, RoleChangeHistory.CHANGE_TYPE_CREATE, "ロール定義を登録しました");
   }
 
   @Override
@@ -80,5 +91,25 @@ public class RoleCommandImpl implements RoleCommand {
         role.getValidFrom(),
         role.getValidTo());
     roleRepository.save(current);
+    recordHistory(current, RoleChangeHistory.CHANGE_TYPE_UPDATE, "ロール定義を更新しました");
+  }
+
+  /**
+   * ロール変更履歴を1件記録します（UC-AS-PARTY-ROLE-008）。
+   *
+   * @param role 変更後のロール
+   * @param changeType 変更タイプ
+   * @param summary 変更内容の概要
+   */
+  private void recordHistory(Role role, String changeType, String summary) {
+    historyRepository.save(
+        new RoleChangeHistory(
+            snowflakeIdGenerator.nextIdValue(),
+            role.getRoleId(),
+            role.getRoleName(),
+            changeType,
+            LocalDateTime.now(clock),
+            null,
+            summary));
   }
 }
