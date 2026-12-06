@@ -131,4 +131,25 @@ class OrganizationTest {
       assertThat(deactivated.getValidTo()).isNull();
     }
   }
+
+  @Nested
+  @DisplayName("isActiveメソッドのテスト")
+  class IsActiveMethodTest {
+
+    @Test
+    @DisplayName("状態がACTIVEの組織は有効であること")
+    void shouldBeActiveWhenStatusIsActive() {
+      assertThat(organization("組織", "ACTIVE", VALID_FROM, null).isActive()).isTrue();
+    }
+
+    @Test
+    @DisplayName("廃止（無効化）した組織は有効でないこと")
+    void shouldNotBeActiveAfterDeactivate() {
+      Organization organization = organization("組織", "ACTIVE", VALID_FROM, null);
+
+      organization.deactivate();
+
+      assertThat(organization.isActive()).isFalse();
+    }
+  }
 }
