@@ -20,6 +20,9 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Getter
 public class Organization {
 
+  /** 廃止された組織を表す状態コードです（RL-AS-ORG-08）。 */
+  private static final String STATUS_INACTIVE = "INACTIVE";
+
   // JPA がリフレクションでフィールドを設定するため、引数なしコンストラクタでの初期化を静的には検証できない
   @SuppressWarnings("NullAway")
   protected Organization() {}
@@ -91,6 +94,15 @@ public class Organization {
   }
 
   /**
+   * 組織が有効（廃止されていない）かを返します。
+   *
+   * @return 状態が INACTIVE でなければ true
+   */
+  public boolean isActive() {
+    return !STATUS_INACTIVE.equals(status);
+  }
+
+  /**
    * 組織の基本情報を更新します。
    *
    * <p>識別項目（組織ID、パーティーID、組織コード）は変更しません。有効期間は RL-AS-ORG-05（有効開始日 ≤
@@ -106,7 +118,7 @@ public class Organization {
    * @return 無効化された組織インスタンス
    */
   public Organization deactivate() {
-    this.status = "INACTIVE";
+    this.status = STATUS_INACTIVE;
     return this;
   }
 

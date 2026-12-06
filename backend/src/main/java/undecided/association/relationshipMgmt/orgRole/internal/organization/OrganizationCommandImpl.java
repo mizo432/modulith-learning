@@ -18,9 +18,6 @@ import undecided.supporting.snowflake.SnowflakeIdGenerator;
 @Service
 public class OrganizationCommandImpl implements OrganizationCommand {
 
-  /** 廃止された組織を表す状態コードです（RL-AS-ORG-08）。 */
-  private static final String STATUS_INACTIVE = "INACTIVE";
-
   private final OrganizationRepository repository;
 
   private final OrganizationChangeHistoryRepository historyRepository;
@@ -36,7 +33,7 @@ public class OrganizationCommandImpl implements OrganizationCommand {
             .findById(organizationId)
             .orElseThrow(
                 () -> new EntityNotFoundException("Organization not found: " + organizationId));
-    if (STATUS_INACTIVE.equals(current.getStatus())) {
+    if (!current.isActive()) {
       throw new IllegalStateException(
           "Organization is inactive (abolished) and cannot be updated: " + organizationId);
     }
@@ -52,7 +49,7 @@ public class OrganizationCommandImpl implements OrganizationCommand {
             .findById(organizationId)
             .orElseThrow(
                 () -> new EntityNotFoundException("Organization not found: " + organizationId));
-    if (STATUS_INACTIVE.equals(current.getStatus())) {
+    if (!current.isActive()) {
       throw new IllegalStateException("Organization is already inactive: " + organizationId);
     }
     current.deactivate();
@@ -68,7 +65,7 @@ public class OrganizationCommandImpl implements OrganizationCommand {
             .findById(organizationId)
             .orElseThrow(
                 () -> new EntityNotFoundException("Organization not found: " + organizationId));
-    if (STATUS_INACTIVE.equals(current.getStatus())) {
+    if (!current.isActive()) {
       throw new IllegalStateException(
           "Organization is inactive (abolished) and cannot change its parent: " + organizationId);
     }
@@ -84,7 +81,7 @@ public class OrganizationCommandImpl implements OrganizationCommand {
                   () ->
                       new EntityNotFoundException(
                           "Parent organization not found: " + newParentOrganizationId));
-      if (STATUS_INACTIVE.equals(parent.getStatus())) {
+      if (!parent.isActive()) {
         throw new IllegalStateException(
             "Parent organization is inactive: " + newParentOrganizationId);
       }

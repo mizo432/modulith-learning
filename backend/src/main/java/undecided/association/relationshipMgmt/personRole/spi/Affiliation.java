@@ -78,4 +78,55 @@ public class Affiliation {
     this.validFrom = validFrom;
     this.validTo = validTo;
   }
+
+  /**
+   * 終了日の無い主所属を開始します（UC-AS-PERSON-007）。
+   *
+   * @param affiliationId 所属ID
+   * @param employeeId 従業員ID
+   * @param organizationId 組織ID（部署も組織として扱う）
+   * @param position 役職
+   * @param validFrom 有効開始日時
+   * @return 作成された主所属
+   */
+  public static Affiliation startPrimary(
+      SnowflakeId affiliationId,
+      SnowflakeId employeeId,
+      SnowflakeId organizationId,
+      @Nullable String position,
+      LocalDateTime validFrom) {
+    Affiliation affiliation = new Affiliation();
+    affiliation.affiliationId = affiliationId;
+    affiliation.employeeId = employeeId;
+    affiliation.organizationId = organizationId;
+    affiliation.position = position;
+    affiliation.isPrimary = true;
+    affiliation.validFrom = validFrom;
+    affiliation.validTo = null;
+    return affiliation;
+  }
+
+  /**
+   * 指定日時にこの所属が有効かを返します。
+   *
+   * @param at 判定する日時
+   * @return 有効開始日時 ≤ at かつ（有効終了日時が無い、または at < 有効終了日時）であれば true
+   */
+  public boolean isEffectiveAt(LocalDateTime at) {
+    return !validFrom.isAfter(at) && (validTo == null || at.isBefore(validTo));
+  }
+
+  /**
+   * 所属を指定日時で終了します（UC-AS-PERSON-007）。
+   *
+   * @param validTo 有効終了日時
+   * @throws IllegalStateException 有効終了日時が有効開始日時より前の場合（RL-AS-PERSON-04）
+   */
+  public void closeAt(LocalDateTime validTo) {
+    if (validTo.isBefore(validFrom)) {
+      throw new IllegalStateException(
+          "validTo must not be before validFrom: " + validTo + " < " + validFrom);
+    }
+    this.validTo = validTo;
+  }
 }
