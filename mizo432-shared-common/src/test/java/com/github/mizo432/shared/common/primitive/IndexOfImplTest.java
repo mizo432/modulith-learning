@@ -1,6 +1,6 @@
 package com.github.mizo432.shared.common.primitive;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -31,7 +31,7 @@ class IndexOfImplTest {
       int result = indexOf.apply(str, subString);
 
       // Then
-      assertEquals(6, result, "Expected index of substring to be 6");
+      assertThat(result).as("Expected index of substring to be 6").isEqualTo(6);
     }
 
     @Test
@@ -46,7 +46,7 @@ class IndexOfImplTest {
       int result = indexOf.apply(str, subString);
 
       // Then
-      assertEquals(-1, result, "Expected -1 when substring does not exist");
+      assertThat(result).as("Expected -1 when substring does not exist").isEqualTo(-1);
     }
 
     @Test
@@ -61,7 +61,7 @@ class IndexOfImplTest {
       int result = indexOf.apply(str, subString);
 
       // Then
-      assertEquals(0, result, "Expected index to be 0 for empty substring");
+      assertThat(result).as("Expected index to be 0 for empty substring").isEqualTo(0);
     }
 
     @Test
@@ -76,7 +76,7 @@ class IndexOfImplTest {
       int result = indexOf.apply(str, subString);
 
       // Then
-      assertEquals(-1, result, "Expected -1 when input string is null");
+      assertThat(result).as("Expected -1 when input string is null").isEqualTo(-1);
     }
 
     @Test
@@ -91,7 +91,9 @@ class IndexOfImplTest {
       int result = indexOf.apply(str, subString);
 
       // Then
-      assertEquals(0, result, "Expected index to be 0 when both input and substring are empty");
+      assertThat(result)
+          .as("Expected index to be 0 when both input and substring are empty")
+          .isEqualTo(0);
     }
 
     @Test
@@ -106,7 +108,7 @@ class IndexOfImplTest {
       int result = indexOf.apply(str, subString);
 
       // Then
-      assertEquals(-1, result, "Expected -1 when substring is null");
+      assertThat(result).as("Expected -1 when substring is null").isEqualTo(-1);
     }
 
     @Test
@@ -121,7 +123,9 @@ class IndexOfImplTest {
       int result = indexOf.apply(str, subString);
 
       // Then
-      assertEquals(-1, result, "Expected -1 when both input string and substring are null");
+      assertThat(result)
+          .as("Expected -1 when both input string and substring are null")
+          .isEqualTo(-1);
     }
   }
 }

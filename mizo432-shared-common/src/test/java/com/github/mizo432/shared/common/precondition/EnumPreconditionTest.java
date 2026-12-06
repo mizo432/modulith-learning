@@ -1,8 +1,10 @@
 package com.github.mizo432.shared.common.precondition;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import java.util.EnumSet;
 import java.util.function.Supplier;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,8 +25,8 @@ class EnumPreconditionTest {
     void enumPresentNoExceptionExpected() {
       EnumSet<TestEnum> enumSet = EnumSet.of(TestEnum.VALUE1, TestEnum.VALUE2);
       Supplier<RuntimeException> supplier = () -> new RuntimeException("Enum not contained in set");
-      Assertions.assertDoesNotThrow(
-          () -> EnumPrecondition.checkContains(TestEnum.VALUE1, enumSet, supplier));
+      assertThatCode(() -> EnumPrecondition.checkContains(TestEnum.VALUE1, enumSet, supplier))
+          .doesNotThrowAnyException();
     }
 
     @Test
@@ -32,9 +34,9 @@ class EnumPreconditionTest {
     void enumNotPresentExceptionExpected() {
       EnumSet<TestEnum> enumSet = EnumSet.of(TestEnum.VALUE1);
       Supplier<RuntimeException> supplier = () -> new RuntimeException("Enum not contained in set");
-      Assertions.assertThrows(
-          RuntimeException.class,
-          () -> EnumPrecondition.checkContains(TestEnum.VALUE2, enumSet, supplier));
+      assertThatThrownBy(
+              () -> EnumPrecondition.checkContains(TestEnum.VALUE2, enumSet, supplier))
+          .isInstanceOf(RuntimeException.class);
     }
   }
 
@@ -46,17 +48,18 @@ class EnumPreconditionTest {
     @DisplayName("値が等しくない場合、例外が発生しない")
     void valuesNotEqualNoExceptionExpected() {
       Supplier<RuntimeException> supplier = () -> new RuntimeException("Values are equal");
-      Assertions.assertDoesNotThrow(
-          () -> EnumPrecondition.checkNotEqual(TestEnum.VALUE1, TestEnum.VALUE2, supplier));
+      assertThatCode(
+              () -> EnumPrecondition.checkNotEqual(TestEnum.VALUE1, TestEnum.VALUE2, supplier))
+          .doesNotThrowAnyException();
     }
 
     @Test
     @DisplayName("値が等しい場合、例外が発生する")
     void valuesEqualExceptionExpected() {
       Supplier<RuntimeException> supplier = () -> new RuntimeException("Values are equal");
-      Assertions.assertThrows(
-          RuntimeException.class,
-          () -> EnumPrecondition.checkNotEqual(TestEnum.VALUE1, TestEnum.VALUE1, supplier));
+      assertThatThrownBy(
+              () -> EnumPrecondition.checkNotEqual(TestEnum.VALUE1, TestEnum.VALUE1, supplier))
+          .isInstanceOf(RuntimeException.class);
     }
   }
 }

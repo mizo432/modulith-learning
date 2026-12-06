@@ -1,7 +1,7 @@
 package undecided.agiloom.requirementBacklog.internal;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -91,7 +91,7 @@ class UnlinkSourceControlInfoCommandServiceTest {
     when(backlogItemRepository.findById(ITEM_ID)).thenReturn(Optional.of(item(ITEM_ID)));
     when(scrumTeamSubsetRepository.findById(TEAM_ID)).thenReturn(Optional.of(team()));
 
-    assertDoesNotThrow(() -> service.execute(command(MEMBER_ID)));
+    assertThatCode(() -> service.execute(command(MEMBER_ID))).doesNotThrowAnyException();
 
     verify(linkRepository).delete(link);
   }

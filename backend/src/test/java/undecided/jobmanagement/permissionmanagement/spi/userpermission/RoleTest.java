@@ -1,6 +1,7 @@
 package undecided.jobmanagement.permissionmanagement.spi.userpermission;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -30,9 +31,7 @@ class RoleTest {
   @Test
   @DisplayName("無効な名前を指定するとIllegalArgumentExceptionがスローされる")
   void shouldThrowExceptionWhenInvalidName() {
-    org.junit.jupiter.api.Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> Role.valueOf("INVALID")
-    );
+    assertThatThrownBy(() -> Role.valueOf("INVALID"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

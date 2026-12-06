@@ -2,7 +2,6 @@ package com.github.mizo432.shared.common.primitive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Collection;
 import java.util.List;
@@ -61,21 +60,21 @@ class Strings2Test {
     @DisplayName("半角文字と全角文字が混在する文字列の半角文字数を返す")
     void shouldReturn2WhenInputIsMixedWidth12３４() {
       // Arrange, Act and Assert
-      assertEquals(2, Strings2.getHalfWidthCharCount("12３４"));
+      assertThat(Strings2.getHalfWidthCharCount("12３４")).isEqualTo(2);
     }
 
     @Test
     @DisplayName("半角文字のみの文字列の半角文字数を返す")
     void shouldReturn2WhenInputIsHalfWidth42() {
       // Arrange, Act and Assert
-      assertEquals(2, Strings2.getHalfWidthCharCount("42"));
+      assertThat(Strings2.getHalfWidthCharCount("42")).isEqualTo(2);
     }
 
     @Test
     @DisplayName("入力がnullの場合は0を返す")
     void shouldReturn0WhenInputIsNull() {
       // Arrange, Act and Assert
-      assertEquals(0, Strings2.getHalfWidthCharCount(null));
+      assertThat(Strings2.getHalfWidthCharCount(null)).isEqualTo(0);
     }
   }
 

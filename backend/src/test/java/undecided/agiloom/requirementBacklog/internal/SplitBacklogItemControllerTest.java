@@ -3,14 +3,14 @@ import java.time.LocalDateTime;
 import java.time.Clock;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.jayway.jsonpath.DocumentContext;
+import com.jayway.jsonpath.JsonPath;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -82,24 +82,27 @@ class SplitBacklogItemControllerTest {
     void shouldReturnParentAndChildren() throws Exception {
       prepareSuccessfulSplit();
 
-      mockMvc.perform(splitRequest(ACTOR_ID, CHILDREN))
+      String content = mockMvc.perform(splitRequest(ACTOR_ID, CHILDREN))
           .andExpect(MockMvcResultMatchers.status().isOk())
           .andExpect(MockMvcResultMatchers.jsonPath("$.parent.id")
-              .value(is("9007199254740993"), String.class))
+              .value("9007199254740993"))
           .andExpect(MockMvcResultMatchers.jsonPath("$.parent.title").value("分割元"))
           .andExpect(MockMvcResultMatchers.jsonPath("$.children.length()").value(2))
           .andExpect(MockMvcResultMatchers.jsonPath("$.children[0].id").exists())
           .andExpect(MockMvcResultMatchers.jsonPath("$.children[1].id").exists())
-          .andExpect(MockMvcResultMatchers.jsonPath("$.children[*].title")
-              .value(containsInAnyOrder("子A", "子B")))
-          .andExpect(MockMvcResultMatchers.jsonPath("$.children[*].status")
-              .value(containsInAnyOrder("SUGGESTED", "SUGGESTED")))
-          .andExpect(MockMvcResultMatchers.jsonPath("$.children[*].storyPoint")
-              .value(containsInAnyOrder(5, 3)))
-          .andExpect(MockMvcResultMatchers.jsonPath("$.children[?(@.title == '子A')].storyPoint")
-              .value(containsInAnyOrder(5)))
-          .andExpect(MockMvcResultMatchers.jsonPath("$.children[?(@.title == '子B')].storyPoint")
-              .value(containsInAnyOrder(3)));
+          .andReturn().getResponse().getContentAsString();
+
+      DocumentContext json = JsonPath.parse(content);
+      assertThat(json.read("$.children[*].title", List.class))
+          .containsExactlyInAnyOrder("子A", "子B");
+      assertThat(json.read("$.children[*].status", List.class))
+          .containsExactlyInAnyOrder("SUGGESTED", "SUGGESTED");
+      assertThat(json.read("$.children[*].storyPoint", List.class))
+          .containsExactlyInAnyOrder(5, 3);
+      assertThat(json.read("$.children[?(@.title == '子A')].storyPoint", List.class))
+          .containsExactlyInAnyOrder(5);
+      assertThat(json.read("$.children[?(@.title == '子B')].storyPoint", List.class))
+          .containsExactlyInAnyOrder(3);
 
       verifyCommand(ACTOR_ID, CHILDREN);
     }

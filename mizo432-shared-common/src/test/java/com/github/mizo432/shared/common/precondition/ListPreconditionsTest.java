@@ -2,9 +2,6 @@ package com.github.mizo432.shared.common.precondition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -18,21 +15,22 @@ class ListPreconditionsTest {
   @Test
   void testCheckNotEmptyWithEmptyList() {
     List<String> list = Collections.emptyList();
-    assertThrows(IllegalArgumentException.class, () -> ListPreconditions.checkNotEmpty(list));
+    assertThatThrownBy(() -> ListPreconditions.checkNotEmpty(list))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void testCheckNotEmptyWithNonEmptyList() {
     List<String> list = Arrays.asList("Test1", "Test2");
     List<String> result = ListPreconditions.checkNotEmpty(list);
-    assertEquals(result, list);
+    assertThat(result).isEqualTo(list);
   }
 
   @Test
   void testCheckNotEmptyWithNullList() {
     List<String> list = null;
     List<String> result = ListPreconditions.checkNotEmpty(list);
-    assertNull(result);
+    assertThat(result).isNull();
   }
 
   @Test
@@ -41,7 +39,7 @@ class ListPreconditionsTest {
     List<String> result =
         ListPreconditions.checkAnyItemNotNull(
             list, () -> new IllegalArgumentException("List must not contain null element"));
-    assertNull(result);
+    assertThat(result).isNull();
   }
 
   @Test
@@ -50,17 +48,17 @@ class ListPreconditionsTest {
     List<String> result =
         ListPreconditions.checkAnyItemNotNull(
             list, () -> new IllegalArgumentException("List must not contain null element"));
-    assertEquals(result, list);
+    assertThat(result).isEqualTo(list);
   }
 
   @Test
   void testCheckAnyItemNotNullWithAllNullList() {
     List<String> list = Arrays.asList(null, null);
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            ListPreconditions.checkAnyItemNotNull(
-                list, () -> new IllegalArgumentException("List must not contain null element")));
+    assertThatThrownBy(
+            () ->
+                ListPreconditions.checkAnyItemNotNull(
+                    list, () -> new IllegalArgumentException("List must not contain null element")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -72,7 +70,7 @@ class ListPreconditionsTest {
             idx ->
                 new IndexedRuntimeException(
                     "List must not contain null element at index: " + idx, idx));
-    assertEquals(list, result);
+    assertThat(result).isEqualTo(list);
   }
 
   @Test
@@ -84,20 +82,20 @@ class ListPreconditionsTest {
             idx ->
                 new IndexedRuntimeException(
                     "List must not contain null element at index: " + idx, idx));
-    assertNull(result);
+    assertThat(result).isNull();
   }
 
   @Test
   void testCheckAllItemNotNullWithSomeNullInList() {
     List<String> list = Arrays.asList("Test1", null, "Test2");
-    assertThrows(
-        IndexedRuntimeException.class,
-        () ->
-            ListPreconditions.checkAllItemNotNull(
-                list,
-                idx ->
-                    new IndexedRuntimeException(
-                        "List must not contain null element at index: " + idx, idx)));
+    assertThatThrownBy(
+            () ->
+                ListPreconditions.checkAllItemNotNull(
+                    list,
+                    idx ->
+                        new IndexedRuntimeException(
+                            "List must not contain null element at index: " + idx, idx)))
+        .isInstanceOf(IndexedRuntimeException.class);
   }
 
   @Test
@@ -107,7 +105,7 @@ class ListPreconditionsTest {
         ListPreconditions.checkOneItemNotNull(
             list,
             () -> new IllegalArgumentException("List must contain exactly one non-null element"));
-    assertNull(result);
+    assertThat(result).isNull();
   }
 
   @Test
@@ -117,33 +115,33 @@ class ListPreconditionsTest {
         ListPreconditions.checkOneItemNotNull(
             list,
             () -> new IllegalArgumentException("List must contain exactly one non-null element"));
-    assertEquals(result, list);
+    assertThat(result).isEqualTo(list);
   }
 
   @Test
   void testCheckOneElementNotNullWithNonNullListMoreThanOneNotNull() {
     List<String> list = Arrays.asList("Test1", "Test2");
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            ListPreconditions.checkOneItemNotNull(
-                list,
-                () ->
-                    new IllegalArgumentException(
-                        "List must contain exactly one non-null element")));
+    assertThatThrownBy(
+            () ->
+                ListPreconditions.checkOneItemNotNull(
+                    list,
+                    () ->
+                        new IllegalArgumentException(
+                            "List must contain exactly one non-null element")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void testCheckOneItemNotNullWithAllNullList() {
     List<String> list = Arrays.asList(null, null);
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            ListPreconditions.checkOneItemNotNull(
-                list,
-                () ->
-                    new IllegalArgumentException(
-                        "List must contain exactly one non-null element")));
+    assertThatThrownBy(
+            () ->
+                ListPreconditions.checkOneItemNotNull(
+                    list,
+                    () ->
+                        new IllegalArgumentException(
+                            "List must contain exactly one non-null element")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Nested

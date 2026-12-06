@@ -1,8 +1,7 @@
 package com.github.mizo432.shared.common.precondition;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -14,14 +13,12 @@ class ObjectPreconditionTest {
     Supplier<IllegalStateException> exceptionSupplier =
         () -> new IllegalStateException("State not expected");
 
-    Exception exception =
-        assertThrows(
-            RuntimeException.class,
+    assertThatThrownBy(
             () -> {
               ObjectPrecondition.checkState(false, exceptionSupplier);
-            });
-
-    assertTrue(exception.getMessage().contains("State not expected"));
+            })
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining("State not expected");
   }
 
   @Test
@@ -29,34 +26,34 @@ class ObjectPreconditionTest {
     Supplier<IllegalStateException> exceptionSupplier =
         () -> new IllegalStateException("State not expected");
 
-    assertDoesNotThrow(
-        () -> {
-          ObjectPrecondition.checkState(true, exceptionSupplier);
-        });
+    assertThatCode(
+            () -> {
+              ObjectPrecondition.checkState(true, exceptionSupplier);
+            })
+        .doesNotThrowAnyException();
   }
 
   @Test
   void checkStateWithBooleanAndString_ExceptionThrown() {
     String label = "test state";
 
-    Exception exception =
-        assertThrows(
-            RuntimeException.class,
+    assertThatThrownBy(
             () -> {
               ObjectPrecondition.checkState(false, label);
-            });
-
-    assertTrue(exception.getMessage().contains(label + " の状態が不正です。"));
+            })
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining(label + " の状態が不正です。");
   }
 
   @Test
   void checkStateWithBooleanAndString_NoExceptionThrown() {
     String label = "test state";
 
-    assertDoesNotThrow(
-        () -> {
-          ObjectPrecondition.checkState(true, label);
-        });
+    assertThatCode(
+            () -> {
+              ObjectPrecondition.checkState(true, label);
+            })
+        .doesNotThrowAnyException();
   }
 
   @Test
@@ -64,14 +61,12 @@ class ObjectPreconditionTest {
     final Supplier<IllegalArgumentException> exceptionSupplier =
         () -> new IllegalArgumentException("Invalid argument");
 
-    Exception exception =
-        assertThrows(
-            RuntimeException.class,
+    assertThatThrownBy(
             () -> {
               ObjectPrecondition.checkArgument(false, exceptionSupplier);
-            });
-
-    assertTrue(exception.getMessage().contains("Invalid argument"));
+            })
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining("Invalid argument");
   }
 
   @Test
@@ -79,34 +74,34 @@ class ObjectPreconditionTest {
     final Supplier<IllegalArgumentException> exceptionSupplier =
         () -> new IllegalArgumentException("Invalid argument");
 
-    assertDoesNotThrow(
-        () -> {
-          ObjectPrecondition.checkArgument(true, exceptionSupplier);
-        });
+    assertThatCode(
+            () -> {
+              ObjectPrecondition.checkArgument(true, exceptionSupplier);
+            })
+        .doesNotThrowAnyException();
   }
 
   @Test
   void checkArgumentWithBooleanAndString_ExceptionThrown() {
     String label = "test argument";
 
-    Exception exception =
-        assertThrows(
-            RuntimeException.class,
+    assertThatThrownBy(
             () -> {
               ObjectPrecondition.checkArgument(false, label);
-            });
-
-    assertTrue(exception.getMessage().contains(String.format("引数: %s が不正です。", label)));
+            })
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining(String.format("引数: %s が不正です。", label));
   }
 
   @Test
   void checkArgumentWithBooleanAndString_NoExceptionThrown() {
     String label = "test argument";
 
-    assertDoesNotThrow(
-        () -> {
-          ObjectPrecondition.checkArgument(true, label);
-        });
+    assertThatCode(
+            () -> {
+              ObjectPrecondition.checkArgument(true, label);
+            })
+        .doesNotThrowAnyException();
   }
 
   @Test
@@ -114,14 +109,12 @@ class ObjectPreconditionTest {
     final Supplier<NullPointerException> exceptionSupplier =
         () -> new NullPointerException("Null reference");
 
-    Exception exception =
-        assertThrows(
-            RuntimeException.class,
+    assertThatThrownBy(
             () -> {
               ObjectPrecondition.checkNotNull(null, exceptionSupplier);
-            });
-
-    assertTrue(exception.getMessage().contains("Null reference"));
+            })
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining("Null reference");
   }
 
   @Test
@@ -129,33 +122,33 @@ class ObjectPreconditionTest {
     final Supplier<NullPointerException> exceptionSupplier =
         () -> new NullPointerException("Null reference");
 
-    assertDoesNotThrow(
-        () -> {
-          ObjectPrecondition.checkNotNull(new Object(), exceptionSupplier);
-        });
+    assertThatCode(
+            () -> {
+              ObjectPrecondition.checkNotNull(new Object(), exceptionSupplier);
+            })
+        .doesNotThrowAnyException();
   }
 
   @Test
   void checkNotNullWithReferAndString_NullReference_ExceptionThrown() {
     String label = "test reference";
 
-    Exception exception =
-        assertThrows(
-            RuntimeException.class,
+    assertThatThrownBy(
             () -> {
               ObjectPrecondition.checkNotNull(null, label);
-            });
-
-    assertTrue(exception.getMessage().contains(String.format("%s がnullです。", label)));
+            })
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining(String.format("%s がnullです。", label));
   }
 
   @Test
   void checkNotNullWithReferAndString_ValidReference_NoExceptionThrown() {
     String label = "test reference";
 
-    assertDoesNotThrow(
-        () -> {
-          ObjectPrecondition.checkNotNull(new Object(), label);
-        });
+    assertThatCode(
+            () -> {
+              ObjectPrecondition.checkNotNull(new Object(), label);
+            })
+        .doesNotThrowAnyException();
   }
 }

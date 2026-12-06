@@ -1,6 +1,7 @@
 package undecided.jobmanagement.jobexecution.spi.jobexecution;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -39,9 +40,7 @@ class ExecutionStateTest {
   @Test
   @DisplayName("無効な名前を指定するとIllegalArgumentExceptionがスローされる")
   void shouldThrowExceptionWhenInvalidName() {
-    org.junit.jupiter.api.Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ExecutionState.valueOf("INVALID")
-    );
+    assertThatThrownBy(() -> ExecutionState.valueOf("INVALID"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }
