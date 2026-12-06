@@ -3,6 +3,7 @@ package undecided.association.relationshipMgmt.partyRole.internal.role;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -74,5 +75,53 @@ class RoleCommandImplMediumTest {
             null);
 
     assertThatThrownBy(() -> command.insert(duplicate)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  @DisplayName("ロール定義を更新し、取得して確認できる")
+  void shouldUpdateAndFindRole() {
+    command.insert(
+        Role.create(
+            SnowflakeId.of(900401L),
+            "ROLE806",
+            "更新前ロール",
+            "EMPLOYEE",
+            null,
+            LocalDateTime.of(2026, 1, 1, 0, 0),
+            null));
+    Role incoming =
+        Role.create(
+            SnowflakeId.of(900401L),
+            "ROLE806U",
+            "更新後ロール",
+            "MANAGER",
+            "更新後の説明",
+            LocalDateTime.of(2026, 2, 1, 0, 0),
+            LocalDateTime.of(2026, 12, 31, 0, 0));
+
+    command.update(SnowflakeId.of(900401L), incoming);
+
+    Role found = roleRepository.findById(SnowflakeId.of(900401L)).orElseThrow();
+    assertThat(found.getRoleCode()).isEqualTo("ROLE806U");
+    assertThat(found.getRoleName()).isEqualTo("更新後ロール");
+    assertThat(found.getRoleTypeCode()).isEqualTo("MANAGER");
+    assertThat(found.getValidTo()).isEqualTo(LocalDateTime.of(2026, 12, 31, 0, 0));
+  }
+
+  @Test
+  @DisplayName("存在しないロール定義は更新できない")
+  void shouldThrowWhenUpdatingUnknownRole() {
+    Role incoming =
+        Role.create(
+            SnowflakeId.of(999997L),
+            "ROLE806X",
+            "存在しないロール",
+            "EMPLOYEE",
+            null,
+            LocalDateTime.of(2026, 1, 1, 0, 0),
+            null);
+
+    assertThatThrownBy(() -> command.update(SnowflakeId.of(999997L), incoming))
+        .isInstanceOf(EntityNotFoundException.class);
   }
 }
