@@ -1,6 +1,7 @@
 package undecided.association.relationshipMgmt.spi.party.org;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
@@ -108,6 +109,57 @@ class OrgTest {
 
       // Assert
       assertThat(org.getCode()).isEqualTo(code);
+    }
+  }
+
+  @Nested
+  @DisplayName("updateメソッドのテスト")
+  class UpdateMethodTest {
+
+    @Test
+    @DisplayName("有効な引数でOrgの情報が更新され、パーティーコードも同期すること")
+    void shouldUpdateOrgWithValidArguments() {
+      // Arrange
+      Org org = Org.create(
+          SnowflakeId.of(1000000001L),
+          "ORG001",
+          LocalDateTime.of(2024, 1, 1, 0, 0),
+          OrgName.of("テスト組織"),
+          OrgCode.of("ORG001"),
+          OrgTypeCode.COMPANY,
+          null,
+          OrgStatus.ACTIVE);
+      SnowflakeId parentOrgId = SnowflakeId.of(1000000002L);
+
+      // Act
+      org.update(OrgName.of("新しい組織"), OrgCode.of("ORG002"), OrgTypeCode.STORE, parentOrgId);
+
+      // Assert
+      assertThat(org.getOrgName()).isEqualTo(OrgName.of("新しい組織"));
+      assertThat(org.getOrgCode()).isEqualTo(OrgCode.of("ORG002"));
+      assertThat(org.getCode()).as("パーティーコードも組織コードに同期すること").isEqualTo("ORG002");
+      assertThat(org.getOrgTypeCode()).isEqualTo(OrgTypeCode.STORE);
+      assertThat(org.getParentOrgId()).isEqualTo(parentOrgId);
+      assertThat(org.getStatus()).as("状態は更新されないこと").isEqualTo(OrgStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("orgNameがnullの場合、IllegalArgumentExceptionをスローすること")
+    void shouldThrowWhenOrgNameIsNull() {
+      // Arrange
+      Org org = Org.create(
+          SnowflakeId.of(1000000001L),
+          "ORG001",
+          LocalDateTime.of(2024, 1, 1, 0, 0),
+          OrgName.of("テスト組織"),
+          OrgCode.of("ORG001"),
+          OrgTypeCode.COMPANY,
+          null,
+          OrgStatus.ACTIVE);
+
+      // Act & Assert
+      assertThatThrownBy(() -> org.update(null, OrgCode.of("ORG002"), OrgTypeCode.STORE, null))
+          .isInstanceOf(IllegalArgumentException.class);
     }
   }
 
