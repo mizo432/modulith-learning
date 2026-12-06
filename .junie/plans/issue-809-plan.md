@@ -62,3 +62,9 @@
 
 - 変更履歴の取得（#810）、変更理由の保持
 - affiliation テーブルの Flyway マイグレーションと version 列（楽観ロック）は既存の未整備事項であり本 Issue では追加しない
+
+## 結果
+
+- Small（対象: personRole・orgRole 配下）: 158件成功。新規25件（AffiliationTest 7件、OrganizationAvailabilityImplTest 3件、ChangeAffiliationCommandServiceTest 8件、EmployeeCommandApiTest の所属変更 5件、OrganizationTest の isActive 2件）
+- Medium: ChangeAffiliationCommandServiceMediumTest 2件成功。既存の AffiliationQueryMediumTest・InvalidateSimpleEmployeeCommandServiceMediumTest と合わせて計6件成功
+- backend Small 全体: 2890件・失敗0・スキップ1（ModulithTest・ArchitectureTest を含む。依存逆転によりモジュール循環は発生していない）
