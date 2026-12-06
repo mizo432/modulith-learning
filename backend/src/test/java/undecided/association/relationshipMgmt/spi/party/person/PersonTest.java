@@ -187,6 +187,49 @@ class PersonTest {
   }
 
   @Nested
+  @DisplayName("invalidateメソッドのテスト")
+  class InvalidateMethodTest {
+
+    @Test
+    @DisplayName("invalidateで有効終了日に無効化日時が設定されること")
+    void shouldInvalidatePerson() {
+      // Arrange
+      Person person = Person.create(
+          SnowflakeId.of(1000000001L),
+          PartyTypeCode.PERSON,
+          "PERSON001",
+          LocalDateTime.of(2024, 1, 1, 0, 0),
+          LegalName.of("田中", "太郎"),
+          DateOfBirth.of(LocalDate.of(1990, 5, 15)),
+          null);
+
+      // Act
+      person.invalidate(LocalDateTime.of(2026, 12, 6, 10, 30));
+
+      // Assert
+      assertThat(person.getValidTo()).isEqualTo(LocalDateTime.of(2026, 12, 6, 10, 30));
+    }
+
+    @Test
+    @DisplayName("無効化日時がnullの場合、IllegalArgumentExceptionをスローすること")
+    void shouldThrowWhenInvalidatedAtIsNull() {
+      // Arrange
+      Person person = Person.create(
+          SnowflakeId.of(1000000001L),
+          PartyTypeCode.PERSON,
+          "PERSON001",
+          LocalDateTime.of(2024, 1, 1, 0, 0),
+          LegalName.of("田中", "太郎"),
+          DateOfBirth.of(LocalDate.of(1990, 5, 15)),
+          null);
+
+      // Act & Assert
+      assertThatThrownBy(() -> person.invalidate(null))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Nested
   @DisplayName("エンティティアノテーションのテスト")
   class EntityAnnotationTest {
 

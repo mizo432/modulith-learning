@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,7 +39,8 @@ class UpdatePersonCommandServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new UpdatePersonCommandService(personRepository);
+    Clock clock = Clock.fixed(Instant.parse("2026-12-06T00:00:00Z"), ZoneId.of("UTC"));
+    service = new UpdatePersonCommandService(personRepository, clock);
   }
 
   private Person existingPerson() {
@@ -107,6 +111,17 @@ class UpdatePersonCommandServiceTest {
     assertThatThrownBy(() -> service.update(partyId, dto))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("dateOfBirthは必須です");
+  }
+
+  @Test
+  @DisplayName("無効化されたPersonの場合、IllegalStateExceptionをスローすること")
+  void shouldThrowWhenPersonIsInvalidated() {
+    Person person = existingPerson();
+    person.invalidate(LocalDateTime.of(2026, 12, 1, 0, 0));
+    when(personRepository.findById(partyId)).thenReturn(Optional.of(person));
+    assertThatThrownBy(() -> service.update(partyId, updateDto()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("無効化されたパーティーは更新できません");
   }
 
   @Test

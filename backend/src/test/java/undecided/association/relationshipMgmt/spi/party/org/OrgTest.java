@@ -164,6 +164,32 @@ class OrgTest {
   }
 
   @Nested
+  @DisplayName("deactivateメソッドのテスト")
+  class DeactivateMethodTest {
+
+    @Test
+    @DisplayName("deactivateで状態がINACTIVEになること")
+    void shouldDeactivateOrg() {
+      // Arrange
+      Org org = Org.create(
+          SnowflakeId.of(1000000001L),
+          "ORG001",
+          LocalDateTime.of(2024, 1, 1, 0, 0),
+          OrgName.of("テスト組織"),
+          OrgCode.of("ORG001"),
+          OrgTypeCode.COMPANY,
+          null,
+          OrgStatus.ACTIVE);
+
+      // Act
+      org.deactivate();
+
+      // Assert
+      assertThat(org.getStatus()).isEqualTo(OrgStatus.INACTIVE);
+    }
+  }
+
+  @Nested
   @DisplayName("エンティティアノテーションのテスト")
   class EntityAnnotationTest {
 
