@@ -27,6 +27,12 @@ public class AffiliationQueryService implements AffiliationQuery {
 
   @Override
   @Transactional(readOnly = true)
+  public List<Affiliation> findByEmployeeId(SnowflakeId employeeId) {
+    return affiliationRepository.findByEmployeeId(employeeId);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public List<Affiliation> findHistoryByEmployeeId(SnowflakeId employeeId) {
     return affiliationRepository.findByEmployeeIdAndIsPrimaryTrue(employeeId).stream()
         .sorted(

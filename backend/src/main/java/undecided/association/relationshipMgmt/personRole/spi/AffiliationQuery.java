@@ -15,6 +15,16 @@ public interface AffiliationQuery {
   List<Affiliation> findByOrganizationId(SnowflakeId organizationId);
 
   /**
+   * 指定した従業員の所属組織一覧を取得します。
+   *
+   * <p>主所属・兼務を問わず、終了済みを含む全ての所属を返します（UC-AS-PERSON-009）。
+   *
+   * @param employeeId 対象従業員のID
+   * @return 所属の一覧（所属が無い場合は空リスト）
+   */
+  List<Affiliation> findByEmployeeId(SnowflakeId employeeId);
+
+  /**
    * 指定した従業員の部署変更履歴（主所属の一覧）を取得します。
    *
    * <p>終了済みの主所属を含み、有効開始日時の新しい順に返します（UC-AS-PERSON-008）。所属の変更は
