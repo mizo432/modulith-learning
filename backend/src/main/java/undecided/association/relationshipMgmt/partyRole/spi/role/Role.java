@@ -82,6 +82,31 @@ public class Role {
    * @param validTo 有効終了日
    * @return 新規作成されたRoleインスタンス
    */
+  /**
+   * ロール定義を更新します。
+   *
+   * @param roleCode ロールコード
+   * @param roleName ロール名
+   * @param roleTypeCode ロール種類コード
+   * @param description ロールの説明
+   * @param validFrom 有効期間の開始日時
+   * @param validTo 有効期間の終了日時
+   */
+  public void update(
+      String roleCode,
+      String roleName,
+      String roleTypeCode,
+      @Nullable String description,
+      LocalDateTime validFrom,
+      @Nullable LocalDateTime validTo) {
+    this.roleCode = roleCode;
+    this.roleName = roleName;
+    this.roleTypeCode = roleTypeCode;
+    this.description = description;
+    this.validFrom = validFrom;
+    this.validTo = validTo;
+  }
+
   public static Role create(
       SnowflakeId roleId,
       String roleCode,
