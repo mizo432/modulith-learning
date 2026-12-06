@@ -2,7 +2,7 @@ package com.github.mizo432.shared.common.primitive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.google.common.primitives.Ints;
 import java.util.Collections;
@@ -300,7 +300,8 @@ class Maps2Test {
       var result = Maps2.unmodifiableMap(map);
 
       // assert
-      assertThrows(UnsupportedOperationException.class, () -> result.put("B", "A"));
+      assertThatThrownBy(() -> result.put("B", "A"))
+          .isInstanceOf(UnsupportedOperationException.class);
       assertThat(result)
           .as("unmodifiableMap should return a unmodifiable Map identical to the input map.")
           .isEqualTo(map);
@@ -317,7 +318,8 @@ class Maps2Test {
       var result = Maps2.unmodifiableMap(map);
 
       // assert
-      assertThrows(UnsupportedOperationException.class, () -> result.put("C", "A"));
+      assertThatThrownBy(() -> result.put("C", "A"))
+          .isInstanceOf(UnsupportedOperationException.class);
       assertThat(result)
           .as(
               "unmodifiableMap should return a unmodifiable SortedMap identical to the input SortedMap.")

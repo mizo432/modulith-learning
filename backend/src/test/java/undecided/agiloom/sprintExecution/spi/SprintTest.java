@@ -1,6 +1,7 @@
 package undecided.agiloom.sprintExecution.spi;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -220,11 +221,9 @@ class SprintTest {
     void shouldNotDeleteSprintZero() {
       Sprint sprintZero = Sprint.createSprintZero(SnowflakeId.of(100L), SnowflakeId.of(200L), "Team A", NOW);
 
-      org.junit.jupiter.api.Assertions.assertThrows(
-          IllegalStateException.class,
-          () -> sprintZero.delete(LocalDateTime.now()),
-          "Sprint 0 cannot be deleted"
-      );
+      assertThatThrownBy(() -> sprintZero.delete(LocalDateTime.now()))
+          .as("Sprint 0 cannot be deleted")
+          .isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -291,28 +290,25 @@ class SprintTest {
     @Test
     @DisplayName("createSprintZeroのproductIdがnullの場合、例外がスローされる")
     void shouldThrowWhenProductIdIsNull() {
-      org.junit.jupiter.api.Assertions.assertThrows(
-          IllegalArgumentException.class,
-          () -> Sprint.createSprintZero(null, SnowflakeId.of(200L), "Team A", NOW)
-      );
+      assertThatThrownBy(
+              () -> Sprint.createSprintZero(null, SnowflakeId.of(200L), "Team A", NOW))
+          .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     @DisplayName("createSprintZeroのteamIdがnullの場合、例外がスローされる")
     void shouldThrowWhenTeamIdIsNull() {
-      org.junit.jupiter.api.Assertions.assertThrows(
-          IllegalArgumentException.class,
-          () -> Sprint.createSprintZero(SnowflakeId.of(100L), null, "Team A", NOW)
-      );
+      assertThatThrownBy(
+              () -> Sprint.createSprintZero(SnowflakeId.of(100L), null, "Team A", NOW))
+          .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     @DisplayName("createSprintZeroのteamNameがnullの場合、例外がスローされる")
     void shouldThrowWhenTeamNameIsNull() {
-      org.junit.jupiter.api.Assertions.assertThrows(
-          IllegalArgumentException.class,
-          () -> Sprint.createSprintZero(SnowflakeId.of(100L), SnowflakeId.of(200L), null, NOW)
-      );
+      assertThatThrownBy(
+              () -> Sprint.createSprintZero(SnowflakeId.of(100L), SnowflakeId.of(200L), null, NOW))
+          .isInstanceOf(IllegalArgumentException.class);
     }
   }
 }

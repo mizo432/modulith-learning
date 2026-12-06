@@ -1,7 +1,7 @@
 package com.github.mizo432.shared.sample.jpa.feature.dbobject;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.fail;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
