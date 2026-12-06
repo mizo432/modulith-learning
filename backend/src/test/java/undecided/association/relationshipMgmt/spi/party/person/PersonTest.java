@@ -1,6 +1,7 @@
 package undecided.association.relationshipMgmt.spi.party.person;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
@@ -132,6 +133,56 @@ class PersonTest {
       assertThat(person1.getPartyId()).isNotEqualTo(person2.getPartyId());
       assertThat(person1.getCode()).isNotEqualTo(person2.getCode());
       assertThat(person1.getLegalName()).isNotEqualTo(person2.getLegalName());
+    }
+  }
+
+  @Nested
+  @DisplayName("updateメソッドのテスト")
+  class UpdateMethodTest {
+
+    @Test
+    @DisplayName("有効な引数でPersonの情報が更新されること")
+    void shouldUpdatePersonWithValidArguments() {
+      // Arrange
+      Person person = Person.create(
+          SnowflakeId.of(1000000001L),
+          PartyTypeCode.PERSON,
+          "PERSON001",
+          LocalDateTime.of(2024, 1, 1, 0, 0),
+          LegalName.of("田中", "太郎"),
+          DateOfBirth.of(LocalDate.of(1990, 5, 15)),
+          null);
+
+      // Act
+      person.update(
+          LegalName.of("佐藤", "花子"),
+          DateOfBirth.of(LocalDate.of(1992, 6, 20)),
+          DateOfDie.of(LocalDate.of(2025, 1, 10)));
+
+      // Assert
+      assertThat(person.getLegalName()).isEqualTo(LegalName.of("佐藤", "花子"));
+      assertThat(person.getDateOfBirth()).isEqualTo(DateOfBirth.of(LocalDate.of(1992, 6, 20)));
+      assertThat(person.getDateOfDie()).isEqualTo(DateOfDie.of(LocalDate.of(2025, 1, 10)));
+      assertThat(person.getCode()).as("コードは更新されないこと").isEqualTo("PERSON001");
+    }
+
+    @Test
+    @DisplayName("legalNameがnullの場合、IllegalArgumentExceptionをスローすること")
+    void shouldThrowWhenLegalNameIsNull() {
+      // Arrange
+      Person person = Person.create(
+          SnowflakeId.of(1000000001L),
+          PartyTypeCode.PERSON,
+          "PERSON001",
+          LocalDateTime.of(2024, 1, 1, 0, 0),
+          LegalName.of("田中", "太郎"),
+          DateOfBirth.of(LocalDate.of(1990, 5, 15)),
+          null);
+
+      // Act & Assert
+      assertThatThrownBy(
+              () -> person.update(null, DateOfBirth.of(LocalDate.of(1992, 6, 20)), null))
+          .isInstanceOf(IllegalArgumentException.class);
     }
   }
 
