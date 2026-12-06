@@ -7,16 +7,22 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import undecided.association.relationshipMgmt.partyRole.spi.role.Role;
+import undecided.association.relationshipMgmt.partyRole.spi.role.RoleChangeHistory;
 import undecided.supporting.snowflake.SnowflakeId;
+import undecided.supporting.snowflake.SnowflakeIdGenerator;
 
 /** RoleCommandImpl の単体テスト（UC-AS-PARTY-ROLE-001）。 */
 @ExtendWith(MockitoExtension.class)
@@ -25,11 +31,18 @@ class RoleCommandImplTest {
 
   @Mock private RoleRepository roleRepository;
 
+  @Mock private RoleChangeHistoryRepository historyRepository;
+
+  @Mock private SnowflakeIdGenerator snowflakeIdGenerator;
+
+  private final Clock clock =
+      Clock.fixed(Instant.parse("2026-12-06T01:00:00Z"), ZoneOffset.UTC);
+
   private RoleCommandImpl command;
 
   @BeforeEach
   void setUp() {
-    command = new RoleCommandImpl(roleRepository);
+    command = new RoleCommandImpl(roleRepository, historyRepository, snowflakeIdGenerator, clock);
   }
 
   private Role role(String roleCode, String roleName, String roleTypeCode, LocalDateTime validFrom, LocalDateTime validTo) {
@@ -218,5 +231,55 @@ class RoleCommandImplTest {
 
     assertThat(current.getRoleName()).isEqualTo("管理者（改）");
     verify(roleRepository).save(current);
+  }
+
+  @Test
+  @DisplayName("登録すると変更履歴にCREATEが記録される")
+  void shouldRecordCreateHistoryOnInsert() {
+    Role role = role("ROLE_ADMIN", "管理者", "ADMIN", LocalDateTime.of(2026, 1, 1, 0, 0), null);
+    when(roleRepository.existsById(any())).thenReturn(false);
+    when(roleRepository.existsByRoleCode("ROLE_ADMIN")).thenReturn(false);
+    when(snowflakeIdGenerator.nextIdValue()).thenReturn(SnowflakeId.of(9001L));
+
+    command.insert(role);
+
+    ArgumentCaptor<RoleChangeHistory> captor = ArgumentCaptor.forClass(RoleChangeHistory.class);
+    verify(historyRepository).save(captor.capture());
+    RoleChangeHistory history = captor.getValue();
+    assertThat(history.getHistoryId()).isEqualTo(SnowflakeId.of(9001L));
+    assertThat(history.getRoleId()).isEqualTo(SnowflakeId.of(3001L));
+    assertThat(history.getRoleName()).isEqualTo("管理者");
+    assertThat(history.getChangeType()).isEqualTo(RoleChangeHistory.CHANGE_TYPE_CREATE);
+    assertThat(history.getChangedAt()).isEqualTo(LocalDateTime.of(2026, 12, 6, 1, 0));
+    assertThat(history.getSummary()).isEqualTo("ロール定義を登録しました");
+  }
+
+  @Test
+  @DisplayName("更新すると変更履歴にUPDATEが記録される")
+  void shouldRecordUpdateHistoryOnUpdate() {
+    Role current = role("ROLE_ADMIN", "管理者", "ADMIN", LocalDateTime.of(2026, 1, 1, 0, 0), null);
+    Role incoming =
+        Role.create(
+            SnowflakeId.of(3001L),
+            "ROLE_SUPER",
+            "スーパー管理者",
+            "ADMIN",
+            "説明",
+            LocalDateTime.of(2026, 2, 1, 0, 0),
+            LocalDateTime.of(2026, 12, 31, 0, 0));
+    when(roleRepository.findById(SnowflakeId.of(3001L))).thenReturn(Optional.of(current));
+    when(roleRepository.existsByRoleCode("ROLE_SUPER")).thenReturn(false);
+    when(snowflakeIdGenerator.nextIdValue()).thenReturn(SnowflakeId.of(9002L));
+
+    command.update(SnowflakeId.of(3001L), incoming);
+
+    ArgumentCaptor<RoleChangeHistory> captor = ArgumentCaptor.forClass(RoleChangeHistory.class);
+    verify(historyRepository).save(captor.capture());
+    RoleChangeHistory history = captor.getValue();
+    assertThat(history.getRoleId()).isEqualTo(SnowflakeId.of(3001L));
+    assertThat(history.getRoleName()).isEqualTo("スーパー管理者");
+    assertThat(history.getChangeType()).isEqualTo(RoleChangeHistory.CHANGE_TYPE_UPDATE);
+    assertThat(history.getChangedAt()).isEqualTo(LocalDateTime.of(2026, 12, 6, 1, 0));
+    assertThat(history.getSummary()).isEqualTo("ロール定義を更新しました");
   }
 }
