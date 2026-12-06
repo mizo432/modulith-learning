@@ -45,4 +45,54 @@ class AffiliationQueryServiceTest {
     assertThat(result).containsExactly(affiliation);
     verify(affiliationRepository).findByOrganizationId(organizationId);
   }
+
+  @Test
+  @DisplayName("従業員の所属履歴が有効開始日時の新しい順に返ること")
+  void shouldReturnHistoryNewestFirst() {
+    SnowflakeId employeeId = SnowflakeId.of(10L);
+    Affiliation oldest =
+        new Affiliation(
+            SnowflakeId.of(1L),
+            employeeId,
+            SnowflakeId.of(100L),
+            "一般",
+            true,
+            LocalDateTime.of(2024, 4, 1, 0, 0),
+            LocalDateTime.of(2025, 3, 31, 23, 59));
+    Affiliation middle =
+        new Affiliation(
+            SnowflakeId.of(2L),
+            employeeId,
+            SnowflakeId.of(200L),
+            "課長",
+            true,
+            LocalDateTime.of(2025, 4, 1, 0, 0),
+            LocalDateTime.of(2026, 3, 31, 23, 59));
+    Affiliation newest =
+        Affiliation.startPrimary(
+            SnowflakeId.of(3L),
+            employeeId,
+            SnowflakeId.of(300L),
+            "部長",
+            LocalDateTime.of(2026, 4, 1, 0, 0));
+    when(affiliationRepository.findByEmployeeIdAndIsPrimaryTrue(employeeId))
+        .thenReturn(List.of(oldest, newest, middle));
+
+    List<Affiliation> result = affiliationQueryService.findHistoryByEmployeeId(employeeId);
+
+    assertThat(result).containsExactly(newest, middle, oldest);
+    verify(affiliationRepository).findByEmployeeIdAndIsPrimaryTrue(employeeId);
+  }
+
+  @Test
+  @DisplayName("所属履歴が無い従業員は空リストが返ること")
+  void shouldReturnEmptyHistory() {
+    SnowflakeId employeeId = SnowflakeId.of(999L);
+    when(affiliationRepository.findByEmployeeIdAndIsPrimaryTrue(employeeId))
+        .thenReturn(List.of());
+
+    List<Affiliation> result = affiliationQueryService.findHistoryByEmployeeId(employeeId);
+
+    assertThat(result).isEmpty();
+  }
 }
