@@ -1,5 +1,7 @@
 package undecided.association.relationshipMgmt.party.command;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +22,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 public class UpdatePersonCommandService implements UpdatePersonCommand {
 
   private final PersonRepository personRepository;
+  private final Clock clock;
 
   /**
    * 個人を更新します。
@@ -27,6 +30,7 @@ public class UpdatePersonCommandService implements UpdatePersonCommand {
    * @param partyId 更新対象のパーティID
    * @param personDto 個人情報のDTO。legalName、dateOfBirth、dateOfDieが更新対象です。
    * @throws IllegalArgumentException partyIdやDTOがnullの場合、必須フィールドが未設定の場合、または更新対象の個人が存在しない場合
+   * @throws IllegalStateException 更新対象の個人が無効化されている場合（RL-AS-PARTY-04）
    */
   @Override
   @Transactional
@@ -49,6 +53,12 @@ public class UpdatePersonCommandService implements UpdatePersonCommand {
             .findById(partyId)
             .orElseThrow(
                 () -> new IllegalArgumentException("指定されたPersonが存在しません: " + partyId));
+
+    // RL-AS-PARTY-04: 無効化されたパーティーは更新できない（無効化は有効終了日で表す）
+    LocalDateTime now = LocalDateTime.now(clock);
+    if (person.getValidTo() != null && !person.getValidTo().isAfter(now)) {
+      throw new IllegalStateException("無効化されたパーティーは更新できません");
+    }
 
     person.update(personDto.getLegalName(), personDto.getDateOfBirth(), personDto.getDateOfDie());
     personRepository.save(person);

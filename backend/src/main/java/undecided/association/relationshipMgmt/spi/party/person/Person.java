@@ -79,4 +79,16 @@ public class Person extends Party {
     this.dateOfBirth = dateOfBirth;
     this.dateOfDie = dateOfDie;
   }
+
+  /**
+   * 個人を無効化します。
+   *
+   * <p>個人には状態を持たせないため、無効化は有効終了日（validTo）に無効化日時を設定して表します。
+   *
+   * @param invalidatedAt 無効化日時
+   */
+  public void invalidate(LocalDateTime invalidatedAt) {
+    ObjectPrecondition.checkNotNull(invalidatedAt, () -> new IllegalArgumentException("invalidatedAt must not be null"));
+    this.validTo = invalidatedAt;
+  }
 }
