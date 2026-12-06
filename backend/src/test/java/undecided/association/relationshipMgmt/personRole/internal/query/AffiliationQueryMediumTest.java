@@ -118,6 +118,50 @@ class AffiliationQueryMediumTest {
   }
 
   @Test
+  @DisplayName("従業員の所属一覧が主所属・兼務・終了済みを含めて返ること")
+  void shouldReturnAllAffiliationsOfEmployee() {
+    SnowflakeId employeeId = SnowflakeId.of(10L);
+    // 主所属（現行）
+    affiliationRepository.save(affiliation(21L, 10L, 100L));
+    // 兼務（主所属でない所属）
+    affiliationRepository.save(
+        new Affiliation(
+            SnowflakeId.of(22L),
+            employeeId,
+            SnowflakeId.of(200L),
+            "兼務",
+            false,
+            LocalDateTime.of(2026, 4, 1, 0, 0),
+            LocalDateTime.of(2027, 3, 31, 23, 59)));
+    // 終了済みの主所属
+    affiliationRepository.save(
+        new Affiliation(
+            SnowflakeId.of(23L),
+            employeeId,
+            SnowflakeId.of(300L),
+            "一般",
+            true,
+            LocalDateTime.of(2024, 4, 1, 0, 0),
+            LocalDateTime.of(2025, 3, 31, 23, 59)));
+    // 他の従業員の所属は含めない
+    affiliationRepository.save(affiliation(24L, 99L, 100L));
+
+    List<Affiliation> result = affiliationQuery.findByEmployeeId(employeeId);
+
+    assertThat(result)
+        .extracting(Affiliation::getAffiliationId)
+        .containsExactlyInAnyOrder(SnowflakeId.of(21L), SnowflakeId.of(22L), SnowflakeId.of(23L));
+  }
+
+  @Test
+  @DisplayName("所属が無い従業員は空リストが返ること")
+  void shouldReturnEmptyForEmployeeWithoutAffiliations() {
+    List<Affiliation> result = affiliationQuery.findByEmployeeId(SnowflakeId.of(999L));
+
+    assertThat(result).isEmpty();
+  }
+
+  @Test
   @DisplayName("所属履歴が無い従業員は空リストが返ること")
   void shouldReturnEmptyForEmployeeWithoutHistory() {
     List<Affiliation> result = affiliationQuery.findHistoryByEmployeeId(SnowflakeId.of(999L));

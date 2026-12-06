@@ -85,6 +85,37 @@ class AffiliationQueryServiceTest {
   }
 
   @Test
+  @DisplayName("従業員IDによる所属一覧の取得をリポジトリへ委譲すること")
+  void shouldDelegateFindByEmployeeId() {
+    SnowflakeId employeeId = SnowflakeId.of(10L);
+    Affiliation primary =
+        new Affiliation(
+            SnowflakeId.of(1L),
+            employeeId,
+            SnowflakeId.of(100L),
+            "課長",
+            true,
+            LocalDateTime.of(2026, 4, 1, 0, 0),
+            LocalDateTime.of(2027, 3, 31, 23, 59));
+    Affiliation secondary =
+        new Affiliation(
+            SnowflakeId.of(2L),
+            employeeId,
+            SnowflakeId.of(200L),
+            "兼務",
+            false,
+            LocalDateTime.of(2026, 4, 1, 0, 0),
+            LocalDateTime.of(2027, 3, 31, 23, 59));
+    when(affiliationRepository.findByEmployeeId(employeeId))
+        .thenReturn(List.of(primary, secondary));
+
+    List<Affiliation> result = affiliationQueryService.findByEmployeeId(employeeId);
+
+    assertThat(result).containsExactly(primary, secondary);
+    verify(affiliationRepository).findByEmployeeId(employeeId);
+  }
+
+  @Test
   @DisplayName("所属履歴が無い従業員は空リストが返ること")
   void shouldReturnEmptyHistory() {
     SnowflakeId employeeId = SnowflakeId.of(999L);
