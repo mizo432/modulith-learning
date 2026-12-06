@@ -24,3 +24,9 @@
 ## スコープ外
 
 - 組織名などの解決。orgRole のデータは参照せず、所属情報のみを返す（#801 の前例どおり）
+
+## 結果
+
+- Red確認：テスト追加時点では findByEmployeeId のシンボル不在によるコンパイルエラーになることを確認した
+- small：AffiliationQueryServiceTest 4件（新規1件）。全体では 2901件・失敗0・スキップ1（ベースライン2900件＋1件）
+- medium：AffiliationQueryMediumTest 6件（新規2件）・失敗0

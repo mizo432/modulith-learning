@@ -19,6 +19,14 @@ public interface AffiliationRepository extends JpaRepository<Affiliation, Snowfl
   List<Affiliation> findByOrganizationId(SnowflakeId organizationId);
 
   /**
+   * 指定した従業員の所属一覧を取得します（主所属・兼務、終了済みを含む）。
+   *
+   * @param employeeId 対象従業員のID
+   * @return 所属の一覧
+   */
+  List<Affiliation> findByEmployeeId(SnowflakeId employeeId);
+
+  /**
    * 指定した従業員の主所属の一覧を取得します（終了済みを含む）。
    *
    * @param employeeId 対象従業員のID

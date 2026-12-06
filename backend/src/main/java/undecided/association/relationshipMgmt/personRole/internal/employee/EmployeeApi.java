@@ -40,4 +40,15 @@ public class EmployeeApi {
   List<Affiliation> getAffiliationHistory(@PathVariable SnowflakeId employeeId) {
     return affiliationQuery.findHistoryByEmployeeId(employeeId);
   }
+
+  /**
+   * 指定した従業員の所属組織一覧を取得します（UC-AS-PERSON-009）。
+   *
+   * @param employeeId 対象従業員のID
+   * @return 所属組織一覧（所属が無い場合は空リスト）
+   */
+  @GetMapping("/{employeeId}/affiliations")
+  List<Affiliation> getAffiliations(@PathVariable SnowflakeId employeeId) {
+    return affiliationQuery.findByEmployeeId(employeeId);
+  }
 }
