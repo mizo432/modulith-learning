@@ -151,4 +151,11 @@ public class Org extends Party {
     this.orgTypeCode = orgTypeCode;
     this.parentOrgId = parentOrgId;
   }
+
+  /**
+   * 組織を無効化します。状態を無効（INACTIVE）に変更します。
+   */
+  public void deactivate() {
+    this.status = OrgStatus.INACTIVE;
+  }
 }
