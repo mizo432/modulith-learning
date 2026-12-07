@@ -77,7 +77,9 @@ class RoleDeletionMediumTest {
             status ->
                 entityManager.persist(
                     RoleAssignmentForEmp.create(
-                        assignmentId, SnowflakeId.of(900604L), SnowflakeId.of(900606L))));
+                        assignmentId,
+                        entityManager.find(Role.class, SnowflakeId.of(900604L)),
+                        SnowflakeId.of(900606L))));
 
     assertThatThrownBy(() -> roleRepository.deleteById(SnowflakeId.of(900604L)))
         .isInstanceOf(DataIntegrityViolationException.class);

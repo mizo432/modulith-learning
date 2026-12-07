@@ -3,6 +3,7 @@ package undecided.association.relationshipMgmt.partyRole.internal.role;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import undecided.association.relationshipMgmt.partyRole.spi.role.Role;
 import undecided.association.relationshipMgmt.partyRole.spi.role.RoleAssignmentForOrg;
 
 /**
@@ -23,9 +24,16 @@ import undecided.association.relationshipMgmt.partyRole.spi.role.RoleAssignmentF
 public class RoleAssignmentsForOrgApi {
   @GetMapping
   RoleAssignmentForOrg get() {
+    Role role =
+        Role.create(
+            undecided.supporting.snowflake.SnowflakeId.of(2L),
+            "ROLE002",
+            "ダミーロール",
+            "EMPLOYEE",
+            null,
+            java.time.LocalDateTime.of(2026, 1, 1, 0, 0),
+            null);
     return RoleAssignmentForOrg.create(
-        undecided.supporting.snowflake.SnowflakeId.of(1L),
-        undecided.supporting.snowflake.SnowflakeId.of(2L),
-        null);
+        undecided.supporting.snowflake.SnowflakeId.of(1L), role, null);
   }
 }

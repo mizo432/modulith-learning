@@ -4,6 +4,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -34,9 +36,10 @@ public class RoleAssignmentForEmp {
   @Id
   protected SnowflakeId roleAssignmentForEmpId;
 
-  /** 割り当てられるロールのID。 */
-  @Column(name = "role_id")
-  protected SnowflakeId roleId;
+  /** 割り当てられるロール。 */
+  @ManyToOne
+  @JoinColumn(name = "role_id")
+  protected Role role;
 
   /** ロールが割り当てられる従業員のID。 */
   @Column(name = "employee_id")
@@ -46,14 +49,14 @@ public class RoleAssignmentForEmp {
    * 従業員のロール割り当てを新規作成します。
    *
    * @param roleAssignmentForEmpId 割り当てID
-   * @param roleId ロールID
+   * @param role ロール
    * @param employeeId 従業員ID
    * @return 新規作成されたRoleAssignmentForEmpインスタンス
    */
-  public static RoleAssignmentForEmp create(SnowflakeId roleAssignmentForEmpId, SnowflakeId roleId, SnowflakeId employeeId) {
+  public static RoleAssignmentForEmp create(SnowflakeId roleAssignmentForEmpId, Role role, SnowflakeId employeeId) {
     RoleAssignmentForEmp entity = new RoleAssignmentForEmp();
     entity.roleAssignmentForEmpId = roleAssignmentForEmpId;
-    entity.roleId = roleId;
+    entity.role = role;
     entity.employeeId = employeeId;
     return entity;
   }
