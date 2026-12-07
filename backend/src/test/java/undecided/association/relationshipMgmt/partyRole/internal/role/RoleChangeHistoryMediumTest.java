@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,13 @@ class RoleChangeHistoryMediumTest {
 
   @Autowired private RoleChangeHistoryQuery historyQuery;
 
-  // Role の削除は #1179 の問題があるためクリーンアップは行わず、テストごとに一意なID・コードを使う
+  @Autowired private RoleRepository roleRepository;
+
+  @BeforeEach
+  void setUp() {
+    roleRepository.deleteAll();
+  }
+
 
   @Test
   @DisplayName("登録と更新の履歴が記録され、ロールIDで新しい順に取得できる")
