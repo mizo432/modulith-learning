@@ -69,4 +69,40 @@ public class ProductGoal {
   /** 最終更新日時。 */
   @Column(name = "updated_at", nullable = false)
   protected LocalDateTime updatedAt;
+
+  /**
+   * Product Goalの内容と状態を更新する（UC-DIS-005）。
+   *
+   * <p>状態遷移図では UC-DIS-005 の遷移は 進行中 → 達成／見送り のみで、達成・見送りは終端状態である。
+   * そのため終端状態の Product Goal は内容も含めて更新できず、遷移先に未設定は指定できない。
+   *
+   * @param title 目標名
+   * @param description 目標説明
+   * @param startDate 開始日
+   * @param endDate 終了日
+   * @param status 更新後の状態（進行中／達成／見送り）
+   * @param updatedAt 更新日時
+   * @throws IllegalStateException 現在の状態が達成・見送りの場合
+   * @throws IllegalArgumentException 更新後の状態に未設定を指定した場合
+   */
+  public void update(
+      String title,
+      String description,
+      LocalDate startDate,
+      LocalDate endDate,
+      ProductGoalStatus status,
+      LocalDateTime updatedAt) {
+    if (this.status == ProductGoalStatus.ACHIEVED || this.status == ProductGoalStatus.CANCELLED) {
+      throw new IllegalStateException("Product Goal cannot be updated in status " + this.status);
+    }
+    if (status == ProductGoalStatus.NOT_SET) {
+      throw new IllegalArgumentException("Product Goal status must not be changed to NOT_SET");
+    }
+    this.title = title;
+    this.description = description;
+    this.startDate = startDate;
+    this.endDate = endDate;
+    this.status = status;
+    this.updatedAt = updatedAt;
+  }
 }
