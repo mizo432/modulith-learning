@@ -63,4 +63,23 @@ public class ProductVision {
   /** 最終更新日時。 */
   @Column(name = "updated_at", nullable = false)
   protected LocalDateTime updatedAt;
+
+  /**
+   * Product Visionの内容を更新する（UC-DIS-002）。
+   *
+   * <p>状態遷移図では更新は Published → Updating → Published で、更新の完了後は PUBLISHED になる。
+   *
+   * @param targetUsers 対象者
+   * @param problem 課題
+   * @param futureVision 目指す将来像
+   * @param updatedAt 更新日時
+   */
+  public void update(
+      String targetUsers, String problem, String futureVision, LocalDateTime updatedAt) {
+    this.targetUsers = targetUsers;
+    this.problem = problem;
+    this.futureVision = futureVision;
+    this.status = ProductVisionStatus.PUBLISHED;
+    this.updatedAt = updatedAt;
+  }
 }
