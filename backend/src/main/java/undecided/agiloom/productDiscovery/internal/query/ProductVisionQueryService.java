@@ -22,4 +22,9 @@ public class ProductVisionQueryService {
   public Optional<ProductVision> findById(@NonNull SnowflakeId id) {
     return productVisionRepository.findById(id);
   }
+
+  /** 現在のProduct Vision（プロダクト全体で1つだけ作成される）を取得する。 */
+  public Optional<ProductVision> findCurrent() {
+    return productVisionRepository.findAll().stream().findFirst();
+  }
 }

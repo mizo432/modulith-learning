@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** Product Vision APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
-@RestControllerAdvice(assignableTypes = {ProductVisionCommandController.class})
+@RestControllerAdvice(
+    assignableTypes = {ProductVisionCommandController.class, ProductVisionQueryController.class})
 public class ProductVisionExceptionHandler {
 
   @ExceptionHandler(IllegalArgumentException.class)
