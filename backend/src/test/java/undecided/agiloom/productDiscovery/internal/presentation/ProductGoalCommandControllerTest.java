@@ -25,6 +25,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.agiloom.productDiscovery.internal.command.CreateProductGoalCommand;
 import undecided.agiloom.productDiscovery.internal.command.CreateProductGoalCommandService;
+import undecided.agiloom.productDiscovery.internal.command.UpdateProductGoalCommand;
+import undecided.agiloom.productDiscovery.internal.command.UpdateProductGoalCommandService;
 import undecided.agiloom.productDiscovery.internal.query.ProductGoalQueryService;
 import undecided.agiloom.productDiscovery.spi.ProductGoal;
 import undecided.agiloom.productDiscovery.spi.ProductGoalStatus;
@@ -41,7 +43,14 @@ class ProductGoalCommandControllerTest {
       "startDate":"2027-01-01","endDate":"2027-03-31"}
       """;
 
+  private static final String VALID_UPDATE_BODY =
+      """
+      {"title":"新目標名","description":"新目標説明",\
+      "startDate":"2027-04-01","endDate":"2027-06-30","status":"ACHIEVED"}
+      """;
+
   @Mock private CreateProductGoalCommandService createProductGoalCommandService;
+  @Mock private UpdateProductGoalCommandService updateProductGoalCommandService;
   @Mock private ProductGoalQueryService productGoalQueryService;
 
   private MockMvc mockMvc;
@@ -51,6 +60,7 @@ class ProductGoalCommandControllerTest {
     ProductGoalCommandController controller =
         new ProductGoalCommandController(
             createProductGoalCommandService,
+            updateProductGoalCommandService,
             productGoalQueryService,
             new ProductGoalResponseConverter());
     mockMvc =
@@ -63,6 +73,15 @@ class ProductGoalCommandControllerTest {
     return mockMvc
         .perform(
             MockMvcRequestBuilders.post("/api/v1/product-goals")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private MvcResult put(String productGoalId, String body) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.put("/api/v1/product-goals/" + productGoalId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
         .andReturn();
@@ -155,6 +174,87 @@ class ProductGoalCommandControllerTest {
         .thenThrow(new IllegalStateException("conflict"));
 
     MvcResult result = post(VALID_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(409);
+    assertThat(result.getResponse().getContentType()).isEqualTo("application/problem+json");
+  }
+
+  @Test
+  @DisplayName("Product Goalを更新したとき、200で再読込したProduct Goalを返す")
+  void shouldUpdateProductGoal() throws Exception {
+    SnowflakeId goalId = SnowflakeId.of(901L);
+    ProductGoal goal =
+        ProductGoal.builder()
+            .id(goalId)
+            .productVisionId(SnowflakeId.of(900L))
+            .title("新目標名")
+            .description("新目標説明")
+            .startDate(LocalDate.of(2027, 4, 1))
+            .endDate(LocalDate.of(2027, 6, 30))
+            .status(ProductGoalStatus.ACHIEVED)
+            .createdAt(LocalDateTime.of(2026, 12, 1, 9, 0))
+            .updatedAt(LocalDateTime.of(2026, 12, 7, 19, 0))
+            .build();
+    when(updateProductGoalCommandService.execute(any())).thenReturn(goalId);
+    when(productGoalQueryService.findById(goalId)).thenReturn(Optional.of(goal));
+
+    MvcResult result = put("901", VALID_UPDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(result.getResponse().getContentAsString())
+        .contains("\"title\":\"新目標名\"")
+        .contains("\"status\":\"ACHIEVED\"")
+        .contains("\"endDate\":\"2027-06-30\"");
+    ArgumentCaptor<UpdateProductGoalCommand> captor =
+        ArgumentCaptor.forClass(UpdateProductGoalCommand.class);
+    verify(updateProductGoalCommandService).execute(captor.capture());
+    UpdateProductGoalCommand command = captor.getValue();
+    assertThat(command.getProductGoalId()).isEqualTo(goalId);
+    assertThat(command.getTitle()).isEqualTo("新目標名");
+    assertThat(command.getDescription()).isEqualTo("新目標説明");
+    assertThat(command.getStartDate()).isEqualTo(LocalDate.of(2027, 4, 1));
+    assertThat(command.getEndDate()).isEqualTo(LocalDate.of(2027, 6, 30));
+    assertThat(command.getStatus()).isEqualTo(ProductGoalStatus.ACHIEVED);
+  }
+
+  @Test
+  @DisplayName("更新で目標名が空のとき、400となりコマンドは実行されない")
+  void shouldReturnBadRequestOnUpdateWhenTitleIsBlank() throws Exception {
+    MvcResult result =
+        put("901", VALID_UPDATE_BODY.replace("\"title\":\"新目標名\"", "\"title\":\"\""));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    verifyNoInteractions(updateProductGoalCommandService);
+  }
+
+  @Test
+  @DisplayName("更新で状態が未指定のとき、400となりコマンドは実行されない")
+  void shouldReturnBadRequestOnUpdateWhenStatusIsMissing() throws Exception {
+    MvcResult result = put("901", VALID_UPDATE_BODY.replace(",\"status\":\"ACHIEVED\"", ""));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    verifyNoInteractions(updateProductGoalCommandService);
+  }
+
+  @Test
+  @DisplayName("更新対象のProduct Goalが存在しないとき、404のProblem Detailsを返す")
+  void shouldReturnNotFoundWhenProductGoalMissing() throws Exception {
+    when(updateProductGoalCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Product Goal not found: 901"));
+
+    MvcResult result = put("901", VALID_UPDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(404);
+    assertThat(result.getResponse().getContentType()).isEqualTo("application/problem+json");
+  }
+
+  @Test
+  @DisplayName("終端状態のProduct Goalを更新したとき、409のProblem Detailsを返す")
+  void shouldReturnConflictWhenProductGoalIsTerminal() throws Exception {
+    when(updateProductGoalCommandService.execute(any()))
+        .thenThrow(new IllegalStateException("Product Goal is already ACHIEVED"));
+
+    MvcResult result = put("901", VALID_UPDATE_BODY);
 
     assertThat(result.getResponse().getStatus()).isEqualTo(409);
     assertThat(result.getResponse().getContentType()).isEqualTo("application/problem+json");
