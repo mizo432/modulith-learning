@@ -338,6 +338,32 @@ val largeTest = tasks.register("largeTest", Test::class.java) {
     shouldRunAfter("mediumTest")
 }
 
+val sensorTest = tasks.register("sensorTest", Test::class.java) {
+    description = "sensor tests (ArchUnit and Spring Modulith), always unfiltered"
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        excludeTags("medium", "large")
+    }
+    // Issue #1189: フィルタ付き実行ではセンサーが黙って未実行になるため、対象はビルドスクリプト側のパターンで固定する。
+    // ArchitectureTest は @ArchTest が入れ子クラス側で発見されるため、完全なクラス名では選べず末尾に * が必要
+    filter {
+        includeTestsMatching("undecided.ArchitectureTest*")
+        includeTestsMatching("undecided.ModulithTest*")
+    }
+    // ArchUnitがmainクラスをスキャンできるようにclasspathに追加（tasks.test と同じ）
+    classpath += sourceSets["main"].output
+    timeout.set(Duration.ofSeconds(60))
+    // パターンが一致しなくなったら失敗させ、センサーが黙って 0 件になる状態を作らない
+    failOnNoDiscoveredTests.set(true)
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.named("check") {
+    dependsOn(sensorTest)
+}
+
 apply(plugin = "com.github.ben-manes.versions")
 
 
