@@ -1,10 +1,12 @@
 package undecided.association.relationshipMgmt.partyRole.internal.role;
 
+import java.time.LocalDateTime;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import undecided.supporting.event.AdminEmployeeChanged;
+import undecided.association.relationshipMgmt.partyRole.spi.role.Role;
 import undecided.association.relationshipMgmt.partyRole.spi.role.RoleAssignmentForEmp;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -34,11 +36,17 @@ public class RoleAssignmentsForEmpApi {
   @GetMapping
   RoleAssignmentForEmp get() {
     SnowflakeId employeeId = SnowflakeId.of(1L);
-    RoleAssignmentForEmp roleAssignment =
-        RoleAssignmentForEmp.create(
-            employeeId,
+    Role role =
+        Role.create(
             SnowflakeId.of(2L),
-            SnowflakeId.of(3L));
+            "ROLE002",
+            "ダミーロール",
+            "EMPLOYEE",
+            null,
+            LocalDateTime.of(2026, 1, 1, 0, 0),
+            null);
+    RoleAssignmentForEmp roleAssignment =
+        RoleAssignmentForEmp.create(employeeId, role, SnowflakeId.of(3L));
 
     // ADMINロールの付与を他事業領域に通知する
     eventPublisher.publishEvent(new AdminEmployeeChanged(employeeId, true));

@@ -1,6 +1,5 @@
 package undecided.association.relationshipMgmt.partyRole.spi.role;
 
-import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
@@ -38,9 +37,10 @@ public class RoleAssignmentForOrg {
   @Id
   protected SnowflakeId roleAssignmentForOrgId;
 
-  /** 割り当てられるロールのID。 */
-  @Column(name = "role_id")
-  protected SnowflakeId roleId;
+  /** 割り当てられるロール。 */
+  @ManyToOne
+  @JoinColumn(name = "role_id")
+  protected Role role;
 
   /** ロールが割り当てられる組織。 */
   @ManyToOne
@@ -51,14 +51,14 @@ public class RoleAssignmentForOrg {
    * 組織のロール割り当てを新規作成します。
    *
    * @param roleAssignmentForOrgId 割り当てID
-   * @param roleId ロールID
+   * @param role ロール
    * @param org 組織エンティティ
    * @return 新規作成されたRoleAssignmentForOrgインスタンス
    */
-  public static RoleAssignmentForOrg create(SnowflakeId roleAssignmentForOrgId, SnowflakeId roleId, @Nullable Org org) {
+  public static RoleAssignmentForOrg create(SnowflakeId roleAssignmentForOrgId, Role role, @Nullable Org org) {
     RoleAssignmentForOrg entity = new RoleAssignmentForOrg();
     entity.roleAssignmentForOrgId = roleAssignmentForOrgId;
-    entity.roleId = roleId;
+    entity.role = role;
     entity.org = org;
     return entity;
   }

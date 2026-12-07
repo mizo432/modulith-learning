@@ -3,7 +3,6 @@ package undecided.association.relationshipMgmt.partyRole.spi.role;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
@@ -61,13 +60,11 @@ public class Role {
   protected @Nullable LocalDateTime validTo;
 
   /** このロールが割り当てられている組織の一覧。 */
-  @OneToMany
-  @JoinColumn(name = "role_id")
+  @OneToMany(mappedBy = "role")
   protected List<RoleAssignmentForOrg> orgsAssigned = new ArrayList<>();
 
   /** このロールが割り当てられている従業員の一覧。 */
-  @OneToMany
-  @JoinColumn(name = "role_id")
+  @OneToMany(mappedBy = "role")
   protected List<RoleAssignmentForEmp> empsAssigned = new ArrayList<>();
 
   /**

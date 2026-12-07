@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -28,8 +29,10 @@ class RoleCommandImplMediumTest {
 
   @Autowired private RoleRepository roleRepository;
 
-  // Role の単方向 OneToMany の都合で deleteAll が PostgreSQL で失敗する既知の問題があるため、
-  // クリーンアップは行わず、テストごとに一意なID・コードを使う（#1179 で対応する）
+  @BeforeEach
+  void setUp() {
+    roleRepository.deleteAll();
+  }
 
   @Test
   @DisplayName("ロール定義を登録し、取得して確認できる")
