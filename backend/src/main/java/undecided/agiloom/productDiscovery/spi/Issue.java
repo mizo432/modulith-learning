@@ -66,4 +66,29 @@ public class Issue {
   /** 最終更新日時。 */
   @Column(name = "updated_at", nullable = false)
   protected LocalDateTime updatedAt;
+
+  /**
+   * 課題名・背景・影響・状態を更新します（UC-DIS-008）。報告者と作成日時は変更しません。
+   *
+   * @throws IllegalStateException 終端状態（解決・保留）の課題を更新しようとした場合、または状態遷移図に無い遷移の場合
+   */
+  public void update(
+      String title,
+      @Nullable String background,
+      @Nullable String impact,
+      IssueStatus status,
+      LocalDateTime updatedAt) {
+    if (this.status.isTerminal()) {
+      throw new IllegalStateException("Issue cannot be updated in status " + this.status);
+    }
+    if (!this.status.canTransitionTo(status)) {
+      throw new IllegalStateException(
+          "Issue status cannot change from " + this.status + " to " + status);
+    }
+    this.title = title;
+    this.background = background;
+    this.impact = impact;
+    this.status = status;
+    this.updatedAt = updatedAt;
+  }
 }
