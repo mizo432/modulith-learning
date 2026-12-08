@@ -1,8 +1,8 @@
 package undecided.agiloom.productDiscovery.internal.command;
 
-import static com.github.mizo432.shared.common.precondition.StringPrecondition.checkNonEmpty;
-import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.blankToNull;
-import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.checkMaxLength;
+import static undecided.agiloom.productDiscovery.internal.command.IssueInputs.blankToNull;
+import static undecided.agiloom.productDiscovery.internal.command.IssueInputs.checkMaxLength;
+import static undecided.agiloom.productDiscovery.internal.command.IssueInputs.checkTitle;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -39,13 +39,7 @@ public class RegisterIssueCommandService {
   }
 
   public SnowflakeId execute(@NonNull RegisterIssueCommand command) {
-    // checkNonEmpty は null を素通しするため、必須項目の null は先に弾く
-    if (command.getTitle() == null) {
-      throw new IllegalArgumentException("Issue title must not be null");
-    }
-    checkNonEmpty(
-        command.getTitle(), () -> new IllegalArgumentException("Issue title must not be empty"));
-    checkMaxLength(command.getTitle(), Issue.TITLE_MAX_LENGTH, "Issue title");
+    checkTitle(command.getTitle());
     String reporter = blankToNull(command.getReporter());
     if (reporter != null) {
       checkMaxLength(reporter, Issue.REPORTER_MAX_LENGTH, "Issue reporter");
