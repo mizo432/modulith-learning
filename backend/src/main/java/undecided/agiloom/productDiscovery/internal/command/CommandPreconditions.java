@@ -23,4 +23,32 @@ final class CommandPreconditions {
   static @Nullable String blankToNull(@Nullable String value) {
     return value == null || value.isBlank() ? null : value;
   }
+
+  /**
+   * 必須のテキスト項目を検証して返します。空白のみは未入力として扱います。
+   *
+   * @throws IllegalArgumentException 未入力・空白のみ、または最大文字数を超える場合
+   */
+  static String checkRequiredText(@Nullable String value, int maxLength, String fieldName) {
+    String normalized = blankToNull(value);
+    if (normalized == null) {
+      throw new IllegalArgumentException(fieldName + " must not be blank");
+    }
+    checkMaxLength(normalized, maxLength, fieldName);
+    return normalized;
+  }
+
+  /**
+   * 任意のテキスト項目を検証して返します。null・空文字・空白のみは null に正規化します。
+   *
+   * @throws IllegalArgumentException 最大文字数を超える場合
+   */
+  static @Nullable String normalizeOptionalText(
+      @Nullable String value, int maxLength, String fieldName) {
+    String normalized = blankToNull(value);
+    if (normalized != null) {
+      checkMaxLength(normalized, maxLength, fieldName);
+    }
+    return normalized;
+  }
 }

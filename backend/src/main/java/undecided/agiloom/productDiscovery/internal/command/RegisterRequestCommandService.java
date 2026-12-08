@@ -1,8 +1,9 @@
 package undecided.agiloom.productDiscovery.internal.command;
 
 import static com.github.mizo432.shared.common.precondition.StringPrecondition.checkNonEmpty;
-import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.blankToNull;
 import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.checkMaxLength;
+import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.checkRequiredText;
+import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.normalizeOptionalText;
 
 import jakarta.persistence.EntityNotFoundException;
 import java.time.Clock;
@@ -55,15 +56,11 @@ public class RegisterRequestCommandService {
         command.getTitle(), () -> new IllegalArgumentException("Request title must not be empty"));
     checkMaxLength(command.getTitle(), Request.TITLE_MAX_LENGTH, "Request title");
     // 詳細は UC-DIS-013 の制約 1 で必須、制約 2 で 2000 文字以内
-    String content = blankToNull(command.getContent());
-    if (content == null) {
-      throw new IllegalArgumentException("Request content must not be blank");
-    }
-    checkMaxLength(content, Request.CONTENT_MAX_LENGTH, "Request content");
-    String submitter = blankToNull(command.getSubmitter());
-    if (submitter != null) {
-      checkMaxLength(submitter, Request.SUBMITTER_MAX_LENGTH, "Request submitter");
-    }
+    String content =
+        checkRequiredText(command.getContent(), Request.CONTENT_MAX_LENGTH, "Request content");
+    String submitter =
+        normalizeOptionalText(
+            command.getSubmitter(), Request.SUBMITTER_MAX_LENGTH, "Request submitter");
     // 要望は課題に属する（物理データモデル request.issue_id NOT NULL）
     if (!issueRepository.existsById(command.getIssueId())) {
       throw new EntityNotFoundException("Issue not found: " + command.getIssueId());

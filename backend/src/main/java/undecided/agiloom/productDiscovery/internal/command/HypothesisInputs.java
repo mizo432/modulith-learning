@@ -1,8 +1,8 @@
 package undecided.agiloom.productDiscovery.internal.command;
 
 import static com.github.mizo432.shared.common.precondition.StringPrecondition.checkNonEmpty;
-import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.blankToNull;
 import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.checkMaxLength;
+import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.checkRequiredText;
 
 import org.jspecify.annotations.Nullable;
 import undecided.agiloom.productDiscovery.spi.Hypothesis;
@@ -33,12 +33,9 @@ final class HypothesisInputs {
    * @throws IllegalArgumentException 未入力・空白のみ、または最大文字数を超える場合
    */
   static String checkVerificationMethod(@Nullable String verificationMethod) {
-    String value = blankToNull(verificationMethod);
-    if (value == null) {
-      throw new IllegalArgumentException("Hypothesis verificationMethod must not be blank");
-    }
-    checkMaxLength(
-        value, Hypothesis.VERIFICATION_METHOD_MAX_LENGTH, "Hypothesis verificationMethod");
-    return value;
+    return checkRequiredText(
+        verificationMethod,
+        Hypothesis.VERIFICATION_METHOD_MAX_LENGTH,
+        "Hypothesis verificationMethod");
   }
 }
