@@ -74,4 +74,29 @@ public class Stakeholder {
   /** 最終更新日時。 */
   @Column(name = "updated_at", nullable = false)
   protected LocalDateTime updatedAt;
+
+  /**
+   * ステークホルダーの全項目を更新します（UC-DIS-015）。登録日時は変更しません。入力の検証は呼び出し側で行います。
+   *
+   * @param name 名前
+   * @param organization 所属組織
+   * @param interest 関心事
+   * @param impactScope 影響範囲（カテゴリーコード）
+   * @param contactMethod 連絡方法（カテゴリーコード）
+   * @param updatedAt 更新日時
+   */
+  public void update(
+      String name,
+      @Nullable String organization,
+      @Nullable String interest,
+      @Nullable String impactScope,
+      String contactMethod,
+      LocalDateTime updatedAt) {
+    this.name = name;
+    this.organization = organization;
+    this.interest = interest;
+    this.impactScope = impactScope;
+    this.contactMethod = contactMethod;
+    this.updatedAt = updatedAt;
+  }
 }
