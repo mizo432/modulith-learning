@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** 仮説 APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
-@RestControllerAdvice(assignableTypes = HypothesisCommandController.class)
+@RestControllerAdvice(
+    assignableTypes = {HypothesisCommandController.class, HypothesisQueryController.class})
 public class HypothesisExceptionHandler {
 
   @ExceptionHandler(IllegalArgumentException.class)
