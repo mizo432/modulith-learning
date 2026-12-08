@@ -1,11 +1,12 @@
 package undecided.agiloom.productDiscovery.internal.command;
 
 import static com.github.mizo432.shared.common.precondition.StringPrecondition.checkNonEmpty;
+import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.blankToNull;
+import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.checkMaxLength;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,16 +75,5 @@ public class RegisterIssueCommandService {
             saved.getReporter(),
             now));
     return saved.getId();
-  }
-
-  private static @Nullable String blankToNull(@Nullable String value) {
-    return value == null || value.isBlank() ? null : value;
-  }
-
-  private static void checkMaxLength(String value, int maxLength, String fieldName) {
-    if (value.length() > maxLength) {
-      throw new IllegalArgumentException(
-          fieldName + " must be at most " + maxLength + " characters");
-    }
   }
 }

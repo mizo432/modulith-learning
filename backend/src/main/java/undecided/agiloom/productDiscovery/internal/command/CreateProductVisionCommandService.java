@@ -1,6 +1,7 @@
 package undecided.agiloom.productDiscovery.internal.command;
 
 import static com.github.mizo432.shared.common.precondition.StringPrecondition.checkNonEmpty;
+import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.checkMaxLength;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -75,12 +76,5 @@ public class CreateProductVisionCommandService {
         new ProductVisionCreated(
             saved.getId(), saved.getTargetUsers(), saved.getProblem(), saved.getFutureVision(), now));
     return saved.getId();
-  }
-
-  private static void checkMaxLength(String value, int maxLength, String fieldName) {
-    if (value.length() > maxLength) {
-      throw new IllegalArgumentException(
-          fieldName + " must be at most " + maxLength + " characters");
-    }
   }
 }
