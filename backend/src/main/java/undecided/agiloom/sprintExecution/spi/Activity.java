@@ -4,8 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
@@ -27,7 +25,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * インスタンスを作成します。{@code @Builder}は既存のコードとの互換性のために維持されています。
  */
 @Entity
-@Table(name = "activities")
+@Table(schema = "undecided_ag", name = "activities")
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -36,9 +34,14 @@ public class Activity {
   @SuppressWarnings("NullAway")
   protected Activity() {}
 
-  /** アクティビティの一意な識別子。 */
+  /** 説明（description）の最大文字数。 */
+  public static final int DESCRIPTION_MAX_LENGTH = 2000;
+
+  /** アクティビティ種別（activityType）コード値の最大文字数。 */
+  public static final int ACTIVITY_TYPE_MAX_LENGTH = 30;
+
+  /** アクティビティの一意な識別子（Snowflake ID、アプリ側で採番）。 */
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
   protected SnowflakeId id;
 
   /** 関連するSprintのID。 */
@@ -51,12 +54,16 @@ public class Activity {
 
   /** アクティビティの種類（TASK_CREATED, TASK_UPDATED, COMMENT_ADDEDなど）。 */
   @Enumerated(EnumType.STRING)
-  @Column(name = "activity_type", nullable = false, length = 30)
+  @Column(name = "activity_type", nullable = false, length = ACTIVITY_TYPE_MAX_LENGTH)
   protected ActivityType activityType;
 
   /** アクティビティの詳細な説明。 */
-  @Column(length = 2000)
+  @Column(length = DESCRIPTION_MAX_LENGTH)
   protected @Nullable String description;
+
+  /** 対象となるSprint Backlog項目のID（EVT-SP-016 の target_item_id）。nullの場合は対象項目なし。 */
+  @Column(name = "target_item_id")
+  protected @Nullable SnowflakeId targetItemId;
 
   /** アクティビティが作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -70,6 +77,7 @@ public class Activity {
      * @param actorId アクター ID
      * @param activityType アクティビティ種別
      * @param description 説明
+     * @param targetItemId 対象Sprint Backlog項目ID
      * @param createdAt 作成日時
      * @return 新規作成されたActivityインスタンス
      */
@@ -79,6 +87,7 @@ public class Activity {
             @NonNull SnowflakeId actorId,
             @NonNull ActivityType activityType,
             @Nullable String description,
+            @Nullable SnowflakeId targetItemId,
             @NonNull LocalDateTime createdAt) {
         return Activity.builder()
                 .id(id)
@@ -86,6 +95,7 @@ public class Activity {
                 .actorId(actorId)
                 .activityType(activityType)
                 .description(description)
+                .targetItemId(targetItemId)
                 .createdAt(createdAt)
                 .build();
     }
