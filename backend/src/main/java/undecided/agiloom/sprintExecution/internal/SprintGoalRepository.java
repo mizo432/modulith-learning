@@ -8,4 +8,6 @@ import undecided.supporting.snowflake.SnowflakeId;
 public interface SprintGoalRepository extends CrudRepository<SprintGoal, SnowflakeId> {
 
     Optional<SprintGoal> findBySprintId(SnowflakeId sprintId);
+
+    boolean existsBySprintId(SnowflakeId sprintId);
 }

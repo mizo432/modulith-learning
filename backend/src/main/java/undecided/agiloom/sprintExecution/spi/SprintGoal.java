@@ -2,13 +2,10 @@ package undecided.agiloom.sprintExecution.spi;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -28,8 +25,8 @@ import undecided.supporting.snowflake.SnowflakeId;
  * インスタンスを作成します。{@code @Builder}は既存のコードとの互換性のために維持されています。
  */
 @Entity
-@Table(name = "sprint_goals", uniqueConstraints = {
-    @UniqueConstraint(name = "uk_sprint_goal_sprint", columnNames = {"sprintId"})
+@Table(schema = "undecided_ag", name = "sprint_goals", uniqueConstraints = {
+    @UniqueConstraint(name = "uk_sprint_goals_sprint", columnNames = {"sprint_id"})
 })
 @Getter
 @Builder
@@ -39,9 +36,14 @@ public class SprintGoal {
   @SuppressWarnings("NullAway")
   protected SprintGoal() {}
 
-  /** Sprint目標の一意な識別子。 */
+  /** 目的（goalDescription）の最大文字数（UC-SP-004 制約2「目的は500文字以内」）。 */
+  public static final int GOAL_DESCRIPTION_MAX_LENGTH = 500;
+
+  /** 関連項目（relatedItems）の最大文字数。 */
+  public static final int RELATED_ITEMS_MAX_LENGTH = 2000;
+
+  /** Sprint目標の一意な識別子（Snowflake ID、アプリ側で採番）。 */
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
   protected SnowflakeId id;
 
   /** 関連するSprintのID。一意制約が設定されており、Sprintごとに1つの目標のみを設定できます。 */
@@ -49,12 +51,17 @@ public class SprintGoal {
   protected SnowflakeId sprintId;
 
   /** Sprint目標の詳細な説明。チームが達成すべき具体的な目標を記述します。 */
-  @Column(name = "goal_description", nullable = false, length = 1000)
+  @Column(name = "goal_description", nullable = false, length = GOAL_DESCRIPTION_MAX_LENGTH)
   protected String goalDescription;
 
   /** 目標に関連する項目の一覧。バックログ項目やタスクのIDなどを記録します。 */
-  @Column(name = "related_items", length = 2000)
+  @Column(name = "related_items", length = RELATED_ITEMS_MAX_LENGTH)
   protected @Nullable String relatedItems;
+
+  /** 楽観ロック用のバージョン。新規作成時は null（保存時に 0 が設定される）。 */
+  @Version
+  @Column(nullable = false)
+  protected @Nullable Long version;
 
   /** Sprint目標が作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
