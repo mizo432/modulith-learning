@@ -4,10 +4,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -27,7 +26,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * インスタンスを作成します。{@code @Builder}は既存のコードとの互換性のために維持されています。
  */
 @Entity
-@Table(name = "sprint_backlogs")
+@Table(schema = "undecided_ag", name = "sprint_backlog_items")
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -36,9 +35,14 @@ public class SprintBacklogItem {
   @SuppressWarnings("NullAway")
   protected SprintBacklogItem() {}
 
-  /** バックログ項目の一意な識別子。 */
+  /** 作業内容（workDescription）の最大文字数。 */
+  public static final int WORK_DESCRIPTION_MAX_LENGTH = 2000;
+
+  /** 状態（status）コード値の最大文字数。 */
+  public static final int STATUS_MAX_LENGTH = 20;
+
+  /** Sprint Backlog項目の一意な識別子（Snowflake ID、アプリ側で採番）。 */
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
   protected SnowflakeId id;
 
   /** 関連するSprintのID。 */
@@ -50,18 +54,23 @@ public class SprintBacklogItem {
   protected SnowflakeId backlogItemId;
 
   /** 作業の詳細な説明。 */
-  @Column(name = "work_description", length = 2000)
+  @Column(name = "work_description", length = WORK_DESCRIPTION_MAX_LENGTH)
   protected @Nullable String workDescription;
 
   /** タスクの状態（TODO, IN_PROGRESS, DONEなど）。 */
   @Enumerated(EnumType.STRING)
-  @Column(nullable = false, length = 20)
+  @Column(nullable = false, length = STATUS_MAX_LENGTH)
   @Builder.Default
   protected TaskStatus status = TaskStatus.TODO;
 
   /** 担当者のID。nullの場合は未割り当てです。 */
   @Column(name = "assignee_id")
   protected @Nullable SnowflakeId assigneeId;
+
+  /** 楽観ロック用のバージョン。新規作成時は null（保存時に 0 が設定される）。 */
+  @Version
+  @Column(nullable = false)
+  protected @Nullable Long version;
 
   /** バックログ項目が作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -114,6 +123,29 @@ public class SprintBacklogItem {
 
     public void updateStatus(@NonNull TaskStatus status, @NonNull LocalDateTime now) {
         this.status = status;
+        this.updatedAt = now;
+    }
+
+    /**
+     * カンバンボード上で状態を移動します（UC-SP-008）。
+     *
+     * <p>{@link TaskStatus#canTransitionTo} で定義された遷移のみ許可します（COND-SP-04）。
+     * 作業中へ移動する場合は担当者が設定されている必要があります（COND-SP-02）。
+     *
+     * @param target 移動先の状態
+     * @param now 更新日時
+     * @throws IllegalStateException 定義されていない遷移、または担当者未設定で作業中へ移動しようとした場合
+     */
+    public void moveTo(@NonNull TaskStatus target, @NonNull LocalDateTime now) {
+        if (!status.canTransitionTo(target)) {
+            throw new IllegalStateException(
+                    "Invalid status transition: " + status + " -> " + target);
+        }
+        if (target == TaskStatus.IN_PROGRESS && assigneeId == null) {
+            throw new IllegalStateException(
+                    "Sprint Backlog item must have an assignee to move to " + target);
+        }
+        this.status = target;
         this.updatedAt = now;
     }
 
