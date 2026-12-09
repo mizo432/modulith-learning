@@ -20,9 +20,12 @@ import undecided.ModulithDemoApplication;
 import undecided.TestcontainersConfiguration;
 import undecided.agiloom.productDiscovery.internal.command.RegisterStakeholderCommand;
 import undecided.agiloom.productDiscovery.internal.command.RegisterStakeholderCommandService;
+import undecided.agiloom.productDiscovery.internal.command.UpdateStakeholderCommand;
+import undecided.agiloom.productDiscovery.internal.command.UpdateStakeholderCommandService;
 import undecided.agiloom.productDiscovery.internal.query.StakeholderQueryService;
 import undecided.agiloom.productDiscovery.spi.Stakeholder;
 import undecided.agiloom.productDiscovery.spi.StakeholderRegistered;
+import undecided.agiloom.productDiscovery.spi.StakeholderUpdated;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("medium")
@@ -30,10 +33,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @ActiveProfiles("test")
 @Import({TestcontainersConfiguration.class, StakeholderMediumTest.RecordingConfiguration.class})
 @Transactional
-@DisplayName("ステークホルダー登録の統合テスト")
+@DisplayName("ステークホルダー登録・更新の統合テスト")
 class StakeholderMediumTest {
 
   static final List<StakeholderRegistered> RECORDED_EVENTS = new CopyOnWriteArrayList<>();
+  static final List<StakeholderUpdated> RECORDED_UPDATED_EVENTS = new CopyOnWriteArrayList<>();
 
   @TestConfiguration
   static class RecordingConfiguration {
@@ -48,9 +52,15 @@ class StakeholderMediumTest {
     void on(StakeholderRegistered event) {
       RECORDED_EVENTS.add(event);
     }
+
+    @EventListener
+    void on(StakeholderUpdated event) {
+      RECORDED_UPDATED_EVENTS.add(event);
+    }
   }
 
   @Autowired private RegisterStakeholderCommandService registerStakeholderCommandService;
+  @Autowired private UpdateStakeholderCommandService updateStakeholderCommandService;
   @Autowired private StakeholderQueryService stakeholderQueryService;
   @Autowired private StakeholderRepository stakeholderRepository;
 
@@ -58,6 +68,7 @@ class StakeholderMediumTest {
   void setUp() {
     stakeholderRepository.deleteAll();
     RECORDED_EVENTS.clear();
+    RECORDED_UPDATED_EVENTS.clear();
   }
 
   private RegisterStakeholderCommand command() {
@@ -108,5 +119,48 @@ class StakeholderMediumTest {
     assertThat(RECORDED_EVENTS.get(0).name()).isEqualTo("佐藤花子");
     assertThat(RECORDED_EVENTS.get(0).contactMethod()).isEqualTo("CHAT");
     assertThat(RECORDED_EVENTS.get(0).occurredAt()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("ステークホルダーを更新したとき、DBに反映され登録日時は変わらない")
+  void shouldPersistUpdatedStakeholder() {
+    SnowflakeId id = registerStakeholderCommandService.execute(command());
+    Stakeholder registered = stakeholderQueryService.findById(id).orElseThrow();
+
+    updateStakeholderCommandService.execute(
+        UpdateStakeholderCommand.builder()
+            .stakeholderId(id)
+            .name("佐藤花子（更新）")
+            .interest("品質")
+            .impactScope("WHOLE")
+            .contactMethod("EMAIL")
+            .build());
+    stakeholderRepository.flush();
+
+    Stakeholder found = stakeholderQueryService.findById(id).orElseThrow();
+    assertThat(found.getName()).isEqualTo("佐藤花子（更新）");
+    assertThat(found.getOrganization()).isNull();
+    assertThat(found.getInterest()).isEqualTo("品質");
+    assertThat(found.getImpactScope()).isEqualTo("WHOLE");
+    assertThat(found.getContactMethod()).isEqualTo("EMAIL");
+    assertThat(found.getRegisteredAt()).isEqualTo(registered.getRegisteredAt());
+  }
+
+  @Test
+  @DisplayName("ステークホルダーを更新したとき、StakeholderUpdatedイベントが発行される")
+  void shouldPublishStakeholderUpdatedEvent() {
+    SnowflakeId id = registerStakeholderCommandService.execute(command());
+
+    updateStakeholderCommandService.execute(
+        UpdateStakeholderCommand.builder()
+            .stakeholderId(id)
+            .name("佐藤花子")
+            .contactMethod("EMAIL")
+            .build());
+
+    assertThat(RECORDED_UPDATED_EVENTS).hasSize(1);
+    assertThat(RECORDED_UPDATED_EVENTS.get(0).stakeholderId()).isEqualTo(id);
+    assertThat(RECORDED_UPDATED_EVENTS.get(0).contactMethod()).isEqualTo("EMAIL");
+    assertThat(RECORDED_UPDATED_EVENTS.get(0).occurredAt()).isNotNull();
   }
 }
