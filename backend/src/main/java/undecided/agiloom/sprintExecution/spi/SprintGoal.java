@@ -106,7 +106,10 @@ public class SprintGoal {
                 .build();
     }
 
-    public void update(@NonNull String goalDescription, String relatedItems, @NonNull LocalDateTime now) {
+    public void update(
+            @NonNull String goalDescription,
+            @Nullable String relatedItems,
+            @NonNull LocalDateTime now) {
         this.goalDescription = goalDescription;
         this.relatedItems = relatedItems;
         this.updatedAt = now;

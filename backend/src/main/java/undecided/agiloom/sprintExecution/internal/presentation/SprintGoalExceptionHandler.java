@@ -3,6 +3,7 @@ package undecided.agiloom.sprintExecution.internal.presentation;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -36,6 +37,13 @@ public class SprintGoalExceptionHandler {
 
   @ExceptionHandler(IllegalStateException.class)
   public ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
+    return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+  }
+
+  /** 同時更新（楽観ロックの失敗）は 409 とする（UC-SP-005）。 */
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  public ResponseEntity<ProblemDetail> handleOptimisticLockingFailure(
+      OptimisticLockingFailureException ex) {
     return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
   }
 
