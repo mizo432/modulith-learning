@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** ステークホルダー APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
-@RestControllerAdvice(assignableTypes = StakeholderCommandController.class)
+@RestControllerAdvice(
+    assignableTypes = {StakeholderCommandController.class, StakeholderQueryController.class})
 public class StakeholderExceptionHandler {
 
   @ExceptionHandler(IllegalArgumentException.class)
