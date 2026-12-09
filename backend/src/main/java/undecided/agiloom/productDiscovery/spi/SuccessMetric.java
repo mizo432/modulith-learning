@@ -96,4 +96,35 @@ public class SuccessMetric {
   /** 最終更新日時。 */
   @Column(name = "updated_at", nullable = false)
   protected LocalDateTime updatedAt;
+
+  /**
+   * 成功指標の所属 Product Goal 以外の項目を更新します（UC-DIS-021）。所属 Product Goal と登録日時は変更しません。入力の検証は呼び出し側で行います。
+   *
+   * @param name 指標名
+   * @param definition 指標の定義
+   * @param unit 単位
+   * @param baseline 基準値
+   * @param targetValue 目標値
+   * @param dataSource データ元
+   * @param updateFrequency 更新頻度（カテゴリーコード）
+   * @param updatedAt 更新日時
+   */
+  public void update(
+      String name,
+      String definition,
+      @Nullable String unit,
+      @Nullable BigDecimal baseline,
+      @Nullable BigDecimal targetValue,
+      @Nullable String dataSource,
+      @Nullable String updateFrequency,
+      LocalDateTime updatedAt) {
+    this.name = name;
+    this.definition = definition;
+    this.unit = unit;
+    this.baseline = baseline;
+    this.targetValue = targetValue;
+    this.dataSource = dataSource;
+    this.updateFrequency = updateFrequency;
+    this.updatedAt = updatedAt;
+  }
 }
