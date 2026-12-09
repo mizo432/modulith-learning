@@ -4,10 +4,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import static com.github.mizo432.shared.common.precondition.ObjectPrecondition.checkNotNull;
 
 import java.time.LocalDateTime;
@@ -29,7 +28,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * インスタンスを作成します。{@code @Builder}は既存のコードとの互換性のために維持されています。
  */
 @Entity
-@Table(name = "impediments")
+@Table(schema = "undecided_ag", name = "impediments")
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -38,7 +37,19 @@ public class Impediment {
   @SuppressWarnings("NullAway")
   protected Impediment() {}
 
-  /** 障害事項の一意な識別子。 */
+  /** タイトル（title）の最大文字数。 */
+  public static final int TITLE_MAX_LENGTH = 200;
+
+  /** 阻害要因（description）の最大文字数（UC-SP-009 制約2「阻害要因は1000文字以内」）。 */
+  public static final int DESCRIPTION_MAX_LENGTH = 1000;
+
+  /** 影響（impact）の最大文字数。 */
+  public static final int IMPACT_MAX_LENGTH = 1000;
+
+  /** 状態（status）コード値の最大文字数。 */
+  public static final int STATUS_MAX_LENGTH = 20;
+
+  /** 障害事項の一意な識別子（Snowflake ID、アプリ側で採番）。 */
   @Id
   protected SnowflakeId id;
 
@@ -47,15 +58,15 @@ public class Impediment {
   protected SnowflakeId sprintId;
 
   /** 障害事項のタイトル。簡潔に問題を表現します。 */
-  @Column(nullable = false, length = 200)
+  @Column(nullable = false, length = TITLE_MAX_LENGTH)
   protected String title;
 
-  /** 障害事項の詳細な説明。問題の内容や背景を記述します。 */
-  @Column(nullable = false, length = 2000)
+  /** 障害事項の詳細な説明（阻害要因）。問題の内容や背景を記述します。 */
+  @Column(nullable = false, length = DESCRIPTION_MAX_LENGTH)
   protected String description;
 
   /** 障害事項が与える影響。開発進捗やビジネスへの影響を記述します。 */
-  @Column(length = 1000)
+  @Column(length = IMPACT_MAX_LENGTH)
   protected @Nullable String impact;
 
   /** 障害事項の担当者のID。nullの場合は未割り当てです。 */
@@ -64,9 +75,14 @@ public class Impediment {
 
   /** 障害事項の状態（NEW, IN_PROGRESS, RESOLVEDなど）。 */
   @Enumerated(EnumType.STRING)
-  @Column(nullable = false, length = 20)
+  @Column(nullable = false, length = STATUS_MAX_LENGTH)
   @Builder.Default
   protected ImpedimentStatus status = ImpedimentStatus.NEW;
+
+  /** 楽観ロック用のバージョン。新規作成時は null（保存時に 0 が設定される）。 */
+  @Version
+  @Column(nullable = false)
+  protected @Nullable Long version;
 
   /** 障害事項が解決された日時。nullの場合は未解決です。 */
   @Column(name = "resolved_at")
