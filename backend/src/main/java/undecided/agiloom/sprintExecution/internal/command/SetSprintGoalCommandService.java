@@ -4,7 +4,6 @@ import jakarta.persistence.EntityNotFoundException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,18 +57,8 @@ public class SetSprintGoalCommandService {
     if (sprintId == null) {
       throw new IllegalArgumentException("Sprint Goal sprintId must not be null");
     }
-    String goalDescription = command.getGoalDescription();
-    if (goalDescription == null || goalDescription.isBlank()) {
-      throw new IllegalArgumentException("Sprint Goal goalDescription must not be empty");
-    }
-    checkMaxLength(goalDescription, SprintGoal.GOAL_DESCRIPTION_MAX_LENGTH, "goalDescription");
-    String relatedItems = command.getRelatedItems();
-    if (relatedItems != null) {
-      if (relatedItems.isBlank()) {
-        throw new IllegalArgumentException("Sprint Goal relatedItems must not be blank");
-      }
-      checkMaxLength(relatedItems, SprintGoal.RELATED_ITEMS_MAX_LENGTH, "relatedItems");
-    }
+    String goalDescription = SprintGoalInputs.checkGoalDescription(command.getGoalDescription());
+    String relatedItems = SprintGoalInputs.checkRelatedItems(command.getRelatedItems());
 
     sprintRepository
         .findById(sprintId)
@@ -100,12 +89,5 @@ public class SetSprintGoalCommandService {
             saved.getRelatedItems(),
             now));
     return saved.getId();
-  }
-
-  private static void checkMaxLength(@Nullable String value, int maxLength, String name) {
-    if (value != null && value.length() > maxLength) {
-      throw new IllegalArgumentException(
-          "Sprint Goal " + name + " must be at most " + maxLength + " characters");
-    }
   }
 }
