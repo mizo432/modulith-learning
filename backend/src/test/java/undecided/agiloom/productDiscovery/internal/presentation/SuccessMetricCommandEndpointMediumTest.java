@@ -2,6 +2,7 @@ package undecided.agiloom.productDiscovery.internal.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,7 +36,10 @@ import undecided.agiloom.productDiscovery.internal.command.CreateProductVisionCo
 import undecided.agiloom.productDiscovery.spi.SuccessMetric;
 import undecided.supporting.snowflake.SnowflakeId;
 
-/** 成功指標登録 API（POST /api/v1/success-metrics、UC-DIS-020、#855）の統合テストです。 */
+/**
+ * 成功指標登録 API（POST /api/v1/success-metrics、UC-DIS-020、#855）と更新 API（PUT
+ * /api/v1/success-metrics/{id}、UC-DIS-021、#856）の統合テストです。
+ */
 @Tag("medium")
 @SpringBootTest(classes = ModulithDemoApplication.class)
 @ActiveProfiles("test")
@@ -235,5 +239,131 @@ class SuccessMetricCommandEndpointMediumTest {
     assertThat(result.getResponse().getStatus()).isEqualTo(404);
     assertThat(result.getResponse().getContentType()).isEqualTo("application/problem+json");
     assertThat(successMetricRepository.count()).isZero();
+  }
+
+  private String registerSuccessMetric() throws Exception {
+    MvcResult result = postSuccessMetric(validBody());
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    return objectMapper.readTree(result.getResponse().getContentAsByteArray()).get("id").asText();
+  }
+
+  private Map<String, Object> validUpdateBody() {
+    Map<String, Object> body = new HashMap<>();
+    body.put("name", "月次アクティブユーザー数");
+    body.put("definition", "1か月に1回以上ログインしたユーザーの数");
+    body.put("unit", "名");
+    body.put("baseline", 150.25);
+    body.put("targetValue", 500);
+    body.put("dataSource", "認証ログ");
+    body.put("updateFrequency", "MONTHLY");
+    return body;
+  }
+
+  private MvcResult putSuccessMetric(String id, Map<String, Object> body) throws Exception {
+    return mockMvc
+        .perform(
+            put("/api/v1/success-metrics/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)))
+        .andReturn();
+  }
+
+  private void assertUpdateRejected(MvcResult result) {
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertThat(result.getResponse().getContentType()).isEqualTo("application/problem+json");
+    SuccessMetric stored = successMetricRepository.findAll().get(0);
+    assertThat(stored.getName()).isEqualTo("週次アクティブユーザー数");
+  }
+
+  @Test
+  @DisplayName("成功指標を更新したとき、200で更新内容が返り永続化される")
+  void shouldUpdateSuccessMetric() throws Exception {
+    String id = registerSuccessMetric();
+
+    MvcResult result = putSuccessMetric(id, validUpdateBody());
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    JsonNode json = objectMapper.readTree(result.getResponse().getContentAsByteArray());
+    assertThat(json.get("id").asText()).isEqualTo(id);
+    assertThat(json.get("productGoalId").asText()).isEqualTo(productGoalId.toString());
+    assertThat(json.get("name").asText()).isEqualTo("月次アクティブユーザー数");
+    assertThat(json.get("definition").asText()).isEqualTo("1か月に1回以上ログインしたユーザーの数");
+    assertThat(json.get("unit").asText()).isEqualTo("名");
+    assertThat(json.get("baseline").decimalValue()).isEqualByComparingTo("150.25");
+    assertThat(json.get("targetValue").decimalValue()).isEqualByComparingTo("500");
+    assertThat(json.get("dataSource").asText()).isEqualTo("認証ログ");
+    assertThat(json.get("updateFrequency").asText()).isEqualTo("MONTHLY");
+    SuccessMetric stored = successMetricRepository.findAll().get(0);
+    assertThat(stored.getName()).isEqualTo("月次アクティブユーザー数");
+    assertThat(stored.getBaseline()).isEqualByComparingTo("150.25");
+  }
+
+  @Test
+  @DisplayName("更新で指標名が空のとき、400がProblem Detailsで返り更新されない")
+  void shouldReturnBadRequestWhenUpdateNameIsBlank() throws Exception {
+    String id = registerSuccessMetric();
+    Map<String, Object> body = validUpdateBody();
+    body.put("name", "");
+
+    assertUpdateRejected(putSuccessMetric(id, body));
+  }
+
+  @Test
+  @DisplayName("更新で定義が未入力のとき、400がProblem Detailsで返り更新されない")
+  void shouldReturnBadRequestWhenUpdateDefinitionIsMissing() throws Exception {
+    String id = registerSuccessMetric();
+    Map<String, Object> body = validUpdateBody();
+    body.remove("definition");
+
+    assertUpdateRejected(putSuccessMetric(id, body));
+  }
+
+  @Test
+  @DisplayName("更新で指標名が100文字を超えるとき、400が返る")
+  void shouldReturnBadRequestWhenUpdateNameTooLong() throws Exception {
+    String id = registerSuccessMetric();
+    Map<String, Object> body = validUpdateBody();
+    body.put("name", "あ".repeat(101));
+
+    assertUpdateRejected(putSuccessMetric(id, body));
+  }
+
+  @Test
+  @DisplayName("更新で基準値が数値でないとき、400が返る")
+  void shouldReturnBadRequestWhenUpdateBaselineIsNotNumber() throws Exception {
+    String id = registerSuccessMetric();
+    Map<String, Object> body = validUpdateBody();
+    body.put("baseline", "百");
+
+    assertUpdateRejected(putSuccessMetric(id, body));
+  }
+
+  @Test
+  @DisplayName("更新で目標値の整数部が16桁を超えるとき、400が返る")
+  void shouldReturnBadRequestWhenUpdateTargetValueHasTooManyIntegerDigits() throws Exception {
+    String id = registerSuccessMetric();
+    Map<String, Object> body = validUpdateBody();
+    body.put("targetValue", new BigDecimal("10000000000000000"));
+
+    assertUpdateRejected(putSuccessMetric(id, body));
+  }
+
+  @Test
+  @DisplayName("更新で更新頻度がコード形式でないとき、400が返る")
+  void shouldReturnBadRequestWhenUpdateUpdateFrequencyIsNotCode() throws Exception {
+    String id = registerSuccessMetric();
+    Map<String, Object> body = validUpdateBody();
+    body.put("updateFrequency", "月次");
+
+    assertUpdateRejected(putSuccessMetric(id, body));
+  }
+
+  @Test
+  @DisplayName("存在しない成功指標を更新したとき、404がProblem Detailsで返る")
+  void shouldReturnNotFoundWhenSuccessMetricDoesNotExist() throws Exception {
+    MvcResult result = putSuccessMetric("999999", validUpdateBody());
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(404);
+    assertThat(result.getResponse().getContentType()).isEqualTo("application/problem+json");
   }
 }

@@ -29,9 +29,12 @@ import undecided.agiloom.productDiscovery.internal.command.CreateProductVisionCo
 import undecided.agiloom.productDiscovery.internal.command.CreateProductVisionCommandService;
 import undecided.agiloom.productDiscovery.internal.command.RegisterSuccessMetricCommand;
 import undecided.agiloom.productDiscovery.internal.command.RegisterSuccessMetricCommandService;
+import undecided.agiloom.productDiscovery.internal.command.UpdateSuccessMetricCommand;
+import undecided.agiloom.productDiscovery.internal.command.UpdateSuccessMetricCommandService;
 import undecided.agiloom.productDiscovery.internal.query.SuccessMetricQueryService;
 import undecided.agiloom.productDiscovery.spi.SuccessMetric;
 import undecided.agiloom.productDiscovery.spi.SuccessMetricRegistered;
+import undecided.agiloom.productDiscovery.spi.SuccessMetricUpdated;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("medium")
@@ -39,10 +42,11 @@ import undecided.supporting.snowflake.SnowflakeId;
 @ActiveProfiles("test")
 @Import({TestcontainersConfiguration.class, SuccessMetricMediumTest.RecordingConfiguration.class})
 @Transactional
-@DisplayName("成功指標登録の統合テスト")
+@DisplayName("成功指標登録・更新の統合テスト")
 class SuccessMetricMediumTest {
 
   static final List<SuccessMetricRegistered> RECORDED_EVENTS = new CopyOnWriteArrayList<>();
+  static final List<SuccessMetricUpdated> RECORDED_UPDATED_EVENTS = new CopyOnWriteArrayList<>();
 
   @TestConfiguration
   static class RecordingConfiguration {
@@ -57,11 +61,17 @@ class SuccessMetricMediumTest {
     void on(SuccessMetricRegistered event) {
       RECORDED_EVENTS.add(event);
     }
+
+    @EventListener
+    void on(SuccessMetricUpdated event) {
+      RECORDED_UPDATED_EVENTS.add(event);
+    }
   }
 
   @Autowired private CreateProductVisionCommandService createProductVisionCommandService;
   @Autowired private CreateProductGoalCommandService createProductGoalCommandService;
   @Autowired private RegisterSuccessMetricCommandService registerSuccessMetricCommandService;
+  @Autowired private UpdateSuccessMetricCommandService updateSuccessMetricCommandService;
   @Autowired private SuccessMetricQueryService successMetricQueryService;
   @Autowired private SuccessMetricRepository successMetricRepository;
   @Autowired private EntityManager entityManager;
@@ -72,6 +82,7 @@ class SuccessMetricMediumTest {
   void setUp() {
     successMetricRepository.deleteAll();
     RECORDED_EVENTS.clear();
+    RECORDED_UPDATED_EVENTS.clear();
     SnowflakeId visionId =
         createProductVisionCommandService.execute(
             CreateProductVisionCommand.builder()
@@ -153,5 +164,66 @@ class SuccessMetricMediumTest {
     assertThatThrownBy(() -> registerSuccessMetricCommandService.execute(command))
         .isInstanceOf(EntityNotFoundException.class);
     assertThat(successMetricRepository.count()).isZero();
+  }
+
+  private UpdateSuccessMetricCommand updateCommand(SnowflakeId id) {
+    return UpdateSuccessMetricCommand.builder()
+        .successMetricId(id)
+        .name("月次アクティブユーザー数")
+        .definition("1か月に1回以上ログインしたユーザーの数")
+        .baseline(new BigDecimal("150.25"))
+        .targetValue(new BigDecimal("500"))
+        .dataSource("認証ログ")
+        .updateFrequency("MONTHLY")
+        .build();
+  }
+
+  @Test
+  @DisplayName("成功指標を更新したとき、DBに反映され所属Product Goalと登録日時は変わらない")
+  void shouldPersistUpdatedSuccessMetric() {
+    SnowflakeId id = registerSuccessMetricCommandService.execute(command());
+    entityManager.flush();
+    entityManager.clear();
+    SuccessMetric before = successMetricQueryService.findById(id).orElseThrow();
+    entityManager.clear();
+
+    updateSuccessMetricCommandService.execute(updateCommand(id));
+    entityManager.flush();
+    entityManager.clear();
+
+    SuccessMetric found = successMetricQueryService.findById(id).orElseThrow();
+    assertThat(found.getProductGoalId()).isEqualTo(productGoalId);
+    assertThat(found.getName()).isEqualTo("月次アクティブユーザー数");
+    assertThat(found.getDefinition()).isEqualTo("1か月に1回以上ログインしたユーザーの数");
+    assertThat(found.getUnit()).isNull();
+    assertThat(found.getBaseline()).isEqualByComparingTo("150.25");
+    assertThat(found.getTargetValue()).isEqualByComparingTo("500");
+    assertThat(found.getDataSource()).isEqualTo("認証ログ");
+    assertThat(found.getUpdateFrequency()).isEqualTo("MONTHLY");
+    assertThat(found.getCreatedAt()).isEqualTo(before.getCreatedAt());
+    assertThat(found.getUpdatedAt()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("成功指標を更新したとき、SuccessMetricUpdatedイベントが発行される")
+  void shouldPublishSuccessMetricUpdatedEvent() {
+    SnowflakeId id = registerSuccessMetricCommandService.execute(command());
+
+    updateSuccessMetricCommandService.execute(updateCommand(id));
+
+    assertThat(RECORDED_UPDATED_EVENTS).hasSize(1);
+    assertThat(RECORDED_UPDATED_EVENTS.get(0).successMetricId()).isEqualTo(id);
+    assertThat(RECORDED_UPDATED_EVENTS.get(0).productGoalId()).isEqualTo(productGoalId);
+    assertThat(RECORDED_UPDATED_EVENTS.get(0).name()).isEqualTo("月次アクティブユーザー数");
+    assertThat(RECORDED_UPDATED_EVENTS.get(0).occurredAt()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("存在しない成功指標を更新したとき、EntityNotFoundExceptionとなりイベントは発行されない")
+  void shouldThrowWhenSuccessMetricNotFound() {
+    assertThatThrownBy(
+            () -> updateSuccessMetricCommandService.execute(updateCommand(SnowflakeId.of(999_999L))))
+        .isInstanceOf(EntityNotFoundException.class);
+    assertThat(RECORDED_UPDATED_EVENTS).isEmpty();
   }
 }
