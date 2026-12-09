@@ -6,25 +6,31 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import undecided.agiloom.sprintExecution.internal.command.RegisterImpedimentCommand;
 import undecided.agiloom.sprintExecution.internal.command.RegisterImpedimentCommandService;
+import undecided.agiloom.sprintExecution.internal.command.UpdateImpedimentCommand;
+import undecided.agiloom.sprintExecution.internal.command.UpdateImpedimentCommandService;
 import undecided.agiloom.sprintExecution.internal.query.ImpedimentQueryService;
 import undecided.agiloom.sprintExecution.spi.Impediment;
 import undecided.supporting.snowflake.SnowflakeId;
 
-/** 障害のコマンド系API（UC-SP-009 障害を登録する）。 */
+/** 障害のコマンド系API（UC-SP-009 障害を登録する、UC-SP-010 障害を更新する）。 */
 @RestController
 public class ImpedimentCommandController {
 
   private final RegisterImpedimentCommandService registerImpedimentCommandService;
+  private final UpdateImpedimentCommandService updateImpedimentCommandService;
   private final ImpedimentQueryService impedimentQueryService;
 
   public ImpedimentCommandController(
       RegisterImpedimentCommandService registerImpedimentCommandService,
+      UpdateImpedimentCommandService updateImpedimentCommandService,
       ImpedimentQueryService impedimentQueryService) {
     this.registerImpedimentCommandService = registerImpedimentCommandService;
+    this.updateImpedimentCommandService = updateImpedimentCommandService;
     this.impedimentQueryService = impedimentQueryService;
   }
 
@@ -45,6 +51,27 @@ public class ImpedimentCommandController {
             .build();
 
     SnowflakeId id = registerImpedimentCommandService.execute(command);
+    Impediment impediment = impedimentQueryService.findById(id).orElseThrow();
+    return ResponseEntity.ok(toResponse(impediment));
+  }
+
+  /** 障害の解消状況・担当を全項目更新する（担当を省略すると未割り当てにする）。 */
+  @PutMapping("/api/v1/sprints/{sprintId}/impediments/{impedimentId}")
+  public ResponseEntity<ImpedimentResponse> updateImpediment(
+      @PathVariable String sprintId,
+      @PathVariable String impedimentId,
+      @Valid @RequestBody UpdateImpedimentRequest request) {
+    String assigneeId = request.getAssigneeId();
+    UpdateImpedimentCommand command =
+        UpdateImpedimentCommand.builder()
+            .sprintId(idOf(sprintId))
+            .impedimentId(idOf(impedimentId))
+            .status(request.getStatus())
+            .assigneeId(assigneeId == null ? null : idOf(assigneeId))
+            .actorEmployeeId(idOf(Objects.requireNonNull(request.getActorEmployeeId())))
+            .build();
+
+    SnowflakeId id = updateImpedimentCommandService.execute(command);
     Impediment impediment = impedimentQueryService.findById(id).orElseThrow();
     return ResponseEntity.ok(toResponse(impediment));
   }
