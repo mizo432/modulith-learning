@@ -14,7 +14,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** 障害APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
-@RestControllerAdvice(assignableTypes = ImpedimentCommandController.class)
+@RestControllerAdvice(
+    assignableTypes = {ImpedimentCommandController.class, ImpedimentQueryController.class})
 public class ImpedimentExceptionHandler {
 
   @ExceptionHandler(MethodArgumentNotValidException.class)

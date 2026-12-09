@@ -12,4 +12,7 @@ public interface ImpedimentRepository extends CrudRepository<Impediment, Snowfla
     List<Impediment> findBySprintId(SnowflakeId sprintId);
 
     List<Impediment> findBySprintIdAndStatus(SnowflakeId sprintId, ImpedimentStatus status);
+
+    /** スプリントの未削除の障害を登録日時・IDの昇順で返す（UC-SP-011）。 */
+    List<Impediment> findBySprintIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(SnowflakeId sprintId);
 }
