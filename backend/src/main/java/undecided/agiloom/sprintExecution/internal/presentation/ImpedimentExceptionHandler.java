@@ -3,6 +3,7 @@ package undecided.agiloom.sprintExecution.internal.presentation;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -39,6 +40,19 @@ public class ImpedimentExceptionHandler {
   @ExceptionHandler(EntityNotFoundException.class)
   public ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
+  }
+
+  /** 状態遷移の不整合（解消済みの更新、許可されない遷移）は 409 とする（UC-SP-010）。 */
+  @ExceptionHandler(IllegalStateException.class)
+  public ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
+    return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+  }
+
+  /** 同時更新（楽観ロックの失敗）は 409 とする。 */
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  public ResponseEntity<ProblemDetail> handleOptimisticLockingFailure(
+      OptimisticLockingFailureException ex) {
+    return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
   }
 
   private static ResponseEntity<ProblemDetail> problem(

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -24,6 +25,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.agiloom.sprintExecution.internal.command.RegisterImpedimentCommand;
 import undecided.agiloom.sprintExecution.internal.command.RegisterImpedimentCommandService;
+import undecided.agiloom.sprintExecution.internal.command.UpdateImpedimentCommand;
+import undecided.agiloom.sprintExecution.internal.command.UpdateImpedimentCommandService;
 import undecided.agiloom.sprintExecution.internal.query.ImpedimentQueryService;
 import undecided.agiloom.sprintExecution.spi.Impediment;
 import undecided.agiloom.sprintExecution.spi.ImpedimentStatus;
@@ -31,7 +34,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("ImpedimentCommandControllerのテスト（UC-SP-009 障害を登録する）")
+@DisplayName("ImpedimentCommandControllerのテスト（UC-SP-009 障害を登録する、UC-SP-010 障害を更新する）")
 class ImpedimentCommandControllerTest {
 
   private static final String VALID_BODY =
@@ -40,7 +43,13 @@ class ImpedimentCommandControllerTest {
       "impact":"全テストが実行できない","assigneeId":"8001","actorEmployeeId":"8002"}
       """;
 
+  private static final String VALID_UPDATE_BODY =
+      """
+      {"status":"IN_PROGRESS","assigneeId":"8003","actorEmployeeId":"8002"}
+      """;
+
   @Mock private RegisterImpedimentCommandService registerImpedimentCommandService;
+  @Mock private UpdateImpedimentCommandService updateImpedimentCommandService;
   @Mock private ImpedimentQueryService impedimentQueryService;
 
   private MockMvc mockMvc;
@@ -48,7 +57,10 @@ class ImpedimentCommandControllerTest {
   @BeforeEach
   void setUp() {
     ImpedimentCommandController controller =
-        new ImpedimentCommandController(registerImpedimentCommandService, impedimentQueryService);
+        new ImpedimentCommandController(
+            registerImpedimentCommandService,
+            updateImpedimentCommandService,
+            impedimentQueryService);
     mockMvc =
         MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(new ImpedimentExceptionHandler())
@@ -59,6 +71,16 @@ class ImpedimentCommandControllerTest {
     return mockMvc
         .perform(
             MockMvcRequestBuilders.post("/api/v1/sprints/" + sprintId + "/impediments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private MvcResult put(String sprintId, String impedimentId, String body) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.put(
+                    "/api/v1/sprints/" + sprintId + "/impediments/" + impedimentId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
         .andReturn();
@@ -217,5 +239,106 @@ class ImpedimentCommandControllerTest {
 
     assertProblem(result, 404);
     assertThat(result.getResponse().getContentAsString()).contains("Sprint not found: 1001");
+  }
+
+  // ---- UC-SP-010 障害を更新する ----
+
+  @Test
+  @DisplayName("障害を更新したとき、200で更新後の障害を返し、パスと本文の内容でコマンドを実行する")
+  void shouldUpdateImpediment() throws Exception {
+    SnowflakeId id = SnowflakeId.of(5001L);
+    when(updateImpedimentCommandService.execute(any())).thenReturn(id);
+    Impediment updated = impediment(id, SnowflakeId.of(8003L));
+    updated.changeResolution(
+        ImpedimentStatus.IN_PROGRESS, SnowflakeId.of(8003L), LocalDateTime.of(2026, 12, 9, 11, 0));
+    when(impedimentQueryService.findById(id)).thenReturn(Optional.of(updated));
+
+    MvcResult result = put("1001", "5001", VALID_UPDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(result.getResponse().getContentAsString())
+        .contains("\"id\":\"5001\"")
+        .contains("\"assigneeId\":\"8003\"")
+        .contains("\"status\":\"IN_PROGRESS\"");
+    ArgumentCaptor<UpdateImpedimentCommand> captor =
+        ArgumentCaptor.forClass(UpdateImpedimentCommand.class);
+    verify(updateImpedimentCommandService).execute(captor.capture());
+    UpdateImpedimentCommand command = captor.getValue();
+    assertThat(command.getSprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(command.getImpedimentId()).isEqualTo(id);
+    assertThat(command.getStatus()).isEqualTo(ImpedimentStatus.IN_PROGRESS);
+    assertThat(command.getAssigneeId()).isEqualTo(SnowflakeId.of(8003L));
+    assertThat(command.getActorEmployeeId()).isEqualTo(SnowflakeId.of(8002L));
+  }
+
+  @Test
+  @DisplayName("更新で担当を省略したとき、担当者なしのコマンドとなる")
+  void shouldUpdateWithoutAssignee() throws Exception {
+    SnowflakeId id = SnowflakeId.of(5001L);
+    when(updateImpedimentCommandService.execute(any())).thenReturn(id);
+    when(impedimentQueryService.findById(id)).thenReturn(Optional.of(impediment(id, null)));
+
+    MvcResult result = put("1001", "5001", "{\"status\":\"NEW\",\"actorEmployeeId\":\"8002\"}");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    ArgumentCaptor<UpdateImpedimentCommand> captor =
+        ArgumentCaptor.forClass(UpdateImpedimentCommand.class);
+    verify(updateImpedimentCommandService).execute(captor.capture());
+    assertThat(captor.getValue().getAssigneeId()).isNull();
+  }
+
+  @Test
+  @DisplayName("更新で解消状況・操作者が未入力、または解消状況が不正な値のとき、400となりコマンドは実行されない")
+  void shouldReturnBadRequestWhenUpdateInvalid() throws Exception {
+    assertProblem(put("1001", "5001", "{\"actorEmployeeId\":\"8002\"}"), 400);
+    assertProblem(put("1001", "5001", "{\"status\":\"NEW\"}"), 400);
+    assertProblem(put("1001", "5001", "{\"status\":\"DONE\",\"actorEmployeeId\":\"8002\"}"), 400);
+    assertProblem(put("1001", "5001", "{"), 400);
+    verifyNoInteractions(updateImpedimentCommandService);
+  }
+
+  @Test
+  @DisplayName("更新でIDが数値でないとき、400となりコマンドは実行されない")
+  void shouldReturnBadRequestWhenUpdateIdInvalid() throws Exception {
+    assertProblem(put("abc", "5001", VALID_UPDATE_BODY), 400);
+    assertProblem(put("1001", "abc", VALID_UPDATE_BODY), 400);
+    assertProblem(
+        put("1001", "5001", "{\"status\":\"NEW\",\"assigneeId\":\"x\",\"actorEmployeeId\":\"8002\"}"),
+        400);
+    verifyNoInteractions(updateImpedimentCommandService);
+  }
+
+  @Test
+  @DisplayName("更新対象の障害が存在しないとき、404のProblem Detailsを返す")
+  void shouldReturnNotFoundOnUpdate() throws Exception {
+    when(updateImpedimentCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Impediment not found: 5001"));
+
+    MvcResult result = put("1001", "5001", VALID_UPDATE_BODY);
+
+    assertProblem(result, 404);
+    assertThat(result.getResponse().getContentAsString()).contains("Impediment not found: 5001");
+  }
+
+  @Test
+  @DisplayName("状態遷移が不整合のとき、409のProblem Detailsを返す")
+  void shouldReturnConflictOnIllegalTransition() throws Exception {
+    when(updateImpedimentCommandService.execute(any()))
+        .thenThrow(new IllegalStateException("Impediment cannot change status from NEW to RESOLVED"));
+
+    MvcResult result = put("1001", "5001", VALID_UPDATE_BODY);
+
+    assertProblem(result, 409);
+    assertThat(result.getResponse().getContentAsString())
+        .contains("Impediment cannot change status from NEW to RESOLVED");
+  }
+
+  @Test
+  @DisplayName("同時更新で楽観ロックに失敗したとき、409のProblem Detailsを返す")
+  void shouldReturnConflictOnOptimisticLockFailure() throws Exception {
+    when(updateImpedimentCommandService.execute(any()))
+        .thenThrow(new OptimisticLockingFailureException("conflict"));
+
+    assertProblem(put("1001", "5001", VALID_UPDATE_BODY), 409);
   }
 }

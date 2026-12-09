@@ -160,6 +160,37 @@ public class Impediment {
         this.updatedAt = now;
     }
 
+    /**
+     * 解消状況（状態）と担当を更新します（UC-SP-010）。
+     *
+     * <p>状態を変えない（担当のみ変更）、NEW → IN_PROGRESS、IN_PROGRESS → RESOLVED の遷移のみ許可します。
+     * 解消済み（RESOLVED）の障害は更新できません。担当に null を指定すると未割り当てにします。
+     *
+     * @param status 更新後の状態
+     * @param assigneeId 更新後の担当者ID（未割り当ての場合は null）
+     * @param now 更新日時
+     * @throws IllegalStateException 許可されない状態遷移、または解消済みの障害を更新しようとした場合
+     */
+    public void changeResolution(
+            @NonNull ImpedimentStatus status, @Nullable SnowflakeId assigneeId, @NonNull LocalDateTime now) {
+        checkNotNull(status, () -> new IllegalArgumentException("status must not be null"));
+        if (this.status == ImpedimentStatus.RESOLVED) {
+            throw new IllegalStateException("Resolved impediment cannot be updated: " + this.id.value());
+        }
+        if (status != this.status) {
+            if (status == ImpedimentStatus.IN_PROGRESS) {
+                startWorkingOn(now);
+            } else if (status == ImpedimentStatus.RESOLVED) {
+                resolve(now);
+            } else {
+                throw new IllegalStateException(
+                        "Impediment cannot change status from " + this.status + " to " + status);
+            }
+        }
+        this.assigneeId = assigneeId;
+        this.updatedAt = now;
+    }
+
     public void update(@NonNull String title, @NonNull String description, @Nullable String impact, @Nullable SnowflakeId assigneeId, @NonNull LocalDateTime now) {
         checkNotNull(title, () -> new IllegalArgumentException("title must not be null"));
         checkNotNull(description, () -> new IllegalArgumentException("description must not be null"));
