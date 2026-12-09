@@ -1,0 +1,66 @@
+package undecided.agiloom.sprintExecution.internal.presentation;
+
+import jakarta.persistence.EntityNotFoundException;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/** Sprint Board APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+@RestControllerAdvice(assignableTypes = SprintBoardCommandController.class)
+public class SprintBoardExceptionHandler {
+
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  public ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
+    String detail =
+        ex.getBindingResult().getFieldErrors().stream()
+            .map(error -> error.getField() + ": " + error.getDefaultMessage())
+            .collect(Collectors.joining(", "));
+    return problem(HttpStatus.BAD_REQUEST, "Bad Request", detail);
+  }
+
+  /** 定義されていない状態値など、本文を読み取れない場合は 400 とする。 */
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<ProblemDetail> handleNotReadable(HttpMessageNotReadableException ex) {
+    return problem(HttpStatus.BAD_REQUEST, "Bad Request", "Malformed request body");
+  }
+
+  @ExceptionHandler(IllegalArgumentException.class)
+  public ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
+    return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
+  }
+
+  @ExceptionHandler(EntityNotFoundException.class)
+  public ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
+    return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
+  }
+
+  /** 無効な状態遷移・担当者未設定での作業開始は 409 とする（UC-SP-008 代替フロー 3a）。 */
+  @ExceptionHandler(IllegalStateException.class)
+  public ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
+    return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+  }
+
+  /** 同時更新（楽観ロックの失敗）は 409 とする。 */
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  public ResponseEntity<ProblemDetail> handleOptimisticLockingFailure(
+      OptimisticLockingFailureException ex) {
+    return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+  }
+
+  private static ResponseEntity<ProblemDetail> problem(
+      HttpStatus status, String title, @Nullable String detail) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setTitle(title);
+    return ResponseEntity.status(status)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
+}
