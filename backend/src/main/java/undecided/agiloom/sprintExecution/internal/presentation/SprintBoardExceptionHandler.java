@@ -14,7 +14,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** Sprint Board APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
-@RestControllerAdvice(assignableTypes = SprintBoardCommandController.class)
+@RestControllerAdvice(
+    assignableTypes = {SprintBoardCommandController.class, SprintBacklogItemQueryController.class})
 public class SprintBoardExceptionHandler {
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
