@@ -25,15 +25,25 @@ final class CommandPreconditions {
   }
 
   /**
+   * 長さ上限のない必須のテキスト項目（TEXT）を検証して返します。空白のみは未入力として扱います。
+   *
+   * @throws IllegalArgumentException 未入力・空白のみの場合
+   */
+  static String checkRequiredText(@Nullable String value, String fieldName) {
+    String normalized = blankToNull(value);
+    if (normalized == null) {
+      throw new IllegalArgumentException(fieldName + " must not be blank");
+    }
+    return normalized;
+  }
+
+  /**
    * 必須のテキスト項目を検証して返します。空白のみは未入力として扱います。
    *
    * @throws IllegalArgumentException 未入力・空白のみ、または最大文字数を超える場合
    */
   static String checkRequiredText(@Nullable String value, int maxLength, String fieldName) {
-    String normalized = blankToNull(value);
-    if (normalized == null) {
-      throw new IllegalArgumentException(fieldName + " must not be blank");
-    }
+    String normalized = checkRequiredText(value, fieldName);
     checkMaxLength(normalized, maxLength, fieldName);
     return normalized;
   }
