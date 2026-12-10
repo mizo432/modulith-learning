@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -13,6 +14,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -57,8 +59,8 @@ public class Notification {
   @Column(nullable = false, length = TITLE_MAX_LENGTH)
   protected String title;
 
-  /** 通知の詳細な内容。 */
-  @Column(nullable = false, length = CONTENT_MAX_LENGTH)
+  /** 通知の詳細な内容。列は物理モデルどおり TEXT とし、最大文字数は {@link #CONTENT_MAX_LENGTH} で検証する。 */
+  @Column(nullable = false, columnDefinition = "TEXT")
   protected String content;
 
   /** 通知の種類（TASK_ASSIGNED, SPRINT_STARTED, DEADLINE_APPROACHINGなど）。 */
@@ -71,6 +73,11 @@ public class Notification {
   @Builder.Default
   protected Boolean isRead = false;
 
+  /** 楽観ロック用のバージョン。新規作成時は null（保存時に 0 が設定される）。 */
+  @Version
+  @Column(nullable = false)
+  protected @Nullable Long version;
+
   /** 通知が作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
   protected LocalDateTime createdAt;
@@ -81,7 +88,7 @@ public class Notification {
 
   /** 通知が論理削除された日時。nullの場合は未削除です。 */
   @Column(name = "deleted_at")
-  protected LocalDateTime deletedAt;
+  protected @Nullable LocalDateTime deletedAt;
 
     /**
      * 通知を新規作成します。
@@ -108,7 +115,7 @@ public class Notification {
             Boolean isRead,
             @NonNull LocalDateTime createdAt,
             @NonNull LocalDateTime updatedAt,
-            LocalDateTime deletedAt) {
+            @Nullable LocalDateTime deletedAt) {
         return Notification.builder()
                 .id(id)
                 .recipientId(recipientId)
