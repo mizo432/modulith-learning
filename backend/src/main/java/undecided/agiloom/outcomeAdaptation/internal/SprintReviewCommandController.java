@@ -10,17 +10,20 @@ import org.springframework.web.bind.annotation.RestController;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
 import undecided.supporting.snowflake.SnowflakeId;
 
-/** Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する）。 */
+/** Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する）。 */
 @RestController
 class SprintReviewCommandController {
 
   private final StartSprintReviewCommandService startSprintReviewCommandService;
+  private final PrepareSprintReviewCommandService prepareSprintReviewCommandService;
   private final SprintReviewQueryService sprintReviewQueryService;
 
   SprintReviewCommandController(
       StartSprintReviewCommandService startSprintReviewCommandService,
+      PrepareSprintReviewCommandService prepareSprintReviewCommandService,
       SprintReviewQueryService sprintReviewQueryService) {
     this.startSprintReviewCommandService = startSprintReviewCommandService;
+    this.prepareSprintReviewCommandService = prepareSprintReviewCommandService;
     this.sprintReviewQueryService = sprintReviewQueryService;
   }
 
@@ -28,17 +31,48 @@ class SprintReviewCommandController {
   @PostMapping("/api/v1/sprints/{sprintId}/sprint-review")
   public ResponseEntity<SprintReviewResponse> startSprintReview(
       @PathVariable String sprintId, @Valid @RequestBody StartSprintReviewRequest request) {
-    // String→SnowflakeId の変換器は登録されていないため、文字列で受けて変換する（数値でなければ 400）
     StartSprintReviewCommand command =
         new StartSprintReviewCommand(
-            idOf(sprintId), idOf(Objects.requireNonNull(request.getActorEmployeeId())));
+            RequestIds.of(sprintId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())));
 
     SnowflakeId id = startSprintReviewCommandService.execute(command);
-    SprintReview review = sprintReviewQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(SprintReviewResponse.from(review));
+    return responseOf(id);
   }
 
-  private static SnowflakeId idOf(String value) {
-    return SnowflakeId.of(Long.parseLong(value));
+  /** 対象 Sprint の Sprint Review を準備する（成果・デモ対象・未完了の理由を記録して準備完了にする）。 */
+  @PostMapping("/api/v1/sprints/{sprintId}/sprint-review/preparation")
+  public ResponseEntity<SprintReviewResponse> prepareSprintReview(
+      @PathVariable String sprintId, @Valid @RequestBody PrepareSprintReviewRequest request) {
+    PrepareSprintReviewCommand command =
+        new PrepareSprintReviewCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())),
+            request.getSummary(),
+            Objects.requireNonNull(request.getDemoTargets()).stream()
+                .map(
+                    demo ->
+                        new PrepareSprintReviewCommand.DemoTarget(
+                            Objects.requireNonNull(demo.getIncrementName()),
+                            demo.getDescription(),
+                            RequestIds.of(Objects.requireNonNull(demo.getSprintBacklogItemId()))))
+                .toList(),
+            Objects.requireNonNull(request.getIncompleteItems()).stream()
+                .map(
+                    item ->
+                        new PrepareSprintReviewCommand.IncompleteItem(
+                            RequestIds.of(Objects.requireNonNull(item.getSprintBacklogItemId())),
+                            Objects.requireNonNull(item.getReason())))
+                .toList(),
+            // 省略はデモ対象なしを確認していないものとして扱う（代替フロー5a）
+            Boolean.TRUE.equals(request.getProceedWithoutDemo()));
+
+    SnowflakeId id = prepareSprintReviewCommandService.execute(command);
+    return responseOf(id);
+  }
+
+  private ResponseEntity<SprintReviewResponse> responseOf(SnowflakeId id) {
+    SprintReview review = sprintReviewQueryService.findById(id).orElseThrow();
+    return ResponseEntity.ok(SprintReviewResponse.from(review));
   }
 }

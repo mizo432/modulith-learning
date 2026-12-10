@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +22,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
+import undecided.agiloom.outcomeAdaptation.spi.SprintReviewDemoTarget;
+import undecided.agiloom.outcomeAdaptation.spi.SprintReviewIncompleteItem;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
@@ -72,6 +76,41 @@ class SprintReviewQueryControllerTest {
         .contains("\"sprintId\":\"1001\"")
         .contains("\"status\":\"PREPARING\"")
         .contains("\"reviewDate\":\"2026-12-10\"");
+  }
+
+  @Test
+  @DisplayName("準備済みのとき、200で準備内容（成果・デモ対象・未完了Storyとその理由）を返す（UC-SR-002 4a）")
+  void shouldReturnPreparation() throws Exception {
+    SprintReview review =
+        SprintReview.start(
+            SnowflakeId.of(7001L),
+            SPRINT_ID,
+            LocalDate.of(2026, 12, 10),
+            LocalDateTime.of(2026, 12, 10, 9, 30));
+    review.prepare(
+        "検索機能を完成させた",
+        List.of(
+            SprintReviewDemoTarget.create(
+                SnowflakeId.of(9001L), "検索機能", "全文検索のデモ", SnowflakeId.of(3001L))),
+        List.of(
+            SprintReviewIncompleteItem.create(
+                SnowflakeId.of(9002L), SnowflakeId.of(3002L), "外部APIの仕様確定待ち")),
+        LocalDateTime.of(2026, 12, 11, 15, 0));
+    when(sprintReviewQueryService.findBySprintId(SPRINT_ID)).thenReturn(Optional.of(review));
+
+    MvcResult result = get("1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.status")).isEqualTo("PREPARED");
+    assertThat(JsonPath.<String>read(json, "$.summary")).isEqualTo("検索機能を完成させた");
+    assertThat(JsonPath.<String>read(json, "$.demoTargets[0].incrementName")).isEqualTo("検索機能");
+    assertThat(JsonPath.<String>read(json, "$.demoTargets[0].sprintBacklogItemId"))
+        .isEqualTo("3001");
+    assertThat(JsonPath.<String>read(json, "$.incompleteItems[0].sprintBacklogItemId"))
+        .isEqualTo("3002");
+    assertThat(JsonPath.<String>read(json, "$.incompleteItems[0].reason"))
+        .isEqualTo("外部APIの仕様確定待ち");
   }
 
   @Test

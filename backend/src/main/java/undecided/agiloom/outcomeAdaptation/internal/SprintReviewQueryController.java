@@ -20,8 +20,7 @@ class SprintReviewQueryController {
   /** 対象 Sprint の Sprint Review を返す。未開始なら 404。 */
   @GetMapping("/api/v1/sprints/{sprintId}/sprint-review")
   public ResponseEntity<SprintReviewResponse> getSprintReview(@PathVariable String sprintId) {
-    // String→SnowflakeId の変換器は登録されていないため、文字列で受けて変換する（数値でなければ 400）
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(sprintId));
+    SnowflakeId id = RequestIds.of(sprintId);
     return sprintReviewQueryService
         .findBySprintId(id)
         .map(review -> ResponseEntity.ok(SprintReviewResponse.from(review)))

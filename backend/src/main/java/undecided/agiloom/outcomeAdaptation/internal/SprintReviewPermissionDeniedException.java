@@ -1,10 +1,12 @@
 package undecided.agiloom.outcomeAdaptation.internal;
 
 /**
- * Sprint Review を開始する権限がない場合にスローされる例外（UC-SR-001 制約3）。
+ * Sprint Review を操作する権限がない場合にスローされる例外。プレゼンテーション層で HTTP 403 に変換する。
  *
- * <p>Sprint Review を開始できるのは対象 Sprint のチームの PO または SM のみ。
- * それ以外の従業員が開始を試みた場合にスローし、プレゼンテーション層で HTTP 403 に変換する。
+ * <ul>
+ *   <li>開始（UC-SR-001 制約3）: 対象 Sprint のチームの PO または SM のみ
+ *   <li>準備（UC-SR-002、SR-02 制約1）: 対象 Sprint のチームの PO・SM・開発者（チームメンバー）のみ
+ * </ul>
  */
 class SprintReviewPermissionDeniedException extends RuntimeException {
 
