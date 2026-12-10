@@ -36,9 +36,9 @@
 | FK | DB 設計: recipient_id → team_members.id、product_id → products.id | FK は張らず ID 参照にする | products は productDiscovery、チームメンバーは別モジュールの管理対象。AGENTS.md「FK 制約もモジュール内に閉じる」 |
 | product_id の値 | UC: 入力項目に無い | 対象スプリントの productId を設定する | 2. 物理モデルで NOT NULL。スプリントが所属プロダクトを持つ |
 | タイトルの長さ | DB 設計: VARCHAR(200)。既存エンティティ: 200。EVT-SP-011: 最大 255 | 最大 200 文字（定数 `Notification.TITLE_MAX_LENGTH`） | 1. 項目辞書に定義が無いため物理モデル・既存実装の値。4. EVT 属性は長さの根拠にしない |
-| 内容の長さ | DB 設計: TEXT。既存エンティティ: 2000 | 最大 2000 文字（定数 `Notification.CONTENT_MAX_LENGTH`）、列は `VARCHAR(2000)` | 1. 項目辞書に定義が無いため既存実装の値を維持（EVT の 2000 とも一致するが根拠にはしない） |
+| 内容の長さ | DB 設計: TEXT。既存エンティティ: 2000 | 最大 2000 文字（定数 `Notification.CONTENT_MAX_LENGTH` でアプリ側が検証）、列は物理モデルどおり `TEXT` | 1. 項目辞書に定義が無いため長さは既存実装の値を維持（EVT の 2000 とも一致するが根拠にはしない）。2. 列の型はテーブル構造として物理モデルが正 |
 | 種別コードの長さ | DB 設計: VARCHAR(20)。既存エンティティ: 30 | 最大 20 文字（定数 `Notification.TYPE_MAX_LENGTH`） | 2. 物理モデルが正（最長の AWAITING_DECISION は 17 文字） |
-| タイトルの入力 | UC: 入力は通知先・通知内容・通知種類のみ。DB 設計: title NOT NULL | 画面入力にせず、システムが「【種別ラベル】作業内容」で生成し最大長で切り詰める | 3. 必須入力は UC が正（タイトルは入力項目でない）。2. 列は NOT NULL なので生成して埋める |
+| タイトルの入力 | UC: 入力は通知先・通知内容・通知種類のみ。DB 設計: title NOT NULL | 画面入力にせず、システムが「【種別ラベル】作業内容」で生成し最大長で切り詰める。作業内容が未設定・空白なら「【種別ラベル】Sprint Backlog項目 {ID}」 | 3. 必須入力は UC が正（タイトルは入力項目でない）。2. 列は NOT NULL なので生成して埋める |
 | 通知先・通知内容の必須 | UC 制約1: 必須。SCR-015 画面属性: 通知対象は任意 | 必須（未入力は 400） | 3. UC が明示。4. 画面仕様は根拠にしない |
 | 送信者 | EVT-SP-011: sender_id。DB 設計: 列なし | 列は追加せず、イベント（`NotificationSent.senderId`）にのみ載せる | 2. テーブル構造は物理モデルが正。履歴はイベント発行ログで担保（AGENTS.md） |
 | version 列 | DB 設計に無い | `version BIGINT NOT NULL DEFAULT 0` を追加 | AGENTS.md「排他制御は version 列による楽観ロックを前提」 |
@@ -64,7 +64,8 @@
 | 7 | `NotificationType` に日本語ラベル（メンション／担当変更／期限／判断待ち）を持たせ、タイトル生成に使う | ADR-003 |
 | 8 | 区分値が不正な文字列の場合は 400（HttpMessageNotReadableException） | 既存ハンドラ |
 | 9 | 日時は `Clock` 経由の `LocalDateTime.now(clock)` | 共通規約 |
-| 10 | 新規コントローラ `NotificationCommandController`、例外ハンドラ `NotificationExceptionHandler`（RFC 9457、400/404/409） | Dependency の構成に倣う |
+| 10 | 新規コントローラ `NotificationCommandController`、例外ハンドラ `NotificationExceptionHandler`（RFC 9457、400/404）。本 UC に 409 となるルール違反は無いため 409 の変換は持たない | Dependency の構成に倣う |
+| 11 | コントローラと参照サービスの Bean 名を `sprintNotificationCommandController` / `sprintNotificationQueryService` と明示する | 通知（NT）領域 `undecided.notification.internal` に同名クラスがあり、既定の Bean 名が衝突してアプリケーションコンテキストが起動しない（medium テストで確認） |
 
 ## Tidy First（refactor:、振る舞いを変えない）
 
