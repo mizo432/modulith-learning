@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -60,6 +61,11 @@ public class Dependency {
   /** 依存関係の詳細な説明。 */
   @Column(length = DESCRIPTION_MAX_LENGTH)
   protected @Nullable String description;
+
+  /** 楽観ロック用のバージョン。新規作成時は null（保存時に 0 が設定される）。 */
+  @Version
+  @Column(nullable = false)
+  protected @Nullable Long version;
 
   /** 依存関係が作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
