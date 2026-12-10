@@ -4,10 +4,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -15,6 +14,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
@@ -27,16 +27,24 @@ import undecided.supporting.snowflake.SnowflakeId;
  * インスタンスを作成します。{@code @Builder}は既存のコードとの互換性のために維持されています。
  */
 @Entity
-@Table(name = "notifications")
+@Table(schema = "undecided_ag", name = "notifications")
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Notification {
 
-  /** 通知の一意な識別子。 */
+  /** 通知のタイトル（title）の最大文字数。 */
+  public static final int TITLE_MAX_LENGTH = 200;
+
+  /** 通知の内容（content）の最大文字数。 */
+  public static final int CONTENT_MAX_LENGTH = 2000;
+
+  /** 通知種別（type）コード値の最大文字数。 */
+  public static final int TYPE_MAX_LENGTH = 20;
+
+  /** 通知の一意な識別子（Snowflake ID、アプリ側で採番）。 */
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
   protected SnowflakeId id;
 
   /** 通知を受信するユーザーのID。 */
@@ -48,22 +56,27 @@ public class Notification {
   protected SnowflakeId productId;
 
   /** 通知のタイトル。 */
-  @Column(nullable = false, length = 200)
+  @Column(nullable = false, length = TITLE_MAX_LENGTH)
   protected String title;
 
-  /** 通知の詳細な内容。 */
-  @Column(nullable = false, length = 2000)
+  /** 通知の詳細な内容。列は物理モデルどおり TEXT とし、最大文字数は {@link #CONTENT_MAX_LENGTH} で検証する。 */
+  @Column(nullable = false, columnDefinition = "TEXT")
   protected String content;
 
   /** 通知の種類（TASK_ASSIGNED, SPRINT_STARTED, DEADLINE_APPROACHINGなど）。 */
   @Enumerated(EnumType.STRING)
-  @Column(nullable = false, length = 30)
+  @Column(nullable = false, length = TYPE_MAX_LENGTH)
   protected NotificationType type;
 
   /** 既読フラグ。trueの場合は通知が読み取られたことを示します。 */
   @Column(name = "is_read", nullable = false)
   @Builder.Default
   protected Boolean isRead = false;
+
+  /** 楽観ロック用のバージョン。新規作成時は null（保存時に 0 が設定される）。 */
+  @Version
+  @Column(nullable = false)
+  protected @Nullable Long version;
 
   /** 通知が作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -75,7 +88,7 @@ public class Notification {
 
   /** 通知が論理削除された日時。nullの場合は未削除です。 */
   @Column(name = "deleted_at")
-  protected LocalDateTime deletedAt;
+  protected @Nullable LocalDateTime deletedAt;
 
     /**
      * 通知を新規作成します。
@@ -102,7 +115,7 @@ public class Notification {
             Boolean isRead,
             @NonNull LocalDateTime createdAt,
             @NonNull LocalDateTime updatedAt,
-            LocalDateTime deletedAt) {
+            @Nullable LocalDateTime deletedAt) {
         return Notification.builder()
                 .id(id)
                 .recipientId(recipientId)
