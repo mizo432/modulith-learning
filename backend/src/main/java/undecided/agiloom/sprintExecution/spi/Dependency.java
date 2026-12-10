@@ -4,10 +4,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -27,7 +26,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * インスタンスを作成します。{@code @Builder}は既存のコードとの互換性のために維持されています。
  */
 @Entity
-@Table(name = "sprint_dependencies")
+@Table(schema = "undecided_ag", name = "sprint_dependencies")
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -36,9 +35,14 @@ public class Dependency {
   @SuppressWarnings("NullAway")
   protected Dependency() {}
 
-  /** 依存関係の一意な識別子。 */
+  /** 依存関係の説明（description）の最大文字数。 */
+  public static final int DESCRIPTION_MAX_LENGTH = 1000;
+
+  /** 依存関係の種類（dependencyType）コード値の最大文字数。 */
+  public static final int DEPENDENCY_TYPE_MAX_LENGTH = 20;
+
+  /** 依存関係の一意な識別子（Snowflake ID、アプリ側で採番）。 */
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
   protected SnowflakeId id;
 
   /** 依存元のバックログ項目のID。 */
@@ -51,12 +55,17 @@ public class Dependency {
 
   /** 依存関係の種類（BLOCKS, REQUIRES, AFFECTSなど）。 */
   @Enumerated(EnumType.STRING)
-  @Column(name = "dependency_type", nullable = false, length = 20)
+  @Column(name = "dependency_type", nullable = false, length = DEPENDENCY_TYPE_MAX_LENGTH)
   protected DependencyType dependencyType;
 
   /** 依存関係の詳細な説明。 */
-  @Column(length = 1000)
+  @Column(length = DESCRIPTION_MAX_LENGTH)
   protected @Nullable String description;
+
+  /** 楽観ロック用のバージョン。新規作成時は null（保存時に 0 が設定される）。 */
+  @Version
+  @Column(nullable = false)
+  protected @Nullable Long version;
 
   /** 依存関係が作成された日時。 */
   @Column(name = "created_at", nullable = false, updatable = false)
