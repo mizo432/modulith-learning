@@ -12,4 +12,7 @@ public interface SprintBacklogItemRepository extends CrudRepository<SprintBacklo
     List<SprintBacklogItem> findBySprintId(SnowflakeId sprintId);
 
     List<SprintBacklogItem> findBySprintIdAndStatus(SnowflakeId sprintId, TaskStatus status);
+
+    /** スプリントの未削除の項目を登録日時・IDの昇順で返す（UC-SP-014）。 */
+    List<SprintBacklogItem> findBySprintIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(SnowflakeId sprintId);
 }
