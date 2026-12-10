@@ -44,28 +44,10 @@ public class SprintBoardCommandController {
 
     SnowflakeId id = moveSprintBacklogItemCommandService.execute(command);
     SprintBacklogItem item = sprintBacklogItemQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(toResponse(item));
+    return ResponseEntity.ok(SprintBacklogItemResponse.from(item));
   }
 
   private static SnowflakeId idOf(String value) {
     return SnowflakeId.of(Long.parseLong(value));
-  }
-
-  private static String text(SnowflakeId id) {
-    return Objects.requireNonNull(id.value()).toString();
-  }
-
-  private SprintBacklogItemResponse toResponse(SprintBacklogItem item) {
-    SnowflakeId assigneeId = item.getAssigneeId();
-    return SprintBacklogItemResponse.builder()
-        .id(text(item.getId()))
-        .sprintId(text(item.getSprintId()))
-        .backlogItemId(text(item.getBacklogItemId()))
-        .workDescription(item.getWorkDescription())
-        .status(item.getStatus())
-        .assigneeId(assigneeId == null ? null : text(assigneeId))
-        .createdAt(item.getCreatedAt())
-        .updatedAt(item.getUpdatedAt())
-        .build();
   }
 }

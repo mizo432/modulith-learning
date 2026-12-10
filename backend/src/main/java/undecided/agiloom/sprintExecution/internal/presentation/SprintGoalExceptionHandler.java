@@ -13,7 +13,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** Sprint Goal APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
-@RestControllerAdvice(assignableTypes = SprintGoalCommandController.class)
+@RestControllerAdvice(
+    assignableTypes = {SprintGoalCommandController.class, SprintGoalQueryController.class})
 public class SprintGoalExceptionHandler {
 
   @ExceptionHandler(MethodArgumentNotValidException.class)

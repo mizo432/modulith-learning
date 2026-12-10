@@ -1,0 +1,95 @@
+package undecided.agiloom.outcomeAdaptation.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
+import undecided.supporting.snowflake.SnowflakeId;
+
+@Tag("small")
+@ExtendWith(MockitoExtension.class)
+@DisplayName("SprintReviewQueryControllerのテスト（UC-SR-001 代替フロー2a 現在の状態を表示する）")
+class SprintReviewQueryControllerTest {
+
+  private static final SnowflakeId SPRINT_ID = SnowflakeId.of(1001L);
+
+  @Mock private SprintReviewQueryService sprintReviewQueryService;
+
+  private MockMvc mockMvc;
+
+  @BeforeEach
+  void setUp() {
+    mockMvc =
+        MockMvcBuilders.standaloneSetup(new SprintReviewQueryController(sprintReviewQueryService))
+            .setControllerAdvice(new SprintReviewExceptionHandler())
+            .build();
+  }
+
+  private MvcResult get(String sprintId) throws Exception {
+    return mockMvc
+        .perform(MockMvcRequestBuilders.get("/api/v1/sprints/" + sprintId + "/sprint-review"))
+        .andReturn();
+  }
+
+  private void assertProblem(MvcResult result, int status) {
+    assertThat(result.getResponse().getStatus()).isEqualTo(status);
+    assertThat(result.getResponse().getContentType())
+        .isEqualTo(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+  }
+
+  @Test
+  @DisplayName("開始済みのとき、200で現在のSprint Reviewの状態を返す（IDは文字列）")
+  void shouldReturnCurrentSprintReview() throws Exception {
+    SprintReview review =
+        SprintReview.start(
+            SnowflakeId.of(7001L),
+            SPRINT_ID,
+            LocalDate.of(2026, 12, 10),
+            LocalDateTime.of(2026, 12, 10, 9, 30));
+    when(sprintReviewQueryService.findBySprintId(SPRINT_ID)).thenReturn(Optional.of(review));
+
+    MvcResult result = get("1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(result.getResponse().getContentAsString())
+        .contains("\"id\":\"7001\"")
+        .contains("\"sprintId\":\"1001\"")
+        .contains("\"status\":\"PREPARING\"")
+        .contains("\"reviewDate\":\"2026-12-10\"");
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが未開始のとき、404のProblem Detailsを返す")
+  void shouldReturnNotFoundWhenNotStarted() throws Exception {
+    when(sprintReviewQueryService.findBySprintId(SPRINT_ID)).thenReturn(Optional.empty());
+
+    MvcResult result = get("1001");
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("Sprint IDが数値でないとき、400のProblem Detailsを返す")
+  void shouldReturnBadRequestWhenSprintIdNotNumeric() throws Exception {
+    MvcResult result = get("abc");
+
+    assertProblem(result, 400);
+    verifyNoInteractions(sprintReviewQueryService);
+  }
+}

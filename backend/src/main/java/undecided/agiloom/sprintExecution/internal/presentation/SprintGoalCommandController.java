@@ -1,7 +1,6 @@
 package undecided.agiloom.sprintExecution.internal.presentation;
 
 import jakarta.validation.Valid;
-import java.util.Objects;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,7 +48,7 @@ public class SprintGoalCommandController {
 
     SnowflakeId id = setSprintGoalCommandService.execute(command);
     SprintGoal sprintGoal = sprintGoalQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(toResponse(sprintGoal));
+    return ResponseEntity.ok(SprintGoalResponse.from(sprintGoal));
   }
 
   /** スプリントの Sprint Goal を全項目更新する（関連項目を省略すると消去する）。 */
@@ -65,17 +64,6 @@ public class SprintGoalCommandController {
 
     SnowflakeId id = updateSprintGoalCommandService.execute(command);
     SprintGoal sprintGoal = sprintGoalQueryService.findById(id).orElseThrow();
-    return ResponseEntity.ok(toResponse(sprintGoal));
-  }
-
-  private SprintGoalResponse toResponse(SprintGoal sprintGoal) {
-    return SprintGoalResponse.builder()
-        .id(Objects.requireNonNull(sprintGoal.getId().value()).toString())
-        .sprintId(Objects.requireNonNull(sprintGoal.getSprintId().value()).toString())
-        .goalDescription(sprintGoal.getGoalDescription())
-        .relatedItems(sprintGoal.getRelatedItems())
-        .createdAt(sprintGoal.getCreatedAt())
-        .updatedAt(sprintGoal.getUpdatedAt())
-        .build();
+    return ResponseEntity.ok(SprintGoalResponse.from(sprintGoal));
   }
 }
