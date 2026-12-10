@@ -1,0 +1,1 @@
+spec1084-task.md の仕様に従って Issue #1084（UC-SR-003 Review参加者を登録する）を実装してください。計画ドキュメント作成、Tidy First、テスト先行、実装、自己レビューまで行うこと。git commit、push、PR作成はしないこと。
