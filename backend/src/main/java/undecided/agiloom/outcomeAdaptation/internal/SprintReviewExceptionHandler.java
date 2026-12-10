@@ -1,0 +1,69 @@
+package undecided.agiloom.outcomeAdaptation.internal;
+
+import jakarta.persistence.EntityNotFoundException;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/** Sprint Review APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+@RestControllerAdvice(
+    assignableTypes = {SprintReviewCommandController.class, SprintReviewQueryController.class})
+class SprintReviewExceptionHandler {
+
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
+    String detail =
+        ex.getBindingResult().getFieldErrors().stream()
+            .map(error -> error.getField() + ": " + error.getDefaultMessage())
+            .collect(Collectors.joining(", "));
+    return problem(HttpStatus.BAD_REQUEST, "Bad Request", detail);
+  }
+
+  /** 数値でない ID（NumberFormatException を含む）は 400 とする。 */
+  @ExceptionHandler(IllegalArgumentException.class)
+  ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
+    return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
+  }
+
+  @ExceptionHandler(EntityNotFoundException.class)
+  ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
+    return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
+  }
+
+  /** PO・SM 以外による開始は 403 とする（UC-SR-001 制約3）。 */
+  @ExceptionHandler(SprintReviewPermissionDeniedException.class)
+  ResponseEntity<ProblemDetail> handlePermissionDenied(SprintReviewPermissionDeniedException ex) {
+    return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
+  }
+
+  /** 終了していない Sprint での開始・開始済みの Sprint での再開始は 409 とする（UC-SR-001 制約1・2）。 */
+  @ExceptionHandler(IllegalStateException.class)
+  ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
+    return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+  }
+
+  /**
+   * 同時の開始で一意制約（uk_sprint_reviews_sprint）に違反した場合も重複として 409 とする（UC-SR-001 制約2）。
+   * DB のメッセージは応答に含めない。
+   */
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  ResponseEntity<ProblemDetail> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+    return problem(HttpStatus.CONFLICT, "Conflict", "Sprint Review is already started for the sprint");
+  }
+
+  private static ResponseEntity<ProblemDetail> problem(
+      HttpStatus status, String title, @Nullable String detail) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setTitle(title);
+    return ResponseEntity.status(status)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
+}
