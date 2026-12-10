@@ -36,20 +36,16 @@ public class DependencyCommandController {
     // String→SnowflakeId の変換器は登録されていないため、既存のスプリント API と同じく文字列で受けて変換する
     DefineDependencyCommand command =
         DefineDependencyCommand.builder()
-            .sprintId(idOf(sprintId))
-            .sourceItemId(idOf(sprintBacklogItemId))
-            .targetItemId(idOf(Objects.requireNonNull(request.getTargetItemId())))
+            .sprintId(Ids.of(sprintId))
+            .sourceItemId(Ids.of(sprintBacklogItemId))
+            .targetItemId(Ids.of(Objects.requireNonNull(request.getTargetItemId())))
             .dependencyType(request.getDependencyType())
             .description(request.getDescription())
-            .actorEmployeeId(idOf(Objects.requireNonNull(request.getActorEmployeeId())))
+            .actorEmployeeId(Ids.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = defineDependencyCommandService.execute(command);
     Dependency dependency = dependencyQueryService.findById(id).orElseThrow();
     return ResponseEntity.ok(DependencyResponse.from(dependency));
-  }
-
-  private static SnowflakeId idOf(String value) {
-    return SnowflakeId.of(Long.parseLong(value));
   }
 }
