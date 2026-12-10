@@ -19,7 +19,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("ScrumTeamRoleCheckImplの単体テスト（UC-SR-001 制約3 PO/SMのみ実行可）")
+@DisplayName("ScrumTeamRoleCheckImplの単体テスト（UC-SR-001 制約3 PO/SMのみ実行可、UC-SR-002 チームメンバー判定）")
 class ScrumTeamRoleCheckImplTest {
 
   private static final SnowflakeId TEAM_ID = SnowflakeId.of(2001L);
@@ -88,5 +88,66 @@ class ScrumTeamRoleCheckImplTest {
     when(scrumTeamRepository.findById(TEAM_ID)).thenReturn(Optional.empty());
 
     assertThat(roleCheck.isProductOwnerOrScrumMaster(TEAM_ID, PO_ID)).isFalse();
+  }
+
+  // ---- isTeamMember（UC-SR-002、SR-02 制約1 準備は PO・SM・開発者のみ） ----
+
+  private static final SnowflakeId OUTSIDER_ID = SnowflakeId.of(8999L);
+
+  private static ScrumTeam teamWithMembers(List<SnowflakeId> memberIds) {
+    return ScrumTeam.builder()
+        .id(TEAM_ID)
+        .name("チームA")
+        .businessDomain("購買")
+        .poEmployeeId(PO_ID)
+        .smEmployeeId(SM_ID)
+        .memberEmployeeIds(memberIds)
+        .createdAt(NOW)
+        .updatedAt(NOW)
+        .build();
+  }
+
+  @Test
+  @DisplayName("PO/SMでないチームメンバー（開発者）はメンバーとしてtrueを返す")
+  void isTeamMemberShouldAllowDeveloper() {
+    when(scrumTeamRepository.findById(TEAM_ID))
+        .thenReturn(Optional.of(teamWithMembers(List.of(PO_ID, SM_ID, MEMBER_ID))));
+
+    assertThat(roleCheck.isTeamMember(TEAM_ID, MEMBER_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("メンバーリストに含まれていないPOも、チームのPOとしてtrueを返す")
+  void isTeamMemberShouldAllowProductOwnerNotInMemberList() {
+    when(scrumTeamRepository.findById(TEAM_ID))
+        .thenReturn(Optional.of(teamWithMembers(List.of(MEMBER_ID))));
+
+    assertThat(roleCheck.isTeamMember(TEAM_ID, PO_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("メンバーリストに含まれていないSMも、チームのSMとしてtrueを返す")
+  void isTeamMemberShouldAllowScrumMasterNotInMemberList() {
+    when(scrumTeamRepository.findById(TEAM_ID))
+        .thenReturn(Optional.of(teamWithMembers(List.of(MEMBER_ID))));
+
+    assertThat(roleCheck.isTeamMember(TEAM_ID, SM_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("チームのPO・SM・メンバーのいずれでもない従業員はfalseを返す")
+  void isTeamMemberShouldRejectOutsider() {
+    when(scrumTeamRepository.findById(TEAM_ID))
+        .thenReturn(Optional.of(teamWithMembers(List.of(PO_ID, SM_ID, MEMBER_ID))));
+
+    assertThat(roleCheck.isTeamMember(TEAM_ID, OUTSIDER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チームが存在しないとき、メンバー判定はfalseを返す")
+  void isTeamMemberShouldRejectWhenTeamMissing() {
+    when(scrumTeamRepository.findById(TEAM_ID)).thenReturn(Optional.empty());
+
+    assertThat(roleCheck.isTeamMember(TEAM_ID, MEMBER_ID)).isFalse();
   }
 }
