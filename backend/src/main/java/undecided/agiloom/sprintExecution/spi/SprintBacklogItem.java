@@ -149,6 +149,24 @@ public class SprintBacklogItem {
         this.updatedAt = now;
     }
 
+    /**
+     * インクリメントを完成確認し、完了へ移動します（UC-SP-015）。
+     *
+     * <p>完成の定義（DoD）との照合結果を先に判定し（基本フロー4、COND-SP-05）、満たす場合だけ
+     * {@link #moveTo} で完了へ遷移します。遷移ルール（COND-SP-04）は {@link #moveTo} が検証します。
+     *
+     * @param definitionOfDoneSatisfied 完成の定義を満たすと確認者が判定したか
+     * @param now 更新日時
+     * @throws IllegalStateException 完成の定義を満たさない場合（代替フロー4a）、または完了へ遷移できない状態の場合
+     */
+    public void confirmIncrement(boolean definitionOfDoneSatisfied, @NonNull LocalDateTime now) {
+        if (!definitionOfDoneSatisfied) {
+            throw new IllegalStateException(
+                    "Sprint Backlog item does not satisfy the Definition of Done");
+        }
+        moveTo(TaskStatus.DONE, now);
+    }
+
     public void assignTo(SnowflakeId assigneeId, @NonNull LocalDateTime now) {
         this.assigneeId = assigneeId;
         this.updatedAt = now;
