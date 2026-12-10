@@ -248,7 +248,8 @@ class MoveSprintBacklogItemCommandServiceTest {
     when(sprintRepository.findById(SPRINT_ID)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.execute(command(TaskStatus.IN_PROGRESS)))
-        .isInstanceOf(EntityNotFoundException.class);
+        .isInstanceOf(EntityNotFoundException.class)
+        .hasMessage("Sprint not found: 1001");
 
     verifyNoInteractions(sprintBacklogItemRepository, activityRepository, eventPublisher);
   }
@@ -259,7 +260,8 @@ class MoveSprintBacklogItemCommandServiceTest {
     when(sprintRepository.findById(SPRINT_ID)).thenReturn(Optional.of(sprint(FIXED_TIME)));
 
     assertThatThrownBy(() -> service.execute(command(TaskStatus.IN_PROGRESS)))
-        .isInstanceOf(EntityNotFoundException.class);
+        .isInstanceOf(EntityNotFoundException.class)
+        .hasMessage("Sprint not found: 1001");
   }
 
   @Test
@@ -269,7 +271,8 @@ class MoveSprintBacklogItemCommandServiceTest {
     when(sprintBacklogItemRepository.findById(ITEM_ID)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.execute(command(TaskStatus.IN_PROGRESS)))
-        .isInstanceOf(EntityNotFoundException.class);
+        .isInstanceOf(EntityNotFoundException.class)
+        .hasMessage("Sprint Backlog item not found: 6001");
 
     verifyNoInteractions(activityRepository, eventPublisher);
   }
@@ -282,7 +285,8 @@ class MoveSprintBacklogItemCommandServiceTest {
         .thenReturn(Optional.of(item(SPRINT_ID, TaskStatus.TODO, ASSIGNEE_ID, FIXED_TIME)));
 
     assertThatThrownBy(() -> service.execute(command(TaskStatus.IN_PROGRESS)))
-        .isInstanceOf(EntityNotFoundException.class);
+        .isInstanceOf(EntityNotFoundException.class)
+        .hasMessage("Sprint Backlog item not found: 6001");
   }
 
   @Test
@@ -293,7 +297,8 @@ class MoveSprintBacklogItemCommandServiceTest {
         .thenReturn(Optional.of(item(OTHER_SPRINT_ID, TaskStatus.TODO, ASSIGNEE_ID, null)));
 
     assertThatThrownBy(() -> service.execute(command(TaskStatus.IN_PROGRESS)))
-        .isInstanceOf(EntityNotFoundException.class);
+        .isInstanceOf(EntityNotFoundException.class)
+        .hasMessage("Sprint Backlog item not found: 6001");
 
     verifyNoInteractions(activityRepository, eventPublisher);
   }
