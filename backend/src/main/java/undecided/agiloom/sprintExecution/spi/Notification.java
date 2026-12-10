@@ -4,8 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
@@ -27,16 +25,24 @@ import undecided.supporting.snowflake.SnowflakeId;
  * インスタンスを作成します。{@code @Builder}は既存のコードとの互換性のために維持されています。
  */
 @Entity
-@Table(name = "notifications")
+@Table(schema = "undecided_ag", name = "notifications")
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Notification {
 
-  /** 通知の一意な識別子。 */
+  /** 通知のタイトル（title）の最大文字数。 */
+  public static final int TITLE_MAX_LENGTH = 200;
+
+  /** 通知の内容（content）の最大文字数。 */
+  public static final int CONTENT_MAX_LENGTH = 2000;
+
+  /** 通知種別（type）コード値の最大文字数。 */
+  public static final int TYPE_MAX_LENGTH = 20;
+
+  /** 通知の一意な識別子（Snowflake ID、アプリ側で採番）。 */
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
   protected SnowflakeId id;
 
   /** 通知を受信するユーザーのID。 */
@@ -48,16 +54,16 @@ public class Notification {
   protected SnowflakeId productId;
 
   /** 通知のタイトル。 */
-  @Column(nullable = false, length = 200)
+  @Column(nullable = false, length = TITLE_MAX_LENGTH)
   protected String title;
 
   /** 通知の詳細な内容。 */
-  @Column(nullable = false, length = 2000)
+  @Column(nullable = false, length = CONTENT_MAX_LENGTH)
   protected String content;
 
   /** 通知の種類（TASK_ASSIGNED, SPRINT_STARTED, DEADLINE_APPROACHINGなど）。 */
   @Enumerated(EnumType.STRING)
-  @Column(nullable = false, length = 30)
+  @Column(nullable = false, length = TYPE_MAX_LENGTH)
   protected NotificationType type;
 
   /** 既読フラグ。trueの場合は通知が読み取られたことを示します。 */
