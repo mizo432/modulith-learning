@@ -4,6 +4,7 @@ import jakarta.persistence.EntityNotFoundException;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -37,13 +38,16 @@ class SprintReviewExceptionHandler {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
   }
 
-  /** PO・SM 以外による開始は 403 とする（UC-SR-001 制約3）。 */
+  /** 権限のない従業員による開始・準備は 403 とする（UC-SR-001 制約3、UC-SR-002 SR-02 制約1）。 */
   @ExceptionHandler(SprintReviewPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(SprintReviewPermissionDeniedException ex) {
     return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
   }
 
-  /** 終了していない Sprint での開始・開始済みの Sprint での再開始は 409 とする（UC-SR-001 制約1・2）。 */
+  /**
+   * 状態の不整合は 409 とする。終了していない Sprint での開始・開始済みの Sprint での再開始（UC-SR-001 制約1・2）、
+   * 準備中でない Sprint Review の準備（UC-SR-002、TR-SR-02）が該当する。
+   */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
     return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
@@ -56,6 +60,17 @@ class SprintReviewExceptionHandler {
   @ExceptionHandler(DataIntegrityViolationException.class)
   ResponseEntity<ProblemDetail> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
     return problem(HttpStatus.CONFLICT, "Conflict", "Sprint Review is already started for the sprint");
+  }
+
+  /**
+   * 同時の準備などで version が競合した（楽観ロックに失敗した）場合は 409 とする（UC-SR-002 後置条件2、遷移は 1 回だけ）。
+   * DB・ORM のメッセージは応答に含めない。
+   */
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  ResponseEntity<ProblemDetail> handleOptimisticLockingFailure(
+      OptimisticLockingFailureException ex) {
+    return problem(
+        HttpStatus.CONFLICT, "Conflict", "Sprint Review was updated by another request");
   }
 
   private static ResponseEntity<ProblemDetail> problem(
