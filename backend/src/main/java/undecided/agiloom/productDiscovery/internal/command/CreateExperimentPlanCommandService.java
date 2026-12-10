@@ -1,6 +1,5 @@
 package undecided.agiloom.productDiscovery.internal.command;
 
-import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.blankToNull;
 import static undecided.agiloom.productDiscovery.internal.command.CommandPreconditions.checkRequiredText;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -50,10 +49,7 @@ public class CreateExperimentPlanCommandService {
         checkRequiredText(
             command.getTitle(), ExperimentPlan.TITLE_MAX_LENGTH, "ExperimentPlan title");
     // 計画内容は TEXT（項目辞書 2.6 で長さ無制限）。目的を記述するため必須（UC-DIS-025 制約 1）
-    String planContent = blankToNull(command.getPlanContent());
-    if (planContent == null) {
-      throw new IllegalArgumentException("ExperimentPlan planContent must not be blank");
-    }
+    String planContent = checkRequiredText(command.getPlanContent(), "ExperimentPlan planContent");
     // 前置条件: 関連仮説が既に存在すること
     if (!hypothesisRepository.existsById(command.getHypothesisId())) {
       throw new EntityNotFoundException("Hypothesis not found: " + command.getHypothesisId());

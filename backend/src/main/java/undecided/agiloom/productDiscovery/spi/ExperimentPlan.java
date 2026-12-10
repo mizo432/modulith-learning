@@ -68,4 +68,23 @@ public class ExperimentPlan {
   /** 最終更新日時。 */
   @Column(name = "updated_at", nullable = false)
   protected LocalDateTime updatedAt;
+
+  /**
+   * 実験の実施結果と学びを記録し、完了状態にします（UC-DIS-026）。関連仮説・実験名・計画内容・作成日時は変更しません。
+   *
+   * @param result 実施結果
+   * @param learning 学び
+   * @param updatedAt 更新日時
+   * @throws IllegalStateException 完了済み（終端状態）の実験計画に記録しようとした場合
+   */
+  public void recordResult(String result, @Nullable String learning, LocalDateTime updatedAt) {
+    if (this.status.isTerminal()) {
+      throw new IllegalStateException(
+          "ExperimentPlan result cannot be recorded in status " + this.status);
+    }
+    this.result = result;
+    this.learning = learning;
+    this.status = ExperimentPlanStatus.COMPLETED;
+    this.updatedAt = updatedAt;
+  }
 }
