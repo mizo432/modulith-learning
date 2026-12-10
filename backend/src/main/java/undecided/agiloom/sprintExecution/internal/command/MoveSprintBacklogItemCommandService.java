@@ -68,10 +68,7 @@ public class MoveSprintBacklogItemCommandService {
     TaskStatus targetStatus = require(command.getTargetStatus(), "targetStatus");
     SnowflakeId actorId = require(command.getActorEmployeeId(), "actorEmployeeId");
 
-    sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
+    Sprints.requireNotDeleted(sprintRepository, sprintId);
     SprintBacklogItem item =
         sprintBacklogItemRepository
             .findById(itemId)

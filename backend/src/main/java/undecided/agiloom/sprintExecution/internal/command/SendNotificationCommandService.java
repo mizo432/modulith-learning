@@ -70,11 +70,7 @@ public class SendNotificationCommandService {
     NotificationType type = require(command.getNotificationType(), "notificationType");
     SnowflakeId senderId = require(command.getActorEmployeeId(), "actorEmployeeId");
 
-    Sprint sprint =
-        sprintRepository
-            .findById(sprintId)
-            .filter(found -> found.getDeletedAt() == null)
-            .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
+    Sprint sprint = Sprints.requireNotDeleted(sprintRepository, sprintId);
     SprintBacklogItem item =
         sprintBacklogItemRepository
             .findById(itemId)

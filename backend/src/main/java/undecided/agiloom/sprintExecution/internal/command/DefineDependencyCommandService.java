@@ -82,10 +82,7 @@ public class DefineDependencyCommandService {
           "Dependency source and target must be different: " + sourceItemId.value());
     }
 
-    sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
+    Sprints.requireNotDeleted(sprintRepository, sprintId);
     requireItem(sprintId, sourceItemId);
     requireItem(sprintId, targetItemId);
 
