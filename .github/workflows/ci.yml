@@ -9,9 +9,42 @@ on:
       - 'main'
       - 'develop'
 
+env:
+  # Maven Central 429 対策: 依存解決の一時的な失敗に対するリトライを強める（Issue #1225）
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=10 -Dorg.gradle.internal.repository.initial.backoff=1000
+
 jobs:
 
+  gradle-warmup:
+    name: Gradle Dependency Warmup
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-26.04
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Resolve all dependencies (warm Gradle cache)
+        run: |
+          ./gradlew :backend:dependencies :service-registry:dependencies :api-gateway:dependencies :frontend:dependencies :authorization:dependencies :mizo432-shared-common:dependencies
+          ./gradlew :backend:dependencies :service-registry:dependencies :api-gateway:dependencies :frontend:dependencies :authorization:dependencies :mizo432-shared-common:dependencies --configuration testRuntimeClasspath
+
   service-registry-medium-test:
+    needs: gradle-warmup
     name: Service Registry Medium Tests
     permissions:
       contents: read
@@ -55,6 +88,7 @@ jobs:
         run: ./gradlew :service-registry:mediumTest
 
   backend-medium-test:
+    needs: gradle-warmup
     name: Backend Medium Tests
     strategy:
       fail-fast: false
@@ -102,6 +136,7 @@ jobs:
         run: ./gradlew :backend:mediumTest -PmediumMaxParallelForks=2 -PmediumShardIndex=${{ matrix.shard }} -PmediumShardCount=2
 
   backend-small-test:
+    needs: gradle-warmup
     name: Backend Small Tests
     permissions:
       contents: read
@@ -145,6 +180,7 @@ jobs:
         run: ./gradlew :backend:test
 
   api-gateway-medium-test:
+    needs: gradle-warmup
     name: API Gateway Medium Tests
     permissions:
       contents: read
@@ -188,6 +224,7 @@ jobs:
         run: ./gradlew :api-gateway:mediumTest
 
   frontend-medium-test:
+    needs: gradle-warmup
     name: Frontend Medium Tests
     permissions:
       contents: read
@@ -231,6 +268,7 @@ jobs:
         run: ./gradlew :frontend:npmBuild
 
   authorization-medium-test:
+    needs: gradle-warmup
     name: Authorization Medium Tests
     permissions:
       contents: read
@@ -275,6 +313,7 @@ jobs:
         run: ./gradlew :authorization:mediumTest
 
   mizo432-shared-common-test:
+    needs: gradle-warmup
     name: Mizo432 Shared Common Small Tests
     permissions:
       contents: read
