@@ -2,9 +2,14 @@ package undecided.agiloom.outcomeAdaptation.internal;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
+import undecided.agiloom.outcomeAdaptation.spi.SprintReviewDemoTarget;
+import undecided.agiloom.outcomeAdaptation.spi.SprintReviewIncompleteItem;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewStatus;
+import undecided.supporting.snowflake.SnowflakeId;
 
 /**
  * Sprint Review のレスポンス。ID は JavaScript の Number 精度対策のため文字列で返す。
@@ -15,6 +20,9 @@ import undecided.agiloom.outcomeAdaptation.spi.SprintReviewStatus;
  * @param status 状態（コード値）
  * @param createdAt 作成日時
  * @param updatedAt 更新日時
+ * @param summary 成果（未準備・未指定なら null、UC-SR-002）
+ * @param demoTargets デモ対象インクリメント（UC-SR-002）
+ * @param incompleteItems 未完了の Sprint Backlog 項目とその理由（UC-SR-002 代替フロー4a）
  */
 record SprintReviewResponse(
     String id,
@@ -22,15 +30,60 @@ record SprintReviewResponse(
     LocalDate reviewDate,
     SprintReviewStatus status,
     LocalDateTime createdAt,
-    LocalDateTime updatedAt) {
+    LocalDateTime updatedAt,
+    @Nullable String summary,
+    List<DemoTargetResponse> demoTargets,
+    List<IncompleteItemResponse> incompleteItems) {
 
   static SprintReviewResponse from(SprintReview review) {
     return new SprintReviewResponse(
-        Objects.requireNonNull(review.getId().value()).toString(),
-        Objects.requireNonNull(review.getSprintId().value()).toString(),
+        idString(review.getId()),
+        idString(review.getSprintId()),
         review.getReviewDate(),
         review.getStatus(),
         review.getCreatedAt(),
-        review.getUpdatedAt());
+        review.getUpdatedAt(),
+        review.getSummary(),
+        review.getDemoTargets().stream().map(DemoTargetResponse::from).toList(),
+        review.getIncompleteItems().stream().map(IncompleteItemResponse::from).toList());
+  }
+
+  private static String idString(SnowflakeId id) {
+    return Objects.requireNonNull(id.value()).toString();
+  }
+
+  /**
+   * デモ対象インクリメント。
+   *
+   * @param id デモ対象の ID
+   * @param incrementName インクリメント名
+   * @param description 説明
+   * @param sprintBacklogItemId デモ対象の Sprint Backlog 項目の ID
+   */
+  record DemoTargetResponse(
+      String id, String incrementName, @Nullable String description, String sprintBacklogItemId) {
+
+    static DemoTargetResponse from(SprintReviewDemoTarget target) {
+      return new DemoTargetResponse(
+          idString(target.getId()),
+          target.getIncrementName(),
+          target.getDescription(),
+          idString(target.getSprintBacklogItemId()));
+    }
+  }
+
+  /**
+   * 未完了の Sprint Backlog 項目とその理由。
+   *
+   * @param id 未完了項目の ID
+   * @param sprintBacklogItemId Sprint Backlog 項目の ID
+   * @param reason 未完了の理由
+   */
+  record IncompleteItemResponse(String id, String sprintBacklogItemId, String reason) {
+
+    static IncompleteItemResponse from(SprintReviewIncompleteItem item) {
+      return new IncompleteItemResponse(
+          idString(item.getId()), idString(item.getSprintBacklogItemId()), item.getReason());
+    }
   }
 }

@@ -31,7 +31,7 @@ import undecided.supporting.snowflake.SnowflakeIdGenerator;
 @Transactional
 public class MoveSprintBacklogItemCommandService {
 
-  private final SprintRepository sprintRepository;
+  private final SprintBacklogItemLookup sprintBacklogItemLookup;
   private final SprintBacklogItemRepository sprintBacklogItemRepository;
   private final ActivityRepository activityRepository;
   private final SnowflakeIdGenerator snowflakeIdGenerator;
@@ -45,7 +45,8 @@ public class MoveSprintBacklogItemCommandService {
       SnowflakeIdGenerator snowflakeIdGenerator,
       ApplicationEventPublisher eventPublisher,
       Clock clock) {
-    this.sprintRepository = sprintRepository;
+    this.sprintBacklogItemLookup =
+        new SprintBacklogItemLookup(sprintRepository, sprintBacklogItemRepository);
     this.sprintBacklogItemRepository = sprintBacklogItemRepository;
     this.activityRepository = activityRepository;
     this.snowflakeIdGenerator = snowflakeIdGenerator;
@@ -68,16 +69,8 @@ public class MoveSprintBacklogItemCommandService {
     TaskStatus targetStatus = require(command.getTargetStatus(), "targetStatus");
     SnowflakeId actorId = require(command.getActorEmployeeId(), "actorEmployeeId");
 
-    Sprints.requireNotDeleted(sprintRepository, sprintId);
-    SprintBacklogItem item =
-        sprintBacklogItemRepository
-            .findById(itemId)
-            .filter(found -> found.getDeletedAt() == null)
-            .filter(found -> sprintId.equals(found.getSprintId()))
-            .orElseThrow(
-                () ->
-                    new EntityNotFoundException(
-                        "Sprint Backlog item not found: " + itemId.value()));
+    sprintBacklogItemLookup.requireActiveSprint(sprintId);
+    SprintBacklogItem item = sprintBacklogItemLookup.requireItemInSprint(sprintId, itemId);
 
     TaskStatus oldStatus = item.getStatus();
     LocalDateTime now = LocalDateTime.now(clock);
