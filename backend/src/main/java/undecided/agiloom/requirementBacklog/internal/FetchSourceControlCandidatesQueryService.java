@@ -3,6 +3,7 @@ package undecided.agiloom.requirementBacklog.internal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
+import undecided.agiloom.requirementBacklog.spi.SourceControlExternalException;
 import undecided.agiloom.requirementBacklog.spi.SourceControlLinkType;
 import undecided.agiloom.requirementBacklog.spi.SourceControlRepositorySetting;
 import undecided.supporting.snowflake.SnowflakeId;

@@ -37,7 +37,6 @@ public class NotificationCommandController {
       @PathVariable String sprintId,
       @PathVariable String sprintBacklogItemId,
       @Valid @RequestBody SendNotificationRequest request) {
-    // String→SnowflakeId の変換器は登録されていないため、既存のスプリント API と同じく文字列で受けて変換する
     SendNotificationCommand command =
         SendNotificationCommand.builder()
             .sprintId(Ids.of(sprintId))

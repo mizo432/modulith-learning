@@ -21,7 +21,6 @@ public class ImpedimentQueryController {
   /** スプリントの障害一覧を登録順で返す。 */
   @GetMapping("/api/v1/sprints/{sprintId}/impediments")
   public ResponseEntity<List<ImpedimentResponse>> listImpediments(@PathVariable String sprintId) {
-    // String→SnowflakeId の変換器は登録されていないため、文字列で受けて変換する（数値でなければ 400）
     List<ImpedimentResponse> body =
         impedimentQueryService.findAllBySprintId(Ids.of(sprintId)).stream()
             .map(ImpedimentResponse::from)
