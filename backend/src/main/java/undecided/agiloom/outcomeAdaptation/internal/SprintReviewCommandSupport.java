@@ -60,6 +60,26 @@ final class SprintReviewCommandSupport {
   }
 
   /**
+   * 操作者が対象チームの PO であることを検査する。
+   *
+   * @param operation メッセージに含める操作（例: {@code "classify feedback"}）
+   * @throws SprintReviewPermissionDeniedException PO でない場合
+   */
+  static void requireProductOwner(
+      ScrumTeamRoleCheck scrumTeamRoleCheck,
+      SnowflakeId scrumTeamId,
+      SnowflakeId actorEmployeeId,
+      String operation) {
+    if (!scrumTeamRoleCheck.isProductOwner(scrumTeamId, actorEmployeeId)) {
+      throw new SprintReviewPermissionDeniedException(
+          "Only the Product Owner of the team can "
+              + operation
+              + ": employee "
+              + actorEmployeeId.value());
+    }
+  }
+
+  /**
    * 操作者が対象チームのメンバー（PO・SM・開発者）であることを検査する。
    *
    * @param operation メッセージに含める操作（例: {@code "prepare a Sprint Review"}）

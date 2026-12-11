@@ -6,11 +6,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackCategory;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 
 /**
- * Reviewフィードバックのレスポンス（UC-SR-007 基本フロー9）。ID は JavaScript の Number 精度対策のため文字列で返す。
+ * Reviewフィードバックのレスポンス（UC-SR-007 基本フロー9、UC-SR-008 基本フロー2・8）。ID は JavaScript の Number 精度対策のため
+ * 文字列で返す。
  *
  * @param id フィードバックの ID
  * @param sprintReviewId Sprint Review の ID
@@ -21,6 +23,8 @@ import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
  * @param attachments 添付資料の参照（記録した順、なければ空）
  * @param recordedBy 記録した従業員の ID
  * @param recordedAt 記録日時
+ * @param category 分類のコード値（未分類なら null、UC-SR-008）
+ * @param classifiedAt 分類日時（未分類なら null）
  */
 record ReviewFeedbackResponse(
     String id,
@@ -31,7 +35,9 @@ record ReviewFeedbackResponse(
     List<RelatedItemResponse> relatedItems,
     List<String> attachments,
     String recordedBy,
-    LocalDateTime recordedAt) {
+    LocalDateTime recordedAt,
+    @Nullable ReviewFeedbackCategory category,
+    @Nullable LocalDateTime classifiedAt) {
 
   static ReviewFeedbackResponse from(ReviewFeedback feedback) {
     return new ReviewFeedbackResponse(
@@ -43,7 +49,9 @@ record ReviewFeedbackResponse(
         feedback.getRelatedItems().stream().map(RelatedItemResponse::from).toList(),
         feedback.getAttachments(),
         idString(feedback.getRecordedBy()),
-        feedback.getRecordedAt());
+        feedback.getRecordedAt(),
+        feedback.getCategory(),
+        feedback.getClassifiedAt());
   }
 
   /**

@@ -1,5 +1,7 @@
 package undecided.agiloom.outcomeAdaptation.internal;
 
+import jakarta.persistence.EntityNotFoundException;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,12 +80,51 @@ class SprintReviewQueryService {
   public Optional<ReviewFeedback> findFeedbackById(SnowflakeId id) {
     return reviewFeedbackRepository
         .findById(id)
+        .map(SprintReviewQueryService::loadFeedbackCollections);
+  }
+
+  /**
+   * 分類したフィードバックを指定した順で返す（UC-SR-008 基本フロー7・8）。関連と添付資料の遅延読み込みのコレクションを
+   * このトランザクションの中で読み込んでから返す。
+   *
+   * @param ids フィードバックの ID
+   * @return フィードバック（指定した順）
+   * @throws EntityNotFoundException 存在しないフィードバックがある場合
+   */
+  public List<ReviewFeedback> findFeedbacksByIds(List<SnowflakeId> ids) {
+    return ids.stream()
         .map(
-            feedback -> {
-              feedback.getRelatedItems();
-              feedback.getAttachments();
-              return feedback;
-            });
+            id ->
+                findFeedbackById(id)
+                    .orElseThrow(
+                        () -> new EntityNotFoundException("Review feedback not found: " + id.value())))
+        .toList();
+  }
+
+  /**
+   * 対象 Sprint の Sprint Review の未分類のフィードバックを、記録日時の順で返す（UC-SR-008 基本フロー2・4）。関連と添付資料の
+   * 遅延読み込みのコレクションをこのトランザクションの中で読み込んでから返す。
+   *
+   * @param sprintId Sprint の ID
+   * @return 未分類のフィードバック。Sprint Review が開始されていない場合は空
+   */
+  public Optional<List<ReviewFeedback>> findUnclassifiedFeedbacksBySprintId(SnowflakeId sprintId) {
+    return sprintReviewRepository
+        .findBySprintId(sprintId)
+        .map(
+            review ->
+                reviewFeedbackRepository
+                    .findBySprintReviewIdAndCategoryIsNullOrderByRecordedAtAscIdAsc(review.getId())
+                    .stream()
+                    .map(SprintReviewQueryService::loadFeedbackCollections)
+                    .toList());
+  }
+
+  /** Reviewフィードバックの遅延読み込みのコレクション（関連・添付資料）を初期化する。 */
+  private static ReviewFeedback loadFeedbackCollections(ReviewFeedback feedback) {
+    feedback.getRelatedItems();
+    feedback.getAttachments();
+    return feedback;
   }
 
   /**

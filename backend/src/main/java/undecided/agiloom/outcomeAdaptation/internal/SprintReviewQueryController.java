@@ -1,6 +1,7 @@
 package undecided.agiloom.outcomeAdaptation.internal;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -8,7 +9,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import undecided.supporting.snowflake.SnowflakeId;
 
-/** Sprint Review の参照系API（UC-SR-001 代替フロー2a 現在の状態を表示する）。 */
+/**
+ * Sprint Review の参照系API（UC-SR-001 代替フロー2a 現在の状態を表示する、UC-SR-005 Sprint成果を確認する、UC-SR-008
+ * 未分類のフィードバック一覧）。
+ */
 @RestController
 class SprintReviewQueryController {
 
@@ -36,6 +40,20 @@ class SprintReviewQueryController {
     return ResponseEntity.ok(
         SprintOutcomeResponse.from(
             requireSprintReview(sprintReviewQueryService.findOutcomeBySprintId(id), id)));
+  }
+
+  /**
+   * 対象 Sprint の Sprint Review の未分類のフィードバックを、記録日時の順に返す（UC-SR-008 基本フロー2・4）。未開始なら 404。
+   */
+  @GetMapping("/api/v1/sprints/{sprintId}/sprint-review/feedbacks/unclassified")
+  public ResponseEntity<List<ReviewFeedbackResponse>> getUnclassifiedFeedbacks(
+      @PathVariable String sprintId) {
+    SnowflakeId id = RequestIds.of(sprintId);
+    return ResponseEntity.ok(
+        requireSprintReview(sprintReviewQueryService.findUnclassifiedFeedbacksBySprintId(id), id)
+            .stream()
+            .map(ReviewFeedbackResponse::from)
+            .toList());
   }
 
   /** 照会結果を返す。Sprint Review が開始されていない（照会結果がない）場合は 404 とする。 */
