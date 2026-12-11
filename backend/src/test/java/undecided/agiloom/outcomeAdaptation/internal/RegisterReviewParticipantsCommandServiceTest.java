@@ -463,6 +463,20 @@ class RegisterReviewParticipantsCommandServiceTest {
         .isInstanceOf(IllegalStateException.class);
   }
 
+  @Test
+  @DisplayName("対象SprintのScrum Teamが見つからないとき、EntityNotFoundExceptionとなり何も保存しない（制約1・2を照合できない）")
+  void shouldThrowNotFoundWhenScrumTeamMissing() {
+    givenReview();
+    givenTarget();
+    givenActorIsPoOrSm(PO_ID, true);
+    when(reviewScrumTeamQuery.findById(SCRUM_TEAM_ID)).thenReturn(Optional.empty());
+    givenIdGenerator();
+
+    assertThatThrownBy(() -> service.execute(validCommand()))
+        .isInstanceOf(EntityNotFoundException.class);
+    assertNothingRegisteredSavedOrPublished();
+  }
+
   // ---- 制約1: Scrum Team は必須参加者（400） ----
 
   @Test
@@ -620,5 +634,39 @@ class RegisterReviewParticipantsCommandServiceTest {
                 sm(),
                 developer(),
                 participant(DEVELOPER_ID, "鈴木 開発者（再掲）", ReviewParticipantRole.DEVELOPER))));
+  }
+
+  @Test
+  @DisplayName("登録済みの参加者と同じ従業員を別の名前で登録したとき、IllegalArgumentExceptionとなり登録済みの参加者は変わらない")
+  void shouldRejectEmployeeDuplicatedWithRegistered() {
+    List<ReviewParticipant> registered =
+        List.of(
+            ReviewParticipant.create(
+                SnowflakeId.of(9101L), PO_ID, "山田 PO", ReviewParticipantRole.PRODUCT_OWNER,
+                STARTED_AT),
+            ReviewParticipant.create(
+                SnowflakeId.of(9102L), SM_ID, "佐藤 SM", ReviewParticipantRole.SCRUM_MASTER,
+                STARTED_AT),
+            ReviewParticipant.create(
+                SnowflakeId.of(9103L), DEVELOPER_ID, "鈴木 開発者", ReviewParticipantRole.DEVELOPER,
+                STARTED_AT));
+    review.registerParticipants(registered, STARTED_AT);
+    givenRegistrable(team());
+
+    // 名前は登録済みと異なり、役割もチーム内の立場と一致し、制約1も登録済みで満たしている。
+    // 拒否する理由は「同じ従業員の重複」だけになる。
+    assertThatThrownBy(
+            () ->
+                service.execute(
+                    command(
+                        PO_ID,
+                        List.of(
+                            participant(
+                                DEVELOPER_ID, "鈴木 一郎", ReviewParticipantRole.DEVELOPER)))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(review.getParticipants()).containsExactlyElementsOf(registered);
+    assertThat(review.getUpdatedAt()).isEqualTo(STARTED_AT);
+    verify(sprintReviewRepository, never()).save(any());
+    verifyNoInteractions(eventPublisher);
   }
 }
