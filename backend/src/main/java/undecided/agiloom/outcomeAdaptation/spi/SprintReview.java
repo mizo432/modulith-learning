@@ -3,6 +3,7 @@ package undecided.agiloom.outcomeAdaptation.spi;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.CascadeType;
@@ -22,6 +23,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import lombok.Getter;
@@ -293,6 +295,70 @@ public class SprintReview {
   }
 
   /**
+   * インクリメントのデモを記録する（UC-SR-006 基本フロー2〜6、代替フロー4a）。選んだデモ対象に説明・成否・実施結果・失敗の理由・
+   * 実施日時を記録し、更新日時を実施日時にする。記録済みのデモ対象は上書きする（INF-SR-04 の操作は更新、代替フロー2a）。
+   *
+   * <p>DoD の照合（制約1）は呼び出し側で行う。
+   *
+   * @param demoTargetId デモ対象の ID
+   * @param description 説明。null の場合は準備時の説明を残す
+   * @param outcome デモの成否
+   * @param result 実施結果（任意）
+   * @param failureReason 失敗の理由。成否が失敗のときは必須、成功のときは指定できない
+   * @param now 実施日時
+   * @throws IllegalStateException 開催中でない場合（何も変更しない、前置条件）
+   * @throws EntityNotFoundException この Sprint Review に準備したデモ対象でない場合（何も変更しない、前置条件）
+   * @throws IllegalArgumentException 失敗で失敗の理由が空、または成功で失敗の理由を指定した場合（何も変更しない）
+   */
+  public void demonstrate(
+      SnowflakeId demoTargetId,
+      @Nullable String description,
+      DemoOutcome outcome,
+      @Nullable String result,
+      @Nullable String failureReason,
+      LocalDateTime now) {
+    requireDemonstrable();
+    SprintReviewDemoTarget target =
+        findDemoTarget(demoTargetId)
+            .orElseThrow(
+                () ->
+                    new EntityNotFoundException(
+                        "Demo target not found in Sprint Review: " + demoTargetId.value()));
+    requireConsistentFailureReason(outcome, failureReason);
+    target.recordDemo(description, outcome, result, failureReason, now);
+    this.updatedAt = now;
+  }
+
+  /** 失敗のときだけ失敗の理由を記録できることを照合する（UC-SR-006 代替フロー4a）。成否は区分で判定する（ADR-003）。 */
+  private static void requireConsistentFailureReason(
+      DemoOutcome outcome, @Nullable String failureReason) {
+    if (outcome == DemoOutcome.FAILED) {
+      if (failureReason == null || failureReason.isBlank()) {
+        throw new IllegalArgumentException("Failure reason is required for a failed demo");
+      }
+    } else if (failureReason != null) {
+      throw new IllegalArgumentException("Failure reason can only be recorded for a failed demo");
+    }
+  }
+
+  /**
+   * デモを記録できる状態か（開催中 IN_PROGRESS か）を検証する（UC-SR-006 前置条件「Sprint Reviewが実施中であること」）。
+   *
+   * <p>デモ対象と DoD の照合より前に状態の不整合を返すため、呼び出し側が {@link #demonstrate} の前にも使う。
+   *
+   * @throws IllegalStateException 開催中でない場合
+   */
+  public void requireDemonstrable() {
+    if (status != SprintReviewStatus.IN_PROGRESS) {
+      throw new IllegalStateException(
+          "Increments can only be demonstrated while the Sprint Review is in progress: sprint "
+              + sprintId.value()
+              + " is "
+              + status);
+    }
+  }
+
+  /**
    * Sprint の成果を確認できる状態か（準備完了 PREPARED・開催中 IN_PROGRESS・完了 COMPLETED か）を検証する
    * （UC-SR-005 前置条件「Sprint Review が準備されていること（UC-SR-002 完了）」）。
    *
@@ -308,6 +374,16 @@ public class SprintReview {
               + " is "
               + status);
     }
+  }
+
+  /**
+   * この Sprint Review に準備したデモ対象を ID で探す（UC-SR-006 前置条件「デモ対象のインクリメントが準備されていること」）。
+   *
+   * @param demoTargetId デモ対象の ID
+   * @return 準備したデモ対象。なければ空
+   */
+  public Optional<SprintReviewDemoTarget> findDemoTarget(SnowflakeId demoTargetId) {
+    return demoTargets.stream().filter(target -> target.getId().equals(demoTargetId)).findFirst();
   }
 
   /** 準備中（PREPARING）または準備完了（PREPARED）か。議題の設定と参加者の登録ができる状態。 */
