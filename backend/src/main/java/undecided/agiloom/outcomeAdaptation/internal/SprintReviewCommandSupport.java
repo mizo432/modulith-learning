@@ -58,4 +58,24 @@ final class SprintReviewCommandSupport {
               + actorEmployeeId.value());
     }
   }
+
+  /**
+   * 操作者が対象チームのメンバー（PO・SM・開発者）であることを検査する。
+   *
+   * @param operation メッセージに含める操作（例: {@code "prepare a Sprint Review"}）
+   * @throws SprintReviewPermissionDeniedException チームのメンバーでない場合
+   */
+  static void requireTeamMember(
+      ScrumTeamRoleCheck scrumTeamRoleCheck,
+      SnowflakeId scrumTeamId,
+      SnowflakeId actorEmployeeId,
+      String operation) {
+    if (!scrumTeamRoleCheck.isTeamMember(scrumTeamId, actorEmployeeId)) {
+      throw new SprintReviewPermissionDeniedException(
+          "Only a member of the team can "
+              + operation
+              + ": employee "
+              + actorEmployeeId.value());
+    }
+  }
 }

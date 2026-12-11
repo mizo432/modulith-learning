@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
@@ -15,7 +16,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 /**
  * Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する、UC-SR-003
- * Review参加者を登録する、UC-SR-004 Review議題を設定する）。
+ * Review参加者を登録する、UC-SR-004 Review議題を設定する、UC-SR-006 インクリメントをデモする）。
  */
 @RestController
 class SprintReviewCommandController {
@@ -24,6 +25,7 @@ class SprintReviewCommandController {
   private final PrepareSprintReviewCommandService prepareSprintReviewCommandService;
   private final RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService;
   private final SetReviewAgendaCommandService setReviewAgendaCommandService;
+  private final DemonstrateIncrementCommandService demonstrateIncrementCommandService;
   private final SprintReviewQueryService sprintReviewQueryService;
 
   SprintReviewCommandController(
@@ -31,11 +33,13 @@ class SprintReviewCommandController {
       PrepareSprintReviewCommandService prepareSprintReviewCommandService,
       RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService,
       SetReviewAgendaCommandService setReviewAgendaCommandService,
+      DemonstrateIncrementCommandService demonstrateIncrementCommandService,
       SprintReviewQueryService sprintReviewQueryService) {
     this.startSprintReviewCommandService = startSprintReviewCommandService;
     this.prepareSprintReviewCommandService = prepareSprintReviewCommandService;
     this.registerReviewParticipantsCommandService = registerReviewParticipantsCommandService;
     this.setReviewAgendaCommandService = setReviewAgendaCommandService;
+    this.demonstrateIncrementCommandService = demonstrateIncrementCommandService;
     this.sprintReviewQueryService = sprintReviewQueryService;
   }
 
@@ -133,6 +137,30 @@ class SprintReviewCommandController {
                 .toList());
 
     SnowflakeId id = registerReviewParticipantsCommandService.execute(command);
+    return responseOf(id);
+  }
+
+  /**
+   * 開催中の Sprint Review で、準備したデモ対象のインクリメントのデモを記録する（説明・成否・実施結果・失敗の理由）。
+   *
+   * <p>成否はコード値で受け取り、定義にない値（表示ラベルを含む）は 400 とする（ADR-003）。
+   */
+  @PostMapping("/api/v1/sprints/{sprintId}/sprint-review/demo-targets/{demoTargetId}/demonstration")
+  public ResponseEntity<SprintReviewResponse> demonstrateIncrement(
+      @PathVariable String sprintId,
+      @PathVariable String demoTargetId,
+      @Valid @RequestBody DemonstrateIncrementRequest request) {
+    DemonstrateIncrementCommand command =
+        new DemonstrateIncrementCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(demoTargetId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())),
+            request.getDescription(),
+            DemoOutcome.valueOf(Objects.requireNonNull(request.getOutcome())),
+            request.getResult(),
+            request.getFailureReason());
+
+    SnowflakeId id = demonstrateIncrementCommandService.execute(command);
     return responseOf(id);
   }
 
