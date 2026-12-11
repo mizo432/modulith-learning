@@ -37,26 +37,21 @@ public class NotificationCommandController {
       @PathVariable String sprintId,
       @PathVariable String sprintBacklogItemId,
       @Valid @RequestBody SendNotificationRequest request) {
-    // String→SnowflakeId の変換器は登録されていないため、既存のスプリント API と同じく文字列で受けて変換する
     SendNotificationCommand command =
         SendNotificationCommand.builder()
-            .sprintId(idOf(sprintId))
-            .sprintBacklogItemId(idOf(sprintBacklogItemId))
+            .sprintId(RequestIds.of(sprintId))
+            .sprintBacklogItemId(RequestIds.of(sprintBacklogItemId))
             .recipientIds(
                 Objects.requireNonNull(request.getRecipientIds()).stream()
-                    .map(NotificationCommandController::idOf)
+                    .map(RequestIds::of)
                     .toList())
             .content(request.getContent())
             .notificationType(request.getNotificationType())
-            .actorEmployeeId(idOf(Objects.requireNonNull(request.getActorEmployeeId())))
+            .actorEmployeeId(RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     List<SnowflakeId> ids = sendNotificationCommandService.execute(command);
     return ResponseEntity.ok(
         notificationQueryService.findAllById(ids).stream().map(NotificationResponse::from).toList());
-  }
-
-  private static SnowflakeId idOf(String value) {
-    return SnowflakeId.of(Long.parseLong(value));
   }
 }

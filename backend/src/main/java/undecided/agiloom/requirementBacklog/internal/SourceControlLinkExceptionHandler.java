@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import undecided.agiloom.requirementBacklog.spi.SourceControlExternalException;
 
 /**
  * ソース管理情報APIの例外をHTTPステータスへ変換するハンドラー。

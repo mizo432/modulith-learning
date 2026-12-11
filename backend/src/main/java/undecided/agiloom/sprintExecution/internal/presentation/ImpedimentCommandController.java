@@ -37,16 +37,15 @@ public class ImpedimentCommandController {
   @PostMapping("/api/v1/sprints/{sprintId}/impediments")
   public ResponseEntity<ImpedimentResponse> registerImpediment(
       @PathVariable String sprintId, @Valid @RequestBody RegisterImpedimentRequest request) {
-    // String→SnowflakeId の変換器は登録されていないため、既存のスプリント API と同じく文字列で受けて変換する
     String assigneeId = request.getAssigneeId();
     RegisterImpedimentCommand command =
         RegisterImpedimentCommand.builder()
-            .sprintId(idOf(sprintId))
+            .sprintId(RequestIds.of(sprintId))
             .title(request.getTitle())
             .description(request.getDescription())
             .impact(request.getImpact())
-            .assigneeId(assigneeId == null ? null : idOf(assigneeId))
-            .actorEmployeeId(idOf(Objects.requireNonNull(request.getActorEmployeeId())))
+            .assigneeId(assigneeId == null ? null : RequestIds.of(assigneeId))
+            .actorEmployeeId(RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = registerImpedimentCommandService.execute(command);
@@ -63,19 +62,15 @@ public class ImpedimentCommandController {
     String assigneeId = request.getAssigneeId();
     UpdateImpedimentCommand command =
         UpdateImpedimentCommand.builder()
-            .sprintId(idOf(sprintId))
-            .impedimentId(idOf(impedimentId))
+            .sprintId(RequestIds.of(sprintId))
+            .impedimentId(RequestIds.of(impedimentId))
             .status(request.getStatus())
-            .assigneeId(assigneeId == null ? null : idOf(assigneeId))
-            .actorEmployeeId(idOf(Objects.requireNonNull(request.getActorEmployeeId())))
+            .assigneeId(assigneeId == null ? null : RequestIds.of(assigneeId))
+            .actorEmployeeId(RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = updateImpedimentCommandService.execute(command);
     Impediment impediment = impedimentQueryService.findById(id).orElseThrow();
     return ResponseEntity.ok(ImpedimentResponse.from(impediment));
-  }
-
-  private static SnowflakeId idOf(String value) {
-    return SnowflakeId.of(Long.parseLong(value));
   }
 }

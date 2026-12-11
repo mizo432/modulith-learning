@@ -33,23 +33,18 @@ public class DependencyCommandController {
       @PathVariable String sprintId,
       @PathVariable String sprintBacklogItemId,
       @Valid @RequestBody DefineDependencyRequest request) {
-    // String→SnowflakeId の変換器は登録されていないため、既存のスプリント API と同じく文字列で受けて変換する
     DefineDependencyCommand command =
         DefineDependencyCommand.builder()
-            .sprintId(idOf(sprintId))
-            .sourceItemId(idOf(sprintBacklogItemId))
-            .targetItemId(idOf(Objects.requireNonNull(request.getTargetItemId())))
+            .sprintId(RequestIds.of(sprintId))
+            .sourceItemId(RequestIds.of(sprintBacklogItemId))
+            .targetItemId(RequestIds.of(Objects.requireNonNull(request.getTargetItemId())))
             .dependencyType(request.getDependencyType())
             .description(request.getDescription())
-            .actorEmployeeId(idOf(Objects.requireNonNull(request.getActorEmployeeId())))
+            .actorEmployeeId(RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = defineDependencyCommandService.execute(command);
     Dependency dependency = dependencyQueryService.findById(id).orElseThrow();
     return ResponseEntity.ok(DependencyResponse.from(dependency));
-  }
-
-  private static SnowflakeId idOf(String value) {
-    return SnowflakeId.of(Long.parseLong(value));
   }
 }

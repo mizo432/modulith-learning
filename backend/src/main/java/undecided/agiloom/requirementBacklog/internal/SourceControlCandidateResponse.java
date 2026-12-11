@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import undecided.agiloom.requirementBacklog.spi.SourceControlCandidate;
 import undecided.agiloom.requirementBacklog.spi.SourceControlLinkType;
 
 /** ES-03 から取得した関連付け候補1件の表示情報（UC-BL-025、Issue #1131）。 */
