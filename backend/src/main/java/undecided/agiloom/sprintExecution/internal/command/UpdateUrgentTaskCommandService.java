@@ -77,9 +77,7 @@ public class UpdateUrgentTaskCommandService {
     Task task =
         taskRepository
             .findById(taskId)
-            .filter(found -> found.getDeletedAt() == null)
-            .filter(found -> found.getSprintId().equals(sprintId))
-            .filter(Task::isUrgent)
+            .filter(found -> found.isActiveUrgentOf(sprintId))
             .orElseThrow(() -> new EntityNotFoundException("Task not found: " + taskId.value()));
 
     LocalDateTime now = LocalDateTime.now(clock);
