@@ -14,14 +14,15 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import undecided.agiloom.sprintExecution.internal.query.CiCdPipelineException;
 
-/** Sprint Board API（ボード更新・インクリメント完成確認・スプリント進捗・スプリントバックログ参照・ビルド・デプロイ状況確認）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+/** Sprint Board API（ボード更新・インクリメント完成確認・スプリント進捗・スプリントバックログ参照・ビルド・デプロイ状況確認・Urgentタスク登録）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
 @RestControllerAdvice(
     assignableTypes = {
       SprintBoardCommandController.class,
       IncrementConfirmationCommandController.class,
       SprintProgressQueryController.class,
       SprintBacklogItemQueryController.class,
-      BuildDeployStatusQueryController.class
+      BuildDeployStatusQueryController.class,
+      UrgentTaskCommandController.class
     })
 public class SprintBoardExceptionHandler {
 
