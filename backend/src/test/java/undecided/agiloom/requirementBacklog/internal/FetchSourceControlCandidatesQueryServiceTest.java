@@ -16,6 +16,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
+import undecided.agiloom.requirementBacklog.spi.SourceControlCandidate;
+import undecided.agiloom.requirementBacklog.spi.SourceControlExternalException;
 import undecided.agiloom.requirementBacklog.spi.SourceControlLinkType;
 import undecided.agiloom.requirementBacklog.spi.SourceControlRepositorySetting;
 import undecided.supporting.snowflake.SnowflakeId;

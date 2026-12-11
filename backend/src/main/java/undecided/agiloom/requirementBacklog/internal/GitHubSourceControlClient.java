@@ -10,6 +10,8 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import undecided.agiloom.requirementBacklog.spi.BacklogItemSourceControlLink;
+import undecided.agiloom.requirementBacklog.spi.SourceControlCandidate;
+import undecided.agiloom.requirementBacklog.spi.SourceControlExternalException;
 import undecided.agiloom.requirementBacklog.spi.SourceControlLinkType;
 
 /**

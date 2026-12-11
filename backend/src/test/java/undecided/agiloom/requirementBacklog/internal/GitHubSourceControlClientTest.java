@@ -17,6 +17,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import undecided.agiloom.requirementBacklog.spi.SourceControlCandidate;
+import undecided.agiloom.requirementBacklog.spi.SourceControlExternalException;
 import undecided.agiloom.requirementBacklog.spi.SourceControlLinkType;
 
 @Tag("small")

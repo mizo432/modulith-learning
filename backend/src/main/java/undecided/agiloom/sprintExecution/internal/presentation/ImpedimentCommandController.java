@@ -37,7 +37,6 @@ public class ImpedimentCommandController {
   @PostMapping("/api/v1/sprints/{sprintId}/impediments")
   public ResponseEntity<ImpedimentResponse> registerImpediment(
       @PathVariable String sprintId, @Valid @RequestBody RegisterImpedimentRequest request) {
-    // String→SnowflakeId の変換器は登録されていないため、既存のスプリント API と同じく文字列で受けて変換する
     String assigneeId = request.getAssigneeId();
     RegisterImpedimentCommand command =
         RegisterImpedimentCommand.builder()
