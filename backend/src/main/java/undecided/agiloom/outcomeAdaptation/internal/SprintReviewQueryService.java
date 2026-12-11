@@ -9,7 +9,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 /**
  * Sprint Review の参照サービス。
  *
- * <p>応答への変換は呼び出し側（トランザクションの外）で行うため、準備内容（デモ対象・未完了項目）の
+ * <p>応答への変換は呼び出し側（トランザクションの外）で行うため、準備内容（デモ対象・未完了項目）と Review議題の
  * 遅延読み込みのコレクションをこのトランザクションの中で読み込んでから返す。
  */
 @Service
@@ -34,12 +34,13 @@ class SprintReviewQueryService {
   }
 
   /**
-   * 遅延読み込みのコレクションを初期化する。2 つの List を 1 回のフェッチで読み込むと Hibernate が複数の bag の
+   * 遅延読み込みのコレクションを初期化する。複数の List を 1 回のフェッチで読み込むと Hibernate が複数の bag の
    * 同時フェッチを拒否するため、コレクションごとに読み込む。
    */
   private static SprintReview loadPreparation(SprintReview review) {
     review.getDemoTargets().size();
     review.getIncompleteItems().size();
+    review.getAgendaItems().size();
     return review;
   }
 }

@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
@@ -163,5 +165,65 @@ class SprintReviewQueryControllerTest {
 
     assertProblem(result, 400);
     verifyNoInteractions(sprintReviewQueryService);
+  }
+
+  // ---- UC-SR-004 Review議題を設定する ----
+
+  @Test
+  @DisplayName("議題が未設定のとき、agendaItemsは空のリストで返る（既存の応答に項目を追加するだけ）")
+  void shouldReturnEmptyAgendaWhenNotSet() throws Exception {
+    SprintReview review =
+        SprintReview.start(
+            SnowflakeId.of(7001L),
+            SPRINT_ID,
+            LocalDate.of(2026, 12, 10),
+            LocalDateTime.of(2026, 12, 10, 9, 30));
+    when(sprintReviewQueryService.findBySprintId(SPRINT_ID)).thenReturn(Optional.of(review));
+
+    MvcResult result = get("1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(JsonPath.<List<Object>>read(result.getResponse().getContentAsString(), "$.agendaItems"))
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("議題が設定済みのとき、200で議題を順序の昇順で返す（IDは文字列、区分はコード値）")
+  void shouldReturnAgendaInDisplayOrder() throws Exception {
+    LocalDateTime setAt = LocalDateTime.of(2026, 12, 11, 15, 0);
+    SprintReview review =
+        SprintReview.start(
+            SnowflakeId.of(7001L),
+            SPRINT_ID,
+            LocalDate.of(2026, 12, 10),
+            LocalDateTime.of(2026, 12, 10, 9, 30));
+    review.setAgenda(
+        List.of(
+            ReviewAgenda.create(
+                SnowflakeId.of(9002L), ReviewAgendaType.INCREMENT_DEMO, "成果デモ", 2, null, setAt),
+            ReviewAgenda.create(
+                SnowflakeId.of(9001L),
+                ReviewAgendaType.SPRINT_GOAL_CHECK,
+                "Sprint Goalの確認",
+                1,
+                "ゴールの達成度",
+                setAt)),
+        setAt);
+    when(sprintReviewQueryService.findBySprintId(SPRINT_ID)).thenReturn(Optional.of(review));
+
+    MvcResult result = get("1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<List<String>>read(json, "$.agendaItems[*].id"))
+        .containsExactly("9001", "9002");
+    assertThat(JsonPath.<List<String>>read(json, "$.agendaItems[*].agendaType"))
+        .containsExactly("SPRINT_GOAL_CHECK", "INCREMENT_DEMO");
+    assertThat(JsonPath.<List<String>>read(json, "$.agendaItems[*].title"))
+        .containsExactly("Sprint Goalの確認", "成果デモ");
+    assertThat(JsonPath.<List<Integer>>read(json, "$.agendaItems[*].displayOrder"))
+        .containsExactly(1, 2);
+    assertThat(JsonPath.<String>read(json, "$.agendaItems[0].description")).isEqualTo("ゴールの達成度");
+    assertThat(JsonPath.<Object>read(json, "$.agendaItems[1].description")).isNull();
   }
 }

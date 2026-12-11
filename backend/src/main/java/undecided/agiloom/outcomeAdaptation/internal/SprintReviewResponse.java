@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
@@ -25,6 +27,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * @param summary 成果（未準備・未指定なら null、UC-SR-002）
  * @param demoTargets デモ対象インクリメント（UC-SR-002）
  * @param incompleteItems 未完了の Sprint Backlog 項目とその理由（UC-SR-002 代替フロー4a）
+ * @param agendaItems Review議題（順序の昇順、未設定なら空、UC-SR-004）
  * @param participants Review 参加者（UC-SR-003）
  */
 record SprintReviewResponse(
@@ -37,6 +40,7 @@ record SprintReviewResponse(
     @Nullable String summary,
     List<DemoTargetResponse> demoTargets,
     List<IncompleteItemResponse> incompleteItems,
+    List<AgendaItemResponse> agendaItems,
     List<ParticipantResponse> participants) {
 
   static SprintReviewResponse from(SprintReview review) {
@@ -50,6 +54,7 @@ record SprintReviewResponse(
         review.getSummary(),
         review.getDemoTargets().stream().map(DemoTargetResponse::from).toList(),
         review.getIncompleteItems().stream().map(IncompleteItemResponse::from).toList(),
+        review.getAgendaItems().stream().map(AgendaItemResponse::from).toList(),
         review.getParticipants().stream().map(ParticipantResponse::from).toList());
   }
 
@@ -93,6 +98,35 @@ record SprintReviewResponse(
   }
 
   /**
+   * Review議題（INF-SR-03）。
+   *
+   * @param id 議題の ID
+   * @param agendaType 区分（コード値）
+   * @param title 議題名
+   * @param displayOrder 順序（1 から）
+   * @param description 説明
+   * @param createdAt 作成日時
+   */
+  record AgendaItemResponse(
+      String id,
+      ReviewAgendaType agendaType,
+      String title,
+      int displayOrder,
+      @Nullable String description,
+      LocalDateTime createdAt) {
+
+    static AgendaItemResponse from(ReviewAgenda agenda) {
+      return new AgendaItemResponse(
+          idString(agenda.getId()),
+          agenda.getAgendaType(),
+          agenda.getTitle(),
+          agenda.getDisplayOrder(),
+          agenda.getDescription(),
+          agenda.getCreatedAt());
+    }
+  }
+
+  /**
    * Review 参加者。
    *
    * @param id 参加者の ID
@@ -117,5 +151,4 @@ record SprintReviewResponse(
           participant.role(),
           participant.registeredAt());
     }
-  }
-}
+  }}

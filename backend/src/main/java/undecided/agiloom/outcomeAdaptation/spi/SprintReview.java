@@ -17,8 +17,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import lombok.Getter;
@@ -76,6 +79,11 @@ public class SprintReview {
   @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
   @JoinColumn(name = "sprint_review_id", nullable = false, updatable = false)
   protected List<SprintReviewIncompleteItem> incompleteItems = new ArrayList<>();
+
+  /** Review議題（INF-SR-03、UC-SR-004）。 */
+  @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+  @JoinColumn(name = "sprint_review_id", nullable = false, updatable = false)
+  protected List<ReviewAgenda> agendaItems = new ArrayList<>();
 
   /**
    * Review 参加者（INF-SR-02、UC-SR-003）。物理データモデルの {@code attendees} 列に JSON で保存する。
@@ -171,6 +179,76 @@ public class SprintReview {
   }
 
   /**
+   * Review議題を設定する（UC-SR-004）。渡した一覧でこの Sprint Review の議題全体を設定し直す。
+   *
+   * <p>議題名が同じ議題は既存の議題として扱い（INF-SR-03 の同一性）、ID と作成日時を保ったまま区分・順序・説明を更新する
+   * （代替フロー3a）。一覧にない議題は削除し、新しい議題名の議題は追加する。
+   *
+   * @param newAgendaItems 設定する議題の一覧
+   * @param now 設定日時
+   * @throws IllegalStateException 準備中・準備完了でない場合（何も変更しない）
+   * @throws IllegalArgumentException 議題名が重複する、または必須議題（Sprint Goalの確認・成果デモ）がない場合（何も変更しない、制約1）
+   */
+  public void setAgenda(List<ReviewAgenda> newAgendaItems, LocalDateTime now) {
+    requireAgendaSettable();
+    requireValidAgenda(newAgendaItems);
+
+    Map<String, ReviewAgenda> currentByTitle = new HashMap<>();
+    for (ReviewAgenda agenda : agendaItems) {
+      currentByTitle.put(agenda.getTitle(), agenda);
+    }
+    Set<String> newTitles = new HashSet<>();
+    for (ReviewAgenda agenda : newAgendaItems) {
+      newTitles.add(agenda.getTitle());
+    }
+    agendaItems.removeIf(agenda -> !newTitles.contains(agenda.getTitle()));
+    for (ReviewAgenda agenda : newAgendaItems) {
+      ReviewAgenda current = currentByTitle.get(agenda.getTitle());
+      if (current == null) {
+        agendaItems.add(agenda);
+      } else {
+        current.resetBy(agenda);
+      }
+    }
+    this.updatedAt = now;
+  }
+
+  /** 議題名の重複と必須議題を照合する（INF-SR-03 の同一性、UC-SR-004 制約1）。必須議題は区分で判定する（ADR-003）。 */
+  private static void requireValidAgenda(List<ReviewAgenda> newAgendaItems) {
+    Set<String> titles = new HashSet<>();
+    Set<ReviewAgendaType> types = new HashSet<>();
+    for (ReviewAgenda agenda : newAgendaItems) {
+      if (!titles.add(agenda.getTitle())) {
+        throw new IllegalArgumentException("Duplicate agenda title: " + agenda.getTitle());
+      }
+      types.add(agenda.getAgendaType());
+    }
+    for (ReviewAgendaType required :
+        List.of(ReviewAgendaType.SPRINT_GOAL_CHECK, ReviewAgendaType.INCREMENT_DEMO)) {
+      if (!types.contains(required)) {
+        throw new IllegalArgumentException("Required agenda is missing: " + required);
+      }
+    }
+  }
+
+  /**
+   * 議題を設定できる状態か（準備中 PREPARING または準備完了 PREPARED か）を検証する（UC-SR-004）。
+   *
+   * <p>議題の照合より前に状態の不整合を返すため、呼び出し側が {@link #setAgenda} の前にも使う。
+   *
+   * @throws IllegalStateException 準備中・準備完了でない場合
+   */
+  public void requireAgendaSettable() {
+    if (status != SprintReviewStatus.PREPARING && status != SprintReviewStatus.PREPARED) {
+      throw new IllegalStateException(
+          "Agenda can only be set while the Sprint Review is preparing or prepared: sprint "
+              + sprintId.value()
+              + " is "
+              + status);
+    }
+  }
+
+  /**
    * Review 参加者を登録する（UC-SR-003）。登録済みの参加者は残し、新しい参加者を加える。
    *
    * <p>チーム構成との照合（制約1・2）は呼び出し側で行う。
@@ -214,10 +292,19 @@ public class SprintReview {
     }
   }
 
+
+  /** Review議題を順序（displayOrder）の昇順で返す（変更不可）。 */
+  public List<ReviewAgenda> getAgendaItems() {
+    return agendaItems.stream()
+        .sorted(Comparator.comparingInt(ReviewAgenda::getDisplayOrder))
+        .toList();
+  }
+
   /** Review 参加者を返す（変更不可）。 */
   public List<ReviewParticipant> getParticipants() {
     return participants;
   }
+
 
   /** デモ対象インクリメントを返す（変更不可）。 */
   public List<SprintReviewDemoTarget> getDemoTargets() {
