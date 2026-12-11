@@ -156,4 +156,16 @@ public class Task {
   public boolean isUrgent() {
     return taskType == TaskType.URGENT;
   }
+
+  /**
+   * 指定したスプリントに所属する、論理削除されていない Urgent タスクかを返す。
+   *
+   * <p>Urgent タスクの更新（UC-SP-021）と参照（UC-SP-022）は、これを満たさないタスクを「存在しない」として扱う。
+   *
+   * @param sprintId 対象スプリントのID
+   * @return 未削除で、指定したスプリントに所属し、種類が URGENT の場合 true
+   */
+  public boolean isActiveUrgentOf(@NonNull SnowflakeId sprintId) {
+    return deletedAt == null && this.sprintId.equals(sprintId) && isUrgent();
+  }
 }

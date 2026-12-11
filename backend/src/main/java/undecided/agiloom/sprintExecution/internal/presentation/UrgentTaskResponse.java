@@ -14,7 +14,7 @@ import undecided.agiloom.sprintExecution.spi.TaskStatus;
 import undecided.agiloom.sprintExecution.spi.TaskType;
 
 /**
- * Urgentタスクのレスポンス（UC-SP-020・UC-SP-021）。ID は JavaScript の Number 精度対策のため文字列で返す。
+ * Urgentタスクのレスポンス（UC-SP-020・UC-SP-021・UC-SP-022）。ID は JavaScript の Number 精度対策のため文字列で返す。
  */
 @Data
 @Builder
