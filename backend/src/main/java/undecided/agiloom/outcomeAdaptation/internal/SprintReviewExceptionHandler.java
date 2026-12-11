@@ -30,7 +30,7 @@ class SprintReviewExceptionHandler {
   /**
    * 数値でない ID（NumberFormatException を含む）は 400 とする。参加者登録で定義にない役割、チーム構成と一致しない参加者
    * （UC-SR-003 制約1・2）、参加者名・従業員の重複、議題設定で定義にない区分、議題名の重複、必須議題の欠落（UC-SR-004
-   * 制約1）も該当する。
+   * 制約1）、フィードバック記録で定義にない関連の種別・関連の重複・空白の内容や発言者（UC-SR-007）も該当する。
    */
   @ExceptionHandler(IllegalArgumentException.class)
   ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
@@ -43,8 +43,8 @@ class SprintReviewExceptionHandler {
   }
 
   /**
-   * 権限のない従業員による開始・準備・参加者登録・議題設定は 403 とする（UC-SR-001 制約3、UC-SR-002 SR-02 制約1、UC-SR-003・UC-SR-004 の
-   * 関連アクターは PO・SM）。
+   * 権限のない従業員による開始・準備・参加者登録・議題設定・フィードバック記録は 403 とする（UC-SR-001 制約3、UC-SR-002 SR-02 制約1、
+   * UC-SR-003・UC-SR-004 の関連アクターは PO・SM、UC-SR-007 の関連アクターは PO・SM・ステークホルダー）。
    */
   @ExceptionHandler(SprintReviewPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(SprintReviewPermissionDeniedException ex) {
@@ -54,7 +54,8 @@ class SprintReviewExceptionHandler {
   /**
    * 状態の不整合は 409 とする。終了していない Sprint での開始・開始済みの Sprint での再開始（UC-SR-001 制約1・2）、
    * 準備中でない Sprint Review の準備（UC-SR-002、TR-SR-02）、準備中・準備完了でない Sprint Review への参加者登録
-   * （UC-SR-003）・議題設定（UC-SR-004）、準備されていない Sprint Review の成果確認（UC-SR-005 前置条件）が該当する。
+   * （UC-SR-003）・議題設定（UC-SR-004）、準備されていない Sprint Review の成果確認（UC-SR-005 前置条件）、開催中でない
+   * Sprint Review へのフィードバック記録（UC-SR-007 前置条件）が該当する。
    */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {

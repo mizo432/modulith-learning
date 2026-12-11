@@ -1,6 +1,7 @@
 package undecided.agiloom.outcomeAdaptation.internal;
 
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.Objects;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -9,13 +10,16 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
  * Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する、UC-SR-003
- * Review参加者を登録する、UC-SR-004 Review議題を設定する）。
+ * Review参加者を登録する、UC-SR-004 Review議題を設定する、UC-SR-007 ステークホルダーフィードバックを記録する）。
  */
 @RestController
 class SprintReviewCommandController {
@@ -24,6 +28,7 @@ class SprintReviewCommandController {
   private final PrepareSprintReviewCommandService prepareSprintReviewCommandService;
   private final RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService;
   private final SetReviewAgendaCommandService setReviewAgendaCommandService;
+  private final RecordReviewFeedbackCommandService recordReviewFeedbackCommandService;
   private final SprintReviewQueryService sprintReviewQueryService;
 
   SprintReviewCommandController(
@@ -31,11 +36,13 @@ class SprintReviewCommandController {
       PrepareSprintReviewCommandService prepareSprintReviewCommandService,
       RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService,
       SetReviewAgendaCommandService setReviewAgendaCommandService,
+      RecordReviewFeedbackCommandService recordReviewFeedbackCommandService,
       SprintReviewQueryService sprintReviewQueryService) {
     this.startSprintReviewCommandService = startSprintReviewCommandService;
     this.prepareSprintReviewCommandService = prepareSprintReviewCommandService;
     this.registerReviewParticipantsCommandService = registerReviewParticipantsCommandService;
     this.setReviewAgendaCommandService = setReviewAgendaCommandService;
+    this.recordReviewFeedbackCommandService = recordReviewFeedbackCommandService;
     this.sprintReviewQueryService = sprintReviewQueryService;
   }
 
@@ -134,6 +141,41 @@ class SprintReviewCommandController {
 
     SnowflakeId id = registerReviewParticipantsCommandService.execute(command);
     return responseOf(id);
+  }
+
+  /**
+   * 開催中の Sprint Review にステークホルダーのフィードバックを記録する。関連・添付資料は並び順のまま保存する。
+   *
+   * <p>関連の種別はコード値で受け取り、定義にない値（表示ラベルを含む）は 400 とする（ADR-003）。関連・添付資料・補足の省略は、
+   * それぞれなしとして扱う（代替フロー4a・5a）。
+   */
+  @PostMapping("/api/v1/sprints/{sprintId}/sprint-review/feedbacks")
+  public ResponseEntity<ReviewFeedbackResponse> recordReviewFeedback(
+      @PathVariable String sprintId, @Valid @RequestBody RecordReviewFeedbackRequest request) {
+    List<RecordReviewFeedbackRequest.RelatedItem> relatedItems = request.getRelatedItems();
+    List<String> attachments = request.getAttachments();
+    RecordReviewFeedbackCommand command =
+        new RecordReviewFeedbackCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())),
+            Objects.requireNonNull(request.getContent()),
+            Objects.requireNonNull(request.getSpeaker()),
+            request.getSupplement(),
+            relatedItems == null
+                ? List.of()
+                : relatedItems.stream()
+                    .map(
+                        item ->
+                            new ReviewFeedbackRelatedItem(
+                                ReviewFeedbackRelatedItemType.valueOf(
+                                    Objects.requireNonNull(item.getType())),
+                                RequestIds.of(Objects.requireNonNull(item.getItemId()))))
+                    .toList(),
+            attachments == null ? List.of() : attachments);
+
+    SnowflakeId id = recordReviewFeedbackCommandService.execute(command);
+    ReviewFeedback feedback = sprintReviewQueryService.findFeedbackById(id).orElseThrow();
+    return ResponseEntity.ok(ReviewFeedbackResponse.from(feedback));
   }
 
   private ResponseEntity<SprintReviewResponse> responseOf(SnowflakeId id) {

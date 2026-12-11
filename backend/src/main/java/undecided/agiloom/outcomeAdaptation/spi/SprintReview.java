@@ -1,11 +1,11 @@
 package undecided.agiloom.outcomeAdaptation.spi;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -304,6 +304,21 @@ public class SprintReview {
         && status != SprintReviewStatus.COMPLETED) {
       throw new IllegalStateException(
           "Sprint outcome can only be confirmed after the Sprint Review is prepared: sprint "
+              + sprintId.value()
+              + " is "
+              + status);
+    }
+  }
+
+  /**
+   * フィードバックを記録できる状態か（開催中 IN_PROGRESS か）を検証する（UC-SR-007 前置条件「Sprint Reviewが実施中であること」）。
+   *
+   * @throws IllegalStateException 開催中でない場合
+   */
+  public void requireFeedbackRecordable() {
+    if (status != SprintReviewStatus.IN_PROGRESS) {
+      throw new IllegalStateException(
+          "Feedback can only be recorded while the Sprint Review is in progress: sprint "
               + sprintId.value()
               + " is "
               + status);
