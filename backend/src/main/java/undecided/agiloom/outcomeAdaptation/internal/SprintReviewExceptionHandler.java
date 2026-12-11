@@ -54,7 +54,7 @@ class SprintReviewExceptionHandler {
   /**
    * 状態の不整合は 409 とする。終了していない Sprint での開始・開始済みの Sprint での再開始（UC-SR-001 制約1・2）、
    * 準備中でない Sprint Review の準備（UC-SR-002、TR-SR-02）、準備中・準備完了でない Sprint Review への参加者登録
-   * （UC-SR-003）・議題設定（UC-SR-004）、開催中でない Sprint Review でのデモの記録（UC-SR-006 前置条件）が該当する。
+   * （UC-SR-003）・議題設定（UC-SR-004）、開催中でない Sprint Review でのデモの記録（UC-SR-006 前置条件）、準備されていない Sprint Review の成果確認（UC-SR-005 前置条件）が該当する。
    */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {

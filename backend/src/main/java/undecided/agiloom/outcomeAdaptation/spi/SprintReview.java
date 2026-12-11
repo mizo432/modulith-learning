@@ -359,6 +359,24 @@ public class SprintReview {
   }
 
   /**
+   * Sprint の成果を確認できる状態か（準備完了 PREPARED・開催中 IN_PROGRESS・完了 COMPLETED か）を検証する
+   * （UC-SR-005 前置条件「Sprint Review が準備されていること（UC-SR-002 完了）」）。
+   *
+   * @throws IllegalStateException 未準備・準備中の場合
+   */
+  public void requireOutcomeConfirmable() {
+    if (status != SprintReviewStatus.PREPARED
+        && status != SprintReviewStatus.IN_PROGRESS
+        && status != SprintReviewStatus.COMPLETED) {
+      throw new IllegalStateException(
+          "Sprint outcome can only be confirmed after the Sprint Review is prepared: sprint "
+              + sprintId.value()
+              + " is "
+              + status);
+    }
+  }
+
+  /**
    * この Sprint Review に準備したデモ対象を ID で探す（UC-SR-006 前置条件「デモ対象のインクリメントが準備されていること」）。
    *
    * @param demoTargetId デモ対象の ID

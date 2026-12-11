@@ -20,8 +20,7 @@ public class SprintProgressQueryController {
   /** スプリントの作業状態・リスク・依存関係を返す。 */
   @GetMapping("/api/v1/sprints/{sprintId}/progress")
   public ResponseEntity<SprintProgressResponse> getProgress(@PathVariable String sprintId) {
-    // String→SnowflakeId の変換器は登録されていないため、文字列で受けて変換する（数値でなければ 400）
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(sprintId));
+    SnowflakeId id = Ids.of(sprintId);
     return ResponseEntity.ok(SprintProgressResponse.from(sprintProgressQueryService.getProgress(id)));
   }
 }
