@@ -61,15 +61,9 @@ class StartSprintReviewCommandService {
     SnowflakeId actorEmployeeId = command.actorEmployeeId();
 
     ReviewTargetSprint target =
-        reviewTargetSprintQuery
-            .findById(sprintId)
-            .orElseThrow(
-                () -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
-    if (!scrumTeamRoleCheck.isProductOwnerOrScrumMaster(target.scrumTeamId(), actorEmployeeId)) {
-      throw new SprintReviewPermissionDeniedException(
-          "Only the Product Owner or Scrum Master of the team can start a Sprint Review: employee "
-              + actorEmployeeId.value());
-    }
+        SprintReviewCommandSupport.requireTargetSprint(reviewTargetSprintQuery, sprintId);
+    SprintReviewCommandSupport.requireProductOwnerOrScrumMaster(
+        scrumTeamRoleCheck, target.scrumTeamId(), actorEmployeeId, "start a Sprint Review");
     if (!target.ended()) {
       throw new IllegalStateException(
           "Sprint Review can only be started for an ended sprint: " + sprintId.value());
