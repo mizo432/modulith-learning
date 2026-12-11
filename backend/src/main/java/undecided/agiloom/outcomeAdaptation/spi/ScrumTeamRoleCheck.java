@@ -27,4 +27,13 @@ public interface ScrumTeamRoleCheck {
    * @return PO・SM・メンバーのいずれかであれば true。チームが存在しない場合は false
    */
   boolean isTeamMember(SnowflakeId scrumTeamId, SnowflakeId employeeId);
+
+  /**
+   * 従業員が指定したチームの PO であるかを返します（UC-SR-008 制約2 PO のみがフィードバックを分類できる）。
+   *
+   * @param scrumTeamId スクラムチームの ID
+   * @param employeeId 従業員の ID
+   * @return PO であれば true。チームが存在しない、または PO が未設定の場合は false
+   */
+  boolean isProductOwner(SnowflakeId scrumTeamId, SnowflakeId employeeId);
 }

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackCategory;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
@@ -21,7 +22,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 /**
  * Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する、UC-SR-003
  * Review参加者を登録する、UC-SR-004 Review議題を設定する、UC-SR-006 インクリメントをデモする、UC-SR-007
- * ステークホルダーフィードバックを記録する）。
+ * ステークホルダーフィードバックを記録する、UC-SR-008 フィードバックを分類する）。
  */
 @RestController
 class SprintReviewCommandController {
@@ -31,6 +32,7 @@ class SprintReviewCommandController {
   private final RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService;
   private final SetReviewAgendaCommandService setReviewAgendaCommandService;
   private final RecordReviewFeedbackCommandService recordReviewFeedbackCommandService;
+  private final ClassifyReviewFeedbackCommandService classifyReviewFeedbackCommandService;
   private final DemonstrateIncrementCommandService demonstrateIncrementCommandService;
   private final SprintReviewQueryService sprintReviewQueryService;
 
@@ -40,6 +42,7 @@ class SprintReviewCommandController {
       RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService,
       SetReviewAgendaCommandService setReviewAgendaCommandService,
       RecordReviewFeedbackCommandService recordReviewFeedbackCommandService,
+      ClassifyReviewFeedbackCommandService classifyReviewFeedbackCommandService,
       DemonstrateIncrementCommandService demonstrateIncrementCommandService,
       SprintReviewQueryService sprintReviewQueryService) {
     this.startSprintReviewCommandService = startSprintReviewCommandService;
@@ -47,6 +50,7 @@ class SprintReviewCommandController {
     this.registerReviewParticipantsCommandService = registerReviewParticipantsCommandService;
     this.setReviewAgendaCommandService = setReviewAgendaCommandService;
     this.recordReviewFeedbackCommandService = recordReviewFeedbackCommandService;
+    this.classifyReviewFeedbackCommandService = classifyReviewFeedbackCommandService;
     this.demonstrateIncrementCommandService = demonstrateIncrementCommandService;
     this.sprintReviewQueryService = sprintReviewQueryService;
   }
@@ -181,6 +185,29 @@ class SprintReviewCommandController {
     SnowflakeId id = recordReviewFeedbackCommandService.execute(command);
     ReviewFeedback feedback = sprintReviewQueryService.findFeedbackById(id).orElseThrow();
     return ResponseEntity.ok(ReviewFeedbackResponse.from(feedback));
+  }
+
+  /**
+   * 対象 Sprint の Sprint Review のフィードバックを分類する。複数指定すると、同じ分類を一括で適用する（代替フロー2a）。
+   * 分類したフィードバックを指定した順で返す。
+   *
+   * <p>分類はコード値で受け取り、定義にない値（表示ラベルを含む）は 400 とする（制約1、ADR-003）。
+   */
+  @PutMapping("/api/v1/sprints/{sprintId}/sprint-review/feedbacks/classification")
+  public ResponseEntity<List<ReviewFeedbackResponse>> classifyReviewFeedback(
+      @PathVariable String sprintId, @Valid @RequestBody ClassifyReviewFeedbackRequest request) {
+    ClassifyReviewFeedbackCommand command =
+        new ClassifyReviewFeedbackCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())),
+            Objects.requireNonNull(request.getFeedbackIds()).stream().map(RequestIds::of).toList(),
+            ReviewFeedbackCategory.valueOf(Objects.requireNonNull(request.getCategory())));
+
+    List<SnowflakeId> ids = classifyReviewFeedbackCommandService.execute(command);
+    return ResponseEntity.ok(
+        sprintReviewQueryService.findFeedbacksByIds(ids).stream()
+            .map(ReviewFeedbackResponse::from)
+            .toList());
   }
 
   /**

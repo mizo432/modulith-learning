@@ -11,6 +11,7 @@ import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -36,6 +38,7 @@ import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackCategory;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
@@ -62,6 +65,7 @@ class SprintReviewCommandControllerTest {
   @Mock private SetReviewAgendaCommandService setReviewAgendaCommandService;
   @Mock private DemonstrateIncrementCommandService demonstrateIncrementCommandService;
   @Mock private RecordReviewFeedbackCommandService recordReviewFeedbackCommandService;
+  @Mock private ClassifyReviewFeedbackCommandService classifyReviewFeedbackCommandService;
   @Mock private SprintReviewQueryService sprintReviewQueryService;
 
   private MockMvc mockMvc;
@@ -75,6 +79,7 @@ class SprintReviewCommandControllerTest {
             registerReviewParticipantsCommandService,
             setReviewAgendaCommandService,
             recordReviewFeedbackCommandService,
+            classifyReviewFeedbackCommandService,
             demonstrateIncrementCommandService,
             sprintReviewQueryService);
     mockMvc =
@@ -1465,5 +1470,229 @@ class SprintReviewCommandControllerTest {
     assertProblem(result, 400);
     assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
         .isEqualTo("Duplicate related item: STORY 3001");
+  }
+
+  @Test
+  @DisplayName("記録したフィードバックの応答では、分類と分類日時はnull（未分類）で返る（UC-SR-008 で応答に追加した項目）")
+  void shouldReturnRecordedFeedbackAsUnclassified() throws Exception {
+    givenFeedbackRecorded();
+
+    MvcResult result = postFeedback("1001", VALID_FEEDBACK_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    Map<String, Object> body =
+        JsonPath.read(result.getResponse().getContentAsString(), "$");
+    assertThat(body.get("category")).isNull();
+    assertThat(body.get("classifiedAt")).isNull();
+  }
+
+  // ---- UC-SR-008 フィードバックを分類する ----
+
+  private static final SnowflakeId FEEDBACK_ID_2 = SnowflakeId.of(9502L);
+  private static final LocalDateTime CLASSIFIED_AT = LocalDateTime.of(2026, 12, 13, 14, 0);
+
+  private static String classificationBody(String feedbackIdsJson, String category) {
+    return """
+        {"actorEmployeeId":"8001","feedbackIds":%s,"category":"%s"}
+        """
+        .formatted(feedbackIdsJson, category);
+  }
+
+  private static final String VALID_CLASSIFICATION_BODY =
+      classificationBody("[\"9501\",\"9502\"]", "BUG");
+
+  private MvcResult putClassification(String sprintId, String body) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.put(
+                    "/api/v1/sprints/" + sprintId + "/sprint-review/feedbacks/classification")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private static ReviewFeedback classifiedFeedback(
+      SnowflakeId id, ReviewFeedbackCategory category) {
+    ReviewFeedback feedback =
+        ReviewFeedback.record(
+            id,
+            REVIEW_ID,
+            "検索結果の並び順を関連度順にしてほしい",
+            "顧客 花子",
+            null,
+            List.of(),
+            List.of(),
+            SnowflakeId.of(8501L),
+            RECORDED_AT);
+    feedback.classify(category, CLASSIFIED_AT);
+    return feedback;
+  }
+
+  private void givenClassified(ReviewFeedbackCategory category) {
+    List<SnowflakeId> ids = List.of(FEEDBACK_ID, FEEDBACK_ID_2);
+    when(classifyReviewFeedbackCommandService.execute(any())).thenReturn(ids);
+    when(sprintReviewQueryService.findFeedbacksByIds(ids))
+        .thenReturn(
+            List.of(
+                classifiedFeedback(FEEDBACK_ID, category),
+                classifiedFeedback(FEEDBACK_ID_2, category)));
+  }
+
+  @Test
+  @DisplayName("分類したとき、200で分類したフィードバックを指定した順に返す（IDは文字列、分類はコード値、基本フロー7・8）")
+  void shouldReturnClassifiedFeedbacks() throws Exception {
+    givenClassified(ReviewFeedbackCategory.BUG);
+
+    MvcResult result = putClassification("1001", VALID_CLASSIFICATION_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<List<String>>read(json, "$[*].id")).containsExactly("9501", "9502");
+    assertThat(JsonPath.<List<String>>read(json, "$[*].category")).containsExactly("BUG", "BUG");
+    assertThat(LocalDateTime.parse(JsonPath.<String>read(json, "$[0].classifiedAt")))
+        .isEqualTo(CLASSIFIED_AT);
+    assertThat(JsonPath.<String>read(json, "$[0].content"))
+        .isEqualTo("検索結果の並び順を関連度順にしてほしい");
+  }
+
+  @Test
+  @DisplayName("分類したとき、パスのSprint ID・操作者・フィードバックID（指定した順）・分類（enum定数）をコマンドに渡す")
+  void shouldPassClassificationToCommand() throws Exception {
+    givenClassified(ReviewFeedbackCategory.BUG);
+
+    putClassification("1001", VALID_CLASSIFICATION_BODY);
+
+    ArgumentCaptor<ClassifyReviewFeedbackCommand> captor =
+        ArgumentCaptor.forClass(ClassifyReviewFeedbackCommand.class);
+    verify(classifyReviewFeedbackCommandService).execute(captor.capture());
+    ClassifyReviewFeedbackCommand command = captor.getValue();
+    assertThat(command.sprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(command.actorEmployeeId()).isEqualTo(SnowflakeId.of(8001L));
+    assertThat(command.feedbackIds()).containsExactly(FEEDBACK_ID, FEEDBACK_ID_2);
+    assertThat(command.category()).isEqualTo(ReviewFeedbackCategory.BUG);
+  }
+
+  @ParameterizedTest(name = "分類のコード値 {0} を受け付ける")
+  @EnumSource(ReviewFeedbackCategory.class)
+  @DisplayName("7種類の分類のコード値はいずれも受け付け、同じenum定数でコマンドに渡す（制約1）")
+  void shouldAcceptEveryCategoryCode(ReviewFeedbackCategory category) throws Exception {
+    givenClassified(category);
+
+    MvcResult result =
+        putClassification("1001", classificationBody("[\"9501\",\"9502\"]", category.name()));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    ArgumentCaptor<ClassifyReviewFeedbackCommand> captor =
+        ArgumentCaptor.forClass(ClassifyReviewFeedbackCommand.class);
+    verify(classifyReviewFeedbackCommandService).execute(captor.capture());
+    assertThat(captor.getValue().category()).isEqualTo(category);
+  }
+
+  /** 分類リクエストの項目を 1 つだけ欠いた、または不正にした本文（それ以外は受け付けられる内容）。 */
+  static Stream<Arguments> invalidClassificationBodies() {
+    return Stream.of(
+        Arguments.of(
+            "actorEmployeeIdを省略", "{\"feedbackIds\":[\"9501\"],\"category\":\"BUG\"}"),
+        Arguments.of(
+            "actorEmployeeIdが空白",
+            "{\"actorEmployeeId\":\" \",\"feedbackIds\":[\"9501\"],\"category\":\"BUG\"}"),
+        Arguments.of(
+            "操作者IDが数値でない",
+            "{\"actorEmployeeId\":\"abc\",\"feedbackIds\":[\"9501\"],\"category\":\"BUG\"}"),
+        Arguments.of(
+            "feedbackIdsを省略", "{\"actorEmployeeId\":\"8001\",\"category\":\"BUG\"}"),
+        Arguments.of("feedbackIdsが空の一覧", classificationBody("[]", "BUG")),
+        Arguments.of("feedbackIdsの要素がnull", classificationBody("[null]", "BUG")),
+        Arguments.of("feedbackIdsの要素が空白", classificationBody("[\" \"]", "BUG")),
+        Arguments.of("feedbackIdsの要素が数値でない", classificationBody("[\"9501\",\"abc\"]", "BUG")),
+        Arguments.of(
+            "分類を省略", "{\"actorEmployeeId\":\"8001\",\"feedbackIds\":[\"9501\"]}"),
+        Arguments.of("分類が空文字", classificationBody("[\"9501\"]", "")),
+        Arguments.of("分類が空白", classificationBody("[\"9501\"]", " ")),
+        Arguments.of("分類が定義にないコード値", classificationBody("[\"9501\"]", "FEATURE_REQUEST")),
+        Arguments.of("分類のコード値が小文字", classificationBody("[\"9501\"]", "bug")),
+        Arguments.of(
+            "分類に表示ラベルを指定（ADR-003 コード値で受け取る）",
+            classificationBody("[\"9501\"]", ReviewFeedbackCategory.BUG.label())));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidClassificationBodies")
+  @DisplayName("分類リクエストが不正なとき、400のProblem Detailsとなりコマンドは実行されない（制約1、不正な入力は400）")
+  void shouldRejectInvalidClassificationRequest(String caseName, String body) throws Exception {
+    MvcResult result = putClassification("1001", body);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(classifyReviewFeedbackCommandService);
+  }
+
+  @Test
+  @DisplayName("分類のSprint IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectClassificationWithNonNumericSprintId() throws Exception {
+    MvcResult result = putClassification("abc", VALID_CLASSIFICATION_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(classifyReviewFeedbackCommandService);
+  }
+
+  @Test
+  @DisplayName("フィードバックIDの重複など入力の照合に失敗したとき、400のProblem Detailsで理由を返す")
+  void shouldReturnBadRequestWhenClassificationInputRejected() throws Exception {
+    when(classifyReviewFeedbackCommandService.execute(any()))
+        .thenThrow(new IllegalArgumentException("Duplicate feedback: 9501"));
+
+    MvcResult result = putClassification("1001", VALID_CLASSIFICATION_BODY);
+
+    assertProblem(result, 400);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Duplicate feedback: 9501");
+  }
+
+  @Test
+  @DisplayName("Sprint Review・Sprint・フィードバックが存在しないとき、分類は404のProblem Detailsを返す")
+  void shouldReturnNotFoundWhenClassifyingMissingFeedback() throws Exception {
+    when(classifyReviewFeedbackCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Review feedback not found: 9501"));
+
+    MvcResult result = putClassification("1001", VALID_CLASSIFICATION_BODY);
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("操作者がPOでないとき、分類は403のProblem Detailsを返す（制約2）")
+  void shouldReturnForbiddenWhenClassifyingByNonProductOwner() throws Exception {
+    when(classifyReviewFeedbackCommandService.execute(any()))
+        .thenThrow(new SprintReviewPermissionDeniedException("Only the Product Owner can classify"));
+
+    MvcResult result = putClassification("1001", VALID_CLASSIFICATION_BODY);
+
+    assertProblem(result, 403);
+  }
+
+  @Test
+  @DisplayName("同時の分類でフィードバックのversionが競合したとき、409のProblem Detailsを返す（楽観ロック）")
+  void shouldReturnConflictOnFeedbackOptimisticLockFailure() throws Exception {
+    when(classifyReviewFeedbackCommandService.execute(any()))
+        .thenThrow(new ObjectOptimisticLockingFailureException(ReviewFeedback.class, FEEDBACK_ID));
+
+    MvcResult result = putClassification("1001", VALID_CLASSIFICATION_BODY);
+
+    assertProblem(result, 409);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Review feedback was updated by another request");
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewのversionが競合したときの409の理由は、従来の文言のまま変わらない")
+  void shouldKeepSprintReviewOptimisticLockMessage() throws Exception {
+    when(prepareSprintReviewCommandService.execute(any()))
+        .thenThrow(new ObjectOptimisticLockingFailureException(SprintReview.class, REVIEW_ID));
+
+    MvcResult result = postPreparation("1001", VALID_PREPARE_BODY);
+
+    assertProblem(result, 409);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Sprint Review was updated by another request");
   }
 }
