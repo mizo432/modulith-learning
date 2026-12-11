@@ -10,6 +10,7 @@ package undecided.agiloom.outcomeAdaptation.internal;
  *   <li>議題設定（UC-SR-004 関連アクター ACT-02・ACT-03）: 対象 Sprint のチームの PO または SM のみ
  *   <li>フィードバック記録（UC-SR-007 関連アクター ACT-02・ACT-03・ACT-05）: 対象 Sprint のチームの PO・SM、または Review
  *       参加者に役割 STAKEHOLDER で登録された従業員のみ
+ *   <li>デモの記録（UC-SR-006 関連アクター ACT-04）: 対象 Sprint のチームの開発者（PO・SM でないメンバー）のみ
  * </ul>
  */
 class SprintReviewPermissionDeniedException extends RuntimeException {
