@@ -27,10 +27,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
@@ -38,11 +40,12 @@ import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewDemoTarget;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewIncompleteItem;
+import undecided.agiloom.outcomeAdaptation.spi.SprintReviewStatus;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定）")
+@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ）")
 class SprintReviewCommandControllerTest {
 
   private static final String VALID_BODY =
@@ -54,6 +57,7 @@ class SprintReviewCommandControllerTest {
   @Mock private PrepareSprintReviewCommandService prepareSprintReviewCommandService;
   @Mock private RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService;
   @Mock private SetReviewAgendaCommandService setReviewAgendaCommandService;
+  @Mock private DemonstrateIncrementCommandService demonstrateIncrementCommandService;
   @Mock private SprintReviewQueryService sprintReviewQueryService;
 
   private MockMvc mockMvc;
@@ -66,6 +70,7 @@ class SprintReviewCommandControllerTest {
             prepareSprintReviewCommandService,
             registerReviewParticipantsCommandService,
             setReviewAgendaCommandService,
+            demonstrateIncrementCommandService,
             sprintReviewQueryService);
     mockMvc =
         MockMvcBuilders.standaloneSetup(controller)
@@ -976,4 +981,216 @@ class SprintReviewCommandControllerTest {
     MvcResult result = postParticipants("1001", VALID_PARTICIPANTS_BODY);
 
     assertProblem(result, 409);
-  }}
+  }
+
+  // ---- UC-SR-006 インクリメントをデモする ----
+
+  private static final LocalDateTime DEMONSTRATED_AT = LocalDateTime.of(2026, 12, 12, 10, 0);
+
+  private static final String VALID_DEMONSTRATION_BODY =
+      """
+      {"actorEmployeeId":"8003",
+       "description":"キーワード検索を実演",
+       "outcome":"SUCCEEDED",
+       "result":"検索結果が1秒以内に表示された"}
+      """;
+
+  private MvcResult postDemonstration(String sprintId, String demoTargetId, String body)
+      throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.post(
+                    "/api/v1/sprints/"
+                        + sprintId
+                        + "/sprint-review/demo-targets/"
+                        + demoTargetId
+                        + "/demonstration")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  /** 準備したデモ対象（9001）に失敗のデモを記録した、開催中の Sprint Review。 */
+  private static SprintReview demonstratedReview() {
+    SprintReview review = preparedReview();
+    ReflectionTestUtils.setField(review, "status", SprintReviewStatus.IN_PROGRESS);
+    review.demonstrate(
+        SnowflakeId.of(9001L),
+        null,
+        DemoOutcome.FAILED,
+        "検索結果が表示されなかった",
+        "検索インデックスが未作成だった",
+        DEMONSTRATED_AT);
+    return review;
+  }
+
+  private void givenDemonstrated() {
+    when(demonstrateIncrementCommandService.execute(any())).thenReturn(REVIEW_ID);
+    when(sprintReviewQueryService.findById(REVIEW_ID))
+        .thenReturn(Optional.of(demonstratedReview()));
+  }
+
+  @Test
+  @DisplayName("デモを記録したとき、200でデモ対象の成否（コード値）・実施結果・失敗の理由・実施日時を含むSprint Reviewを返す（基本フロー7）")
+  void shouldReturnDemonstratedReview() throws Exception {
+    givenDemonstrated();
+
+    MvcResult result = postDemonstration("1001", "9001", VALID_DEMONSTRATION_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.id")).isEqualTo("7001");
+    assertThat(JsonPath.<String>read(json, "$.status")).isEqualTo("IN_PROGRESS");
+    assertThat(JsonPath.<String>read(json, "$.demoTargets[0].id")).isEqualTo("9001");
+    assertThat(JsonPath.<String>read(json, "$.demoTargets[0].outcome")).isEqualTo("FAILED");
+    assertThat(JsonPath.<String>read(json, "$.demoTargets[0].result"))
+        .isEqualTo("検索結果が表示されなかった");
+    assertThat(JsonPath.<String>read(json, "$.demoTargets[0].failureReason"))
+        .isEqualTo("検索インデックスが未作成だった");
+    assertThat(JsonPath.<String>read(json, "$.demoTargets[0].demonstratedAt"))
+        .startsWith("2026-12-12T10:00");
+  }
+
+  @Test
+  @DisplayName("デモを記録したとき、パスのSprint ID・デモ対象IDと本文の操作者・説明・成否・実施結果をコマンドに渡す（失敗の理由の省略はnull）")
+  void shouldPassDemonstrationToCommand() throws Exception {
+    givenDemonstrated();
+
+    postDemonstration("1001", "9001", VALID_DEMONSTRATION_BODY);
+
+    ArgumentCaptor<DemonstrateIncrementCommand> captor =
+        ArgumentCaptor.forClass(DemonstrateIncrementCommand.class);
+    verify(demonstrateIncrementCommandService).execute(captor.capture());
+    DemonstrateIncrementCommand command = captor.getValue();
+    assertThat(command.sprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(command.demoTargetId()).isEqualTo(SnowflakeId.of(9001L));
+    assertThat(command.actorEmployeeId()).isEqualTo(SnowflakeId.of(8003L));
+    assertThat(command.description()).isEqualTo("キーワード検索を実演");
+    assertThat(command.outcome()).isEqualTo(DemoOutcome.SUCCEEDED);
+    assertThat(command.result()).isEqualTo("検索結果が1秒以内に表示された");
+    assertThat(command.failureReason()).isNull();
+  }
+
+  @Test
+  @DisplayName("失敗のデモを記録したとき、成否FAILEDと失敗の理由をコマンドに渡す（代替フロー4a、説明・実施結果の省略はnull）")
+  void shouldPassFailedDemonstrationToCommand() throws Exception {
+    givenDemonstrated();
+
+    postDemonstration(
+        "1001",
+        "9001",
+        """
+        {"actorEmployeeId":"8003","outcome":"FAILED","failureReason":"検索インデックスが未作成だった"}
+        """);
+
+    ArgumentCaptor<DemonstrateIncrementCommand> captor =
+        ArgumentCaptor.forClass(DemonstrateIncrementCommand.class);
+    verify(demonstrateIncrementCommandService).execute(captor.capture());
+    DemonstrateIncrementCommand command = captor.getValue();
+    assertThat(command.outcome()).isEqualTo(DemoOutcome.FAILED);
+    assertThat(command.failureReason()).isEqualTo("検索インデックスが未作成だった");
+    assertThat(command.description()).isNull();
+    assertThat(command.result()).isNull();
+  }
+
+  static Stream<Arguments> invalidDemonstrationBodies() {
+    return Stream.of(
+        Arguments.of("操作者IDを省略", "{\"outcome\":\"SUCCEEDED\"}"),
+        Arguments.of("操作者IDが空白", "{\"actorEmployeeId\":\" \",\"outcome\":\"SUCCEEDED\"}"),
+        Arguments.of("操作者IDが数値でない", "{\"actorEmployeeId\":\"abc\",\"outcome\":\"SUCCEEDED\"}"),
+        Arguments.of("成否を省略", "{\"actorEmployeeId\":\"8003\"}"),
+        Arguments.of("成否が空白", "{\"actorEmployeeId\":\"8003\",\"outcome\":\" \"}"),
+        Arguments.of("成否が定義にないコード値", "{\"actorEmployeeId\":\"8003\",\"outcome\":\"UNKNOWN\"}"),
+        Arguments.of(
+            "成否に表示ラベルを指定（ADR-003 コード値で受け取る）",
+            "{\"actorEmployeeId\":\"8003\",\"outcome\":\"成功\"}"),
+        Arguments.of(
+            "成否のコード値が小文字（ADR-003 コード値で受け取る）",
+            "{\"actorEmployeeId\":\"8003\",\"outcome\":\"succeeded\"}"));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidDemonstrationBodies")
+  @DisplayName("デモ記録リクエストが不正なとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectInvalidDemonstrationRequest(String caseName, String body) throws Exception {
+    MvcResult result = postDemonstration("1001", "9001", body);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(demonstrateIncrementCommandService);
+  }
+
+  @Test
+  @DisplayName("デモ記録のSprint IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectDemonstrationWithNonNumericSprintId() throws Exception {
+    MvcResult result = postDemonstration("abc", "9001", VALID_DEMONSTRATION_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(demonstrateIncrementCommandService);
+  }
+
+  @Test
+  @DisplayName("デモ対象IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectDemonstrationWithNonNumericDemoTargetId() throws Exception {
+    MvcResult result = postDemonstration("1001", "abc", VALID_DEMONSTRATION_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(demonstrateIncrementCommandService);
+  }
+
+  @Test
+  @DisplayName("準備していないデモ対象・開始されていないSprint Reviewのとき、デモ記録は404のProblem Detailsを返す（前置条件）")
+  void shouldReturnNotFoundWhenDemoTargetMissing() throws Exception {
+    when(demonstrateIncrementCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Demo target not found: 9001"));
+
+    MvcResult result = postDemonstration("1001", "9001", VALID_DEMONSTRATION_BODY);
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("操作者が開発者でないとき、デモ記録は403のProblem Detailsを返す（関連アクター ACT-04）")
+  void shouldReturnForbiddenWhenDemonstratingByNonDeveloper() throws Exception {
+    when(demonstrateIncrementCommandService.execute(any()))
+        .thenThrow(new SprintReviewPermissionDeniedException("Only a developer can demonstrate"));
+
+    MvcResult result = postDemonstration("1001", "9001", VALID_DEMONSTRATION_BODY);
+
+    assertProblem(result, 403);
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開催中でないとき、デモ記録は409のProblem Detailsを返す（前置条件）")
+  void shouldReturnConflictWhenNotInProgress() throws Exception {
+    when(demonstrateIncrementCommandService.execute(any()))
+        .thenThrow(new IllegalStateException("Sprint Review is not in progress"));
+
+    MvcResult result = postDemonstration("1001", "9001", VALID_DEMONSTRATION_BODY);
+
+    assertProblem(result, 409);
+  }
+
+  @Test
+  @DisplayName("DoDを満たしていない・失敗の理由がないなど照合に失敗したとき、デモ記録は400のProblem Detailsで理由を返す（制約1、代替フロー4a）")
+  void shouldReturnBadRequestWhenDemonstrationRejected() throws Exception {
+    when(demonstrateIncrementCommandService.execute(any()))
+        .thenThrow(new IllegalArgumentException("Demo target must be a done item: 3001"));
+
+    MvcResult result = postDemonstration("1001", "9001", VALID_DEMONSTRATION_BODY);
+
+    assertProblem(result, 400);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Demo target must be a done item: 3001");
+  }
+
+  @Test
+  @DisplayName("同時のデモ記録でversionが競合したとき、409のProblem Detailsを返す（楽観ロック）")
+  void shouldReturnConflictOnOptimisticLockFailureWhenDemonstrating() throws Exception {
+    when(demonstrateIncrementCommandService.execute(any()))
+        .thenThrow(new ObjectOptimisticLockingFailureException(SprintReview.class, REVIEW_ID));
+
+    MvcResult result = postDemonstration("1001", "9001", VALID_DEMONSTRATION_BODY);
+
+    assertProblem(result, 409);
+  }
+}
