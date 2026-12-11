@@ -10,6 +10,14 @@ final class TaskInputs {
 
   private TaskInputs() {}
 
+  /** 必須項目が指定されていることを確かめる。 */
+  static <T> T requireNonNull(@Nullable T value, String name) {
+    if (value == null) {
+      throw new IllegalArgumentException(SUBJECT + " " + name + " must not be null");
+    }
+    return value;
+  }
+
   /** タイトルは必須・空白のみ不可・最大 {@link Task#TITLE_MAX_LENGTH} 文字。 */
   static String checkTitle(@Nullable String title) {
     return TextInputs.required(title, Task.TITLE_MAX_LENGTH, SUBJECT, "title");
@@ -18,5 +26,14 @@ final class TaskInputs {
   /** 説明は任意・最大 {@link Task#DESCRIPTION_MAX_LENGTH} 文字。 */
   static @Nullable String checkDescription(@Nullable String description) {
     return TextInputs.optional(description, Task.DESCRIPTION_MAX_LENGTH, SUBJECT, "description");
+  }
+
+  /** 優先順位は任意・{@link Task#PRIORITY_MIN} 以上。 */
+  static @Nullable Integer checkPriority(@Nullable Integer priority) {
+    if (priority != null && priority < Task.PRIORITY_MIN) {
+      throw new IllegalArgumentException(
+          SUBJECT + " priority must be at least " + Task.PRIORITY_MIN);
+    }
+    return priority;
   }
 }

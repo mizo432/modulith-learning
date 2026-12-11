@@ -22,7 +22,7 @@ public class SprintGoalQueryController {
   @GetMapping("/api/v1/sprints/{sprintId}/goal")
   public ResponseEntity<SprintGoalResponse> getSprintGoal(@PathVariable String sprintId) {
     // String→SnowflakeId の変換器は登録されていないため、文字列で受けて変換する（数値でなければ 400）
-    SnowflakeId id = SnowflakeId.of(Long.parseLong(sprintId));
+    SnowflakeId id = Ids.of(sprintId);
     return sprintGoalQueryService
         .findBySprintId(id)
         .map(goal -> ResponseEntity.ok(SprintGoalResponse.from(goal)))

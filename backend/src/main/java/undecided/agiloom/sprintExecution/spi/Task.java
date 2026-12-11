@@ -20,7 +20,8 @@ import undecided.supporting.snowflake.SnowflakeId;
  * タスクエンティティ（INF-SP-10）。
  *
  * <p>タスクは Sprint に直接所属し、User Story（Sprint Backlog項目）がなくても存在できる（BUC-SP-06 制約1・2）。
- * 状態は {@link TaskStatus}（未着手・作業中・レビュー中・完了）で、登録時は未着手（TODO）とする。
+ * 状態は {@link TaskStatus}（未着手・作業中・レビュー中・完了）で、登録時は未着手（TODO）とする。担当者は
+ * {@link TaskAssignment}（INF-SP-11）で別に持つ。
  */
 @Entity
 @Table(schema = "undecided_ag", name = "tasks")
@@ -43,6 +44,9 @@ public class Task {
 
   /** 状態（status）コード値の最大文字数。 */
   public static final int STATUS_MAX_LENGTH = 20;
+
+  /** 優先順位（priority）の最小値。数値が小さいほど優先度が高く、1 が最上位（INF-SP-10）。 */
+  public static final int PRIORITY_MIN = 1;
 
   /** タスクの一意な識別子（Snowflake ID、アプリ側で採番）。 */
   @Id protected SnowflakeId id;
@@ -68,6 +72,14 @@ public class Task {
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = STATUS_MAX_LENGTH)
   protected TaskStatus status;
+
+  /** 優先順位（任意）。数値が小さいほど優先度が高い。 */
+  @Column(name = "priority")
+  protected @Nullable Integer priority;
+
+  /** 完了日時。完了へ遷移するまでは null。 */
+  @Column(name = "completed_at")
+  protected @Nullable LocalDateTime completedAt;
 
   /** 楽観ロック用のバージョン。新規作成時は null（保存時に 0 が設定される）。 */
   @Version
@@ -112,5 +124,36 @@ public class Task {
         .createdAt(now)
         .updatedAt(now)
         .build();
+  }
+
+  /**
+   * Urgent タスクの状態と優先順位を更新する（UC-SP-021）。
+   *
+   * <p>現在と同じ状態の指定は遷移なしとして扱い、優先順位だけを更新できる。完了以外の状態から完了へ遷移したときだけ完了日時を
+   * 記録し、完了済みのタスクを再度更新しても最初に完了した日時を保つ。
+   *
+   * @param target 更新後の状態
+   * @param priority 更新後の優先順位（null で未設定に戻す）
+   * @param now 更新日時
+   * @throws IllegalStateException 許可されない状態遷移の場合（COND-SP-04）
+   */
+  public void update(
+      @NonNull TaskStatus target, @Nullable Integer priority, @NonNull LocalDateTime now) {
+    if (status != target) {
+      if (!status.canTransitionTo(target)) {
+        throw new IllegalStateException("Invalid status transition: " + status + " -> " + target);
+      }
+      if (target == TaskStatus.DONE) {
+        this.completedAt = now;
+      }
+      this.status = target;
+    }
+    this.priority = priority;
+    this.updatedAt = now;
+  }
+
+  /** 種類が Urgent タスクかを返す。 */
+  public boolean isUrgent() {
+    return taskType == TaskType.URGENT;
   }
 }

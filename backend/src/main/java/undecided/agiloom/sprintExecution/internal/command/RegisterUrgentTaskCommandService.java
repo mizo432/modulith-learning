@@ -53,8 +53,9 @@ public class RegisterUrgentTaskCommandService {
    * @throws EntityNotFoundException 対象スプリントが存在しない（論理削除済みを含む）場合
    */
   public SnowflakeId execute(@NonNull RegisterUrgentTaskCommand command) {
-    SnowflakeId sprintId = require(command.getSprintId(), "sprintId");
-    SnowflakeId actorId = require(command.getActorEmployeeId(), "actorEmployeeId");
+    SnowflakeId sprintId = TaskInputs.requireNonNull(command.getSprintId(), "sprintId");
+    SnowflakeId actorId =
+        TaskInputs.requireNonNull(command.getActorEmployeeId(), "actorEmployeeId");
     String title = TaskInputs.checkTitle(command.getTitle());
     @Nullable String description = TaskInputs.checkDescription(command.getDescription());
 
@@ -75,12 +76,5 @@ public class RegisterUrgentTaskCommandService {
             actorId,
             now));
     return saved.getId();
-  }
-
-  private static <T> T require(@Nullable T value, String name) {
-    if (value == null) {
-      throw new IllegalArgumentException("Task " + name + " must not be null");
-    }
-    return value;
   }
 }

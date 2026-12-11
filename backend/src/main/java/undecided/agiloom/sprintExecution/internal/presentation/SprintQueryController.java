@@ -43,7 +43,7 @@ public class SprintQueryController {
 
     @GetMapping("/{id}")
     public SprintResponse getSprint(@PathVariable @NotNull String id) {
-        SnowflakeId snowflakeId = SnowflakeId.of(Long.parseLong(id));
+        SnowflakeId snowflakeId = Ids.of(id);
         Sprint sprint = sprintQueryService.findById(snowflakeId)
                 .orElseThrow(() -> new IllegalArgumentException("Sprint not found: " + id));
         return toResponse(sprint);
@@ -55,7 +55,7 @@ public class SprintQueryController {
     @GetMapping("/settings")
     public SprintSettingsResponse getSprintSettings(
             @RequestParam @NotNull String productId) {
-        SnowflakeId productIdId = SnowflakeId.of(Long.parseLong(productId));
+        SnowflakeId productIdId = Ids.of(productId);
         SprintSettings settings = sprintSettingsQueryService.findByProductId(productIdId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Sprint settings not found for product: " + productId));
@@ -67,7 +67,7 @@ public class SprintQueryController {
      */
     @GetMapping("/{id}/capacity")
     public SprintCapacityResponse getSprintCapacity(@PathVariable @NotNull String id) {
-        SnowflakeId sprintId = SnowflakeId.of(Long.parseLong(id));
+        SnowflakeId sprintId = Ids.of(id);
         SprintCapacity capacity = sprintCapacityQueryService.getCapacity(sprintId);
         return SprintCapacityResponse.builder()
                 .sprintId(Objects.requireNonNull(capacity.sprintId().value()).toString())
