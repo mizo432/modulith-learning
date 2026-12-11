@@ -58,7 +58,8 @@ record SprintReviewResponse(
         review.getParticipants().stream().map(ParticipantResponse::from).toList());
   }
 
-  private static String idString(SnowflakeId id) {
+  /** ID を応答用の文字列にする（JavaScript の Number 精度対策）。 */
+  static String idString(SnowflakeId id) {
     return Objects.requireNonNull(id.value()).toString();
   }
 
@@ -151,4 +152,5 @@ record SprintReviewResponse(
           participant.role(),
           participant.registeredAt());
     }
-  }}
+  }
+}

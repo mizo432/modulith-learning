@@ -1,6 +1,7 @@
 package undecided.agiloom.outcomeAdaptation.internal;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.util.Optional;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,10 +22,25 @@ class SprintReviewQueryController {
   @GetMapping("/api/v1/sprints/{sprintId}/sprint-review")
   public ResponseEntity<SprintReviewResponse> getSprintReview(@PathVariable String sprintId) {
     SnowflakeId id = RequestIds.of(sprintId);
-    return sprintReviewQueryService
-        .findBySprintId(id)
-        .map(review -> ResponseEntity.ok(SprintReviewResponse.from(review)))
-        .orElseThrow(
-            () -> new EntityNotFoundException("Sprint Review not found for sprint: " + id.value()));
+    return ResponseEntity.ok(
+        SprintReviewResponse.from(
+            requireSprintReview(sprintReviewQueryService.findBySprintId(id), id)));
+  }
+
+  /**
+   * 対象 Sprint の成果を返す（UC-SR-005 Sprint成果を確認する）。未開始なら 404、準備前なら 409。
+   */
+  @GetMapping("/api/v1/sprints/{sprintId}/sprint-review/outcome")
+  public ResponseEntity<SprintOutcomeResponse> getSprintOutcome(@PathVariable String sprintId) {
+    SnowflakeId id = RequestIds.of(sprintId);
+    return ResponseEntity.ok(
+        SprintOutcomeResponse.from(
+            requireSprintReview(sprintReviewQueryService.findOutcomeBySprintId(id), id)));
+  }
+
+  /** 照会結果を返す。Sprint Review が開始されていない（照会結果がない）場合は 404 とする。 */
+  private static <T> T requireSprintReview(Optional<T> found, SnowflakeId sprintId) {
+    return found.orElseThrow(
+        () -> new EntityNotFoundException("Sprint Review not found for sprint: " + sprintId.value()));
   }
 }
