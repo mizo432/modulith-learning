@@ -12,14 +12,16 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import undecided.agiloom.sprintExecution.internal.query.CiCdPipelineException;
 
-/** Sprint Board API（ボード更新・インクリメント完成確認・スプリント進捗・スプリントバックログ参照）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+/** Sprint Board API（ボード更新・インクリメント完成確認・スプリント進捗・スプリントバックログ参照・ビルド・デプロイ状況確認）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
 @RestControllerAdvice(
     assignableTypes = {
       SprintBoardCommandController.class,
       IncrementConfirmationCommandController.class,
       SprintProgressQueryController.class,
-      SprintBacklogItemQueryController.class
+      SprintBacklogItemQueryController.class,
+      BuildDeployStatusQueryController.class
     })
 public class SprintBoardExceptionHandler {
 
@@ -59,6 +61,19 @@ public class SprintBoardExceptionHandler {
   public ResponseEntity<ProblemDetail> handleOptimisticLockingFailure(
       OptimisticLockingFailureException ex) {
     return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+  }
+
+  /**
+   * ES-04（CI/CD パイプライン）への接続や応答の失敗は 502 とする（UC-SP-019 代替フロー 4a、利用者が再試行する）。
+   *
+   * <p>detail には内部の例外メッセージを出さず、利用者向けの文言を返す。
+   */
+  @ExceptionHandler(CiCdPipelineException.class)
+  public ResponseEntity<ProblemDetail> handleCiCdPipeline(CiCdPipelineException ex) {
+    return problem(
+        HttpStatus.BAD_GATEWAY,
+        "Bad Gateway",
+        "CI/CDパイプラインからビルド・デプロイ状況を取得できませんでした。時間をおいて再試行してください。");
   }
 
   private static ResponseEntity<ProblemDetail> problem(

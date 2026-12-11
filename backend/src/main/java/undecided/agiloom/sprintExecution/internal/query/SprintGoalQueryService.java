@@ -33,14 +33,7 @@ public class SprintGoalQueryService {
    * @throws EntityNotFoundException スプリントが存在しない（論理削除済みを含む）場合
    */
   public Optional<SprintGoal> findBySprintId(SnowflakeId sprintId) {
-    requireSprint(sprintId);
+    Sprints.requireNotDeleted(sprintRepository, sprintId);
     return sprintGoalRepository.findBySprintId(sprintId);
-  }
-
-  private void requireSprint(SnowflakeId sprintId) {
-    sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
   }
 }

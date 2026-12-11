@@ -34,16 +34,9 @@ public class SprintBacklogItemQueryService {
    * @throws EntityNotFoundException スプリントが存在しない（論理削除済みを含む）場合
    */
   public List<SprintBacklogItem> findAllBySprintId(SnowflakeId sprintId) {
-    requireSprint(sprintId);
+    Sprints.requireNotDeleted(sprintRepository, sprintId);
     return sprintBacklogItemRepository.findBySprintId(sprintId).stream()
         .filter(item -> item.getDeletedAt() == null)
         .toList();
-  }
-
-  private void requireSprint(SnowflakeId sprintId) {
-    sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
   }
 }
