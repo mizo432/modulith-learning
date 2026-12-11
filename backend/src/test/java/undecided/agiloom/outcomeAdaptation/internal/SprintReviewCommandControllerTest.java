@@ -31,6 +31,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewDemoTarget;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewIncompleteItem;
@@ -38,7 +40,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備）")
+@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-004 議題設定）")
 class SprintReviewCommandControllerTest {
 
   private static final String VALID_BODY =
@@ -48,6 +50,7 @@ class SprintReviewCommandControllerTest {
 
   @Mock private StartSprintReviewCommandService startSprintReviewCommandService;
   @Mock private PrepareSprintReviewCommandService prepareSprintReviewCommandService;
+  @Mock private SetReviewAgendaCommandService setReviewAgendaCommandService;
   @Mock private SprintReviewQueryService sprintReviewQueryService;
 
   private MockMvc mockMvc;
@@ -58,6 +61,7 @@ class SprintReviewCommandControllerTest {
         new SprintReviewCommandController(
             startSprintReviewCommandService,
             prepareSprintReviewCommandService,
+            setReviewAgendaCommandService,
             sprintReviewQueryService);
     mockMvc =
         MockMvcBuilders.standaloneSetup(controller)
@@ -510,5 +514,226 @@ class SprintReviewCommandControllerTest {
     MvcResult result = postPreparation("1001", VALID_PREPARE_BODY);
 
     assertProblem(result, 409);
+  }
+
+  // ---- UC-SR-004 Review議題を設定する ----
+
+  private static String agendaBody(String goalTitle, String goalType) {
+    return """
+        {"actorEmployeeId":"8001",
+         "agendaItems":[
+           {"agendaType":"%s","title":"%s","description":"ゴールの達成度"},
+           {"agendaType":"INCREMENT_DEMO","title":"成果デモ"},
+           {"agendaType":"OTHER","title":"フィードバック","description":"意見交換"}]}
+        """
+        .formatted(goalType, goalTitle);
+  }
+
+  private static final String VALID_AGENDA_BODY =
+      agendaBody("Sprint Goalの確認", "SPRINT_GOAL_CHECK");
+
+  private MvcResult putAgenda(String sprintId, String body) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.put("/api/v1/sprints/" + sprintId + "/sprint-review/agenda")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private static SprintReview reviewWithAgenda() {
+    LocalDateTime setAt = LocalDateTime.of(2026, 12, 11, 15, 0);
+    SprintReview review =
+        SprintReview.start(
+            REVIEW_ID,
+            SnowflakeId.of(1001L),
+            LocalDate.of(2026, 12, 10),
+            LocalDateTime.of(2026, 12, 10, 9, 30));
+    review.setAgenda(
+        List.of(
+            ReviewAgenda.create(
+                SnowflakeId.of(9001L),
+                ReviewAgendaType.SPRINT_GOAL_CHECK,
+                "Sprint Goalの確認",
+                1,
+                "ゴールの達成度",
+                setAt),
+            ReviewAgenda.create(
+                SnowflakeId.of(9002L), ReviewAgendaType.INCREMENT_DEMO, "成果デモ", 2, null, setAt),
+            ReviewAgenda.create(
+                SnowflakeId.of(9003L), ReviewAgendaType.OTHER, "フィードバック", 3, "意見交換", setAt)),
+        setAt);
+    return review;
+  }
+
+  private void givenAgendaSet() {
+    when(setReviewAgendaCommandService.execute(any())).thenReturn(REVIEW_ID);
+    when(sprintReviewQueryService.findById(REVIEW_ID)).thenReturn(Optional.of(reviewWithAgenda()));
+  }
+
+  @Test
+  @DisplayName("議題を設定したとき、200でSprint Reviewと順序付きの議題を返す（IDは文字列、区分はコード値）")
+  void shouldSetReviewAgenda() throws Exception {
+    givenAgendaSet();
+
+    MvcResult result = putAgenda("1001", VALID_AGENDA_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.id")).isEqualTo("7001");
+    assertThat(JsonPath.<List<String>>read(json, "$.agendaItems[*].id"))
+        .containsExactly("9001", "9002", "9003");
+    assertThat(JsonPath.<List<String>>read(json, "$.agendaItems[*].agendaType"))
+        .containsExactly("SPRINT_GOAL_CHECK", "INCREMENT_DEMO", "OTHER");
+    assertThat(JsonPath.<List<String>>read(json, "$.agendaItems[*].title"))
+        .containsExactly("Sprint Goalの確認", "成果デモ", "フィードバック");
+    assertThat(JsonPath.<List<Integer>>read(json, "$.agendaItems[*].displayOrder"))
+        .containsExactly(1, 2, 3);
+    assertThat(JsonPath.<String>read(json, "$.agendaItems[0].description")).isEqualTo("ゴールの達成度");
+  }
+
+  @Test
+  @DisplayName("議題を設定したとき、パスのSprint ID・操作者・一覧の並び順どおりの議題をコマンドに渡す（説明の省略はnull）")
+  void shouldPassAgendaToCommandInRequestOrder() throws Exception {
+    givenAgendaSet();
+
+    putAgenda("1001", VALID_AGENDA_BODY);
+
+    ArgumentCaptor<SetReviewAgendaCommand> captor =
+        ArgumentCaptor.forClass(SetReviewAgendaCommand.class);
+    verify(setReviewAgendaCommandService).execute(captor.capture());
+    SetReviewAgendaCommand command = captor.getValue();
+    assertThat(command.sprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(command.actorEmployeeId()).isEqualTo(SnowflakeId.of(8001L));
+    assertThat(command.agendaItems())
+        .containsExactly(
+            new SetReviewAgendaCommand.AgendaItem(
+                ReviewAgendaType.SPRINT_GOAL_CHECK, "Sprint Goalの確認", "ゴールの達成度"),
+            new SetReviewAgendaCommand.AgendaItem(ReviewAgendaType.INCREMENT_DEMO, "成果デモ", null),
+            new SetReviewAgendaCommand.AgendaItem(ReviewAgendaType.OTHER, "フィードバック", "意見交換"));
+  }
+
+  /** 議題設定リクエストの必須項目を 1 つだけ欠いた、または不正にした本文（それ以外は受け付けられる内容）。 */
+  static Stream<Arguments> invalidAgendaBodies() {
+    return Stream.of(
+        Arguments.of(
+            "actorEmployeeIdを省略",
+            """
+            {"agendaItems":[{"agendaType":"SPRINT_GOAL_CHECK","title":"Sprint Goalの確認"},
+                            {"agendaType":"INCREMENT_DEMO","title":"成果デモ"}]}
+            """),
+        Arguments.of("agendaItemsを省略", "{\"actorEmployeeId\":\"8001\"}"),
+        Arguments.of(
+            "議題の要素がnull",
+            """
+            {"actorEmployeeId":"8001","agendaItems":[null]}
+            """),
+        Arguments.of(
+            "議題名を省略",
+            """
+            {"actorEmployeeId":"8001",
+             "agendaItems":[{"agendaType":"SPRINT_GOAL_CHECK"},
+                            {"agendaType":"INCREMENT_DEMO","title":"成果デモ"}]}
+            """),
+        Arguments.of("議題名が空白", agendaBody(" ", "SPRINT_GOAL_CHECK")),
+        Arguments.of(
+            "区分を省略",
+            """
+            {"actorEmployeeId":"8001",
+             "agendaItems":[{"title":"Sprint Goalの確認"},
+                            {"agendaType":"INCREMENT_DEMO","title":"成果デモ"}]}
+            """),
+        Arguments.of("区分が定義にないコード値", agendaBody("Sprint Goalの確認", "UNKNOWN")),
+        Arguments.of("区分に表示ラベルを指定（ADR-003 コード値で受け取る）", agendaBody("Sprint Goalの確認", "成果デモ")),
+        Arguments.of("操作者IDが数値でない", VALID_AGENDA_BODY.replace("\"8001\"", "\"abc\"")));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidAgendaBodies")
+  @DisplayName("議題設定リクエストが不正なとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectInvalidAgendaRequest(String caseName, String body) throws Exception {
+    MvcResult result = putAgenda("1001", body);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(setReviewAgendaCommandService);
+  }
+
+  @Test
+  @DisplayName("議題設定のSprint IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectAgendaWithNonNumericSprintId() throws Exception {
+    MvcResult result = putAgenda("abc", VALID_AGENDA_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(setReviewAgendaCommandService);
+  }
+
+  @Test
+  @DisplayName("議題名が最大文字数を超えるとき、400のProblem Detailsとなりコマンドは実行されない（INF-SR-03 議題名）")
+  void shouldRejectTooLongAgendaTitle() throws Exception {
+    MvcResult result =
+        putAgenda(
+            "1001",
+            agendaBody("a".repeat(ReviewAgenda.TITLE_MAX_LENGTH + 1), "SPRINT_GOAL_CHECK"));
+
+    assertProblem(result, 400);
+    verifyNoInteractions(setReviewAgendaCommandService);
+  }
+
+  @Test
+  @DisplayName("議題名が最大文字数ちょうどのとき、受け付けてコマンドを実行する")
+  void shouldAcceptAgendaTitleAtMaxLength() throws Exception {
+    givenAgendaSet();
+
+    MvcResult result =
+        putAgenda("1001", agendaBody("a".repeat(ReviewAgenda.TITLE_MAX_LENGTH), "SPRINT_GOAL_CHECK"));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    verify(setReviewAgendaCommandService).execute(any());
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開始されていないとき、議題設定は404のProblem Detailsを返す（前置条件）")
+  void shouldReturnNotFoundWhenSettingAgendaOfUnstartedReview() throws Exception {
+    when(setReviewAgendaCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Sprint Review not found for sprint: 1001"));
+
+    MvcResult result = putAgenda("1001", VALID_AGENDA_BODY);
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("操作者がPO/SMでないとき、議題設定は403のProblem Detailsを返す（関連アクター ACT-02・ACT-03）")
+  void shouldReturnForbiddenWhenSettingAgendaByNonPoOrSm() throws Exception {
+    when(setReviewAgendaCommandService.execute(any()))
+        .thenThrow(new SprintReviewPermissionDeniedException("Only PO or SM can set agenda"));
+
+    MvcResult result = putAgenda("1001", VALID_AGENDA_BODY);
+
+    assertProblem(result, 403);
+  }
+
+  @Test
+  @DisplayName("議題を設定できない状態のとき、409のProblem Detailsを返す")
+  void shouldReturnConflictWhenAgendaNotSettable() throws Exception {
+    when(setReviewAgendaCommandService.execute(any()))
+        .thenThrow(new IllegalStateException("Agenda can not be set"));
+
+    MvcResult result = putAgenda("1001", VALID_AGENDA_BODY);
+
+    assertProblem(result, 409);
+  }
+
+  @Test
+  @DisplayName("必須議題がないなど入力の照合に失敗したとき、400のProblem Detailsで理由を返す（制約1）")
+  void shouldReturnBadRequestWhenRequiredAgendaMissing() throws Exception {
+    when(setReviewAgendaCommandService.execute(any()))
+        .thenThrow(new IllegalArgumentException("Required agenda is missing: INCREMENT_DEMO"));
+
+    MvcResult result = putAgenda("1001", VALID_AGENDA_BODY);
+
+    assertProblem(result, 400);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Required agenda is missing: INCREMENT_DEMO");
   }
 }
