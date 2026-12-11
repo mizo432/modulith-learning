@@ -35,10 +35,10 @@ public class SprintBoardCommandController {
       @Valid @RequestBody MoveSprintBacklogItemRequest request) {
     MoveSprintBacklogItemCommand command =
         MoveSprintBacklogItemCommand.builder()
-            .sprintId(RequestIds.of(sprintId))
-            .sprintBacklogItemId(RequestIds.of(sprintBacklogItemId))
+            .sprintId(Ids.of(sprintId))
+            .sprintBacklogItemId(Ids.of(sprintBacklogItemId))
             .targetStatus(request.getStatus())
-            .actorEmployeeId(RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())))
+            .actorEmployeeId(Ids.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = moveSprintBacklogItemCommandService.execute(command);

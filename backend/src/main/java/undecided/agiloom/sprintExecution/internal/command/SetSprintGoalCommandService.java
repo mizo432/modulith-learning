@@ -60,10 +60,7 @@ public class SetSprintGoalCommandService {
     String goalDescription = SprintGoalInputs.checkGoalDescription(command.getGoalDescription());
     String relatedItems = SprintGoalInputs.checkRelatedItems(command.getRelatedItems());
 
-    sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
+    Sprints.requireNotDeleted(sprintRepository, sprintId);
     if (sprintGoalRepository.existsBySprintId(sprintId)) {
       throw new IllegalStateException(
           "Sprint Goal is already set for sprint: " + sprintId.value());

@@ -22,7 +22,7 @@ public class ImpedimentQueryController {
   @GetMapping("/api/v1/sprints/{sprintId}/impediments")
   public ResponseEntity<List<ImpedimentResponse>> listImpediments(@PathVariable String sprintId) {
     List<ImpedimentResponse> body =
-        impedimentQueryService.findAllBySprintId(RequestIds.of(sprintId)).stream()
+        impedimentQueryService.findAllBySprintId(Ids.of(sprintId)).stream()
             .map(ImpedimentResponse::from)
             .toList();
     return ResponseEntity.ok(body);
@@ -32,8 +32,8 @@ public class ImpedimentQueryController {
   @GetMapping("/api/v1/sprints/{sprintId}/impediments/{impedimentId}")
   public ResponseEntity<ImpedimentResponse> getImpediment(
       @PathVariable String sprintId, @PathVariable String impedimentId) {
-    SnowflakeId sprint = RequestIds.of(sprintId);
-    SnowflakeId impediment = RequestIds.of(impedimentId);
+    SnowflakeId sprint = Ids.of(sprintId);
+    SnowflakeId impediment = Ids.of(impedimentId);
     return ResponseEntity.ok(
         ImpedimentResponse.from(impedimentQueryService.getBySprintIdAndId(sprint, impediment)));
   }

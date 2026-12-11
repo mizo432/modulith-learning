@@ -40,12 +40,12 @@ public class ImpedimentCommandController {
     String assigneeId = request.getAssigneeId();
     RegisterImpedimentCommand command =
         RegisterImpedimentCommand.builder()
-            .sprintId(RequestIds.of(sprintId))
+            .sprintId(Ids.of(sprintId))
             .title(request.getTitle())
             .description(request.getDescription())
             .impact(request.getImpact())
-            .assigneeId(assigneeId == null ? null : RequestIds.of(assigneeId))
-            .actorEmployeeId(RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())))
+            .assigneeId(assigneeId == null ? null : Ids.of(assigneeId))
+            .actorEmployeeId(Ids.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = registerImpedimentCommandService.execute(command);
@@ -62,11 +62,11 @@ public class ImpedimentCommandController {
     String assigneeId = request.getAssigneeId();
     UpdateImpedimentCommand command =
         UpdateImpedimentCommand.builder()
-            .sprintId(RequestIds.of(sprintId))
-            .impedimentId(RequestIds.of(impedimentId))
+            .sprintId(Ids.of(sprintId))
+            .impedimentId(Ids.of(impedimentId))
             .status(request.getStatus())
-            .assigneeId(assigneeId == null ? null : RequestIds.of(assigneeId))
-            .actorEmployeeId(RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())))
+            .assigneeId(assigneeId == null ? null : Ids.of(assigneeId))
+            .actorEmployeeId(Ids.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = updateImpedimentCommandService.execute(command);

@@ -52,7 +52,7 @@ public class Activity {
   @Column(name = "actor_id", nullable = false)
   protected SnowflakeId actorId;
 
-  /** アクティビティの種類（TASK_CREATED, TASK_UPDATED, COMMENT_ADDEDなど）。 */
+  /** アクティビティの種類（STATUS_CHANGE, COMMENT_ADDED, IMPEDIMENT_ADDEDなど、{@link ActivityType}）。 */
   @Enumerated(EnumType.STRING)
   @Column(name = "activity_type", nullable = false, length = ACTIVITY_TYPE_MAX_LENGTH)
   protected ActivityType activityType;
@@ -69,34 +69,34 @@ public class Activity {
   @Column(name = "created_at", nullable = false, updatable = false)
   protected LocalDateTime createdAt;
 
-    /**
-     * アクティビティを新規作成します。
-     *
-     * @param id ID
-     * @param sprintId Sprint ID
-     * @param actorId アクター ID
-     * @param activityType アクティビティ種別
-     * @param description 説明
-     * @param targetItemId 対象Sprint Backlog項目ID
-     * @param createdAt 作成日時
-     * @return 新規作成されたActivityインスタンス
-     */
-    public static Activity create(
-            @NonNull SnowflakeId id,
-            @NonNull SnowflakeId sprintId,
-            @NonNull SnowflakeId actorId,
-            @NonNull ActivityType activityType,
-            @Nullable String description,
-            @Nullable SnowflakeId targetItemId,
-            @NonNull LocalDateTime createdAt) {
-        return Activity.builder()
-                .id(id)
-                .sprintId(sprintId)
-                .actorId(actorId)
-                .activityType(activityType)
-                .description(description)
-                .targetItemId(targetItemId)
-                .createdAt(createdAt)
-                .build();
-    }
+  /**
+   * アクティビティを新規作成します。
+   *
+   * @param id ID
+   * @param sprintId Sprint ID
+   * @param actorId アクター ID
+   * @param activityType アクティビティ種別
+   * @param description 説明
+   * @param targetItemId 対象Sprint Backlog項目ID
+   * @param createdAt 作成日時
+   * @return 新規作成されたActivityインスタンス
+   */
+  public static Activity create(
+      @NonNull SnowflakeId id,
+      @NonNull SnowflakeId sprintId,
+      @NonNull SnowflakeId actorId,
+      @NonNull ActivityType activityType,
+      @Nullable String description,
+      @Nullable SnowflakeId targetItemId,
+      @NonNull LocalDateTime createdAt) {
+    return Activity.builder()
+        .id(id)
+        .sprintId(sprintId)
+        .actorId(actorId)
+        .activityType(activityType)
+        .description(description)
+        .targetItemId(targetItemId)
+        .createdAt(createdAt)
+        .build();
+  }
 }

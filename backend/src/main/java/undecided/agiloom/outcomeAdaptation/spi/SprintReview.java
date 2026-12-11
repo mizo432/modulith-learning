@@ -1,6 +1,7 @@
 package undecided.agiloom.outcomeAdaptation.spi;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -16,7 +17,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
@@ -72,6 +76,15 @@ public class SprintReview {
   @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
   @JoinColumn(name = "sprint_review_id", nullable = false, updatable = false)
   protected List<SprintReviewIncompleteItem> incompleteItems = new ArrayList<>();
+
+  /**
+   * Review 参加者（INF-SR-02、UC-SR-003）。物理データモデルの {@code attendees} 列に JSON で保存する。
+   *
+   * <p>登録のたびに新しい変更不可のリストを代入し、変更として検出させて version を進める。
+   */
+  @Convert(converter = ReviewParticipant.ReviewParticipantListConverter.class)
+  @Column(name = "attendees", columnDefinition = "TEXT")
+  protected List<ReviewParticipant> participants = List.of();
 
   /** 楽観ロック用のバージョン。新規作成時は null（保存時に 0 が設定される）。 */
   @Version
@@ -155,6 +168,55 @@ public class SprintReview {
               + " is "
               + status);
     }
+  }
+
+  /**
+   * Review 参加者を登録する（UC-SR-003）。登録済みの参加者は残し、新しい参加者を加える。
+   *
+   * <p>チーム構成との照合（制約1・2）は呼び出し側で行う。
+   *
+   * @param newParticipants 新しく登録する参加者
+   * @param now 登録日時
+   * @throws IllegalStateException 準備中・準備完了でない場合（何も変更しない）
+   * @throws IllegalArgumentException 参加者名が、今回の参加者の中または登録済みの参加者と重複する場合（何も変更しない、INF-SR-02 の同一性）
+   */
+  public void registerParticipants(List<ReviewParticipant> newParticipants, LocalDateTime now) {
+    requireParticipantsRegistrable();
+    Set<String> names = new HashSet<>();
+    for (ReviewParticipant participant : participants) {
+      names.add(participant.name());
+    }
+    for (ReviewParticipant participant : newParticipants) {
+      if (!names.add(participant.name())) {
+        throw new IllegalArgumentException(
+            "Duplicate participant name in Sprint Review: " + participant.name());
+      }
+    }
+    this.participants = Stream.concat(participants.stream(), newParticipants.stream()).toList();
+    this.updatedAt = now;
+  }
+
+  /**
+   * 参加者を登録できる状態か（準備中 PREPARING または準備完了 PREPARED か）を検証する（UC-SR-003）。
+   *
+   * <p>参加者の照合より前に状態の不整合を返すため、呼び出し側が {@link #registerParticipants} の前にも使う。
+   *
+   * @throws IllegalStateException 準備中・準備完了でない場合
+   */
+  public void requireParticipantsRegistrable() {
+    if (status != SprintReviewStatus.PREPARING && status != SprintReviewStatus.PREPARED) {
+      throw new IllegalStateException(
+          "Participants can only be registered while the Sprint Review is preparing or prepared:"
+              + " sprint "
+              + sprintId.value()
+              + " is "
+              + status);
+    }
+  }
+
+  /** Review 参加者を返す（変更不可）。 */
+  public List<ReviewParticipant> getParticipants() {
+    return participants;
   }
 
   /** デモ対象インクリメントを返す（変更不可）。 */

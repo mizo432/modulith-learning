@@ -56,10 +56,7 @@ public class UpdateSprintGoalCommandService {
     String goalDescription = SprintGoalInputs.checkGoalDescription(command.getGoalDescription());
     String relatedItems = SprintGoalInputs.checkRelatedItems(command.getRelatedItems());
 
-    sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
+    Sprints.requireNotDeleted(sprintRepository, sprintId);
     SprintGoal sprintGoal =
         sprintGoalRepository
             .findBySprintId(sprintId)

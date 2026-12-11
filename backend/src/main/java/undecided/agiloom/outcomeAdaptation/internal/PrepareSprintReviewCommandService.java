@@ -77,17 +77,9 @@ class PrepareSprintReviewCommandService {
     SnowflakeId actorEmployeeId = command.actorEmployeeId();
 
     SprintReview review =
-        sprintReviewRepository
-            .findBySprintId(sprintId)
-            .orElseThrow(
-                () ->
-                    new EntityNotFoundException(
-                        "Sprint Review not found for sprint: " + sprintId.value()));
+        SprintReviewCommandSupport.requireSprintReview(sprintReviewRepository, sprintId);
     ReviewTargetSprint target =
-        reviewTargetSprintQuery
-            .findById(sprintId)
-            .orElseThrow(
-                () -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
+        SprintReviewCommandSupport.requireTargetSprint(reviewTargetSprintQuery, sprintId);
     if (!scrumTeamRoleCheck.isTeamMember(target.scrumTeamId(), actorEmployeeId)) {
       throw new SprintReviewPermissionDeniedException(
           "Only a member of the team can prepare a Sprint Review: employee "

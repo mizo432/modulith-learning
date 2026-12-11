@@ -7,23 +7,30 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
 import undecided.supporting.snowflake.SnowflakeId;
 
-/** Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する）。 */
+/**
+ * Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する、UC-SR-003
+ * Review参加者を登録する）。
+ */
 @RestController
 class SprintReviewCommandController {
 
   private final StartSprintReviewCommandService startSprintReviewCommandService;
   private final PrepareSprintReviewCommandService prepareSprintReviewCommandService;
+  private final RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService;
   private final SprintReviewQueryService sprintReviewQueryService;
 
   SprintReviewCommandController(
       StartSprintReviewCommandService startSprintReviewCommandService,
       PrepareSprintReviewCommandService prepareSprintReviewCommandService,
+      RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService,
       SprintReviewQueryService sprintReviewQueryService) {
     this.startSprintReviewCommandService = startSprintReviewCommandService;
     this.prepareSprintReviewCommandService = prepareSprintReviewCommandService;
+    this.registerReviewParticipantsCommandService = registerReviewParticipantsCommandService;
     this.sprintReviewQueryService = sprintReviewQueryService;
   }
 
@@ -68,6 +75,34 @@ class SprintReviewCommandController {
             Boolean.TRUE.equals(request.getProceedWithoutDemo()));
 
     SnowflakeId id = prepareSprintReviewCommandService.execute(command);
+    return responseOf(id);
+  }
+
+  /**
+   * 対象 Sprint の Sprint Review に Review 参加者を登録する（登録済みの参加者に追加する）。
+   *
+   * <p>役割はコード値で受け取り、定義にない値（表示ラベルを含む）は 400 とする（ADR-003）。
+   */
+  @PostMapping("/api/v1/sprints/{sprintId}/sprint-review/participants")
+  public ResponseEntity<SprintReviewResponse> registerReviewParticipants(
+      @PathVariable String sprintId, @Valid @RequestBody RegisterReviewParticipantsRequest request) {
+    RegisterReviewParticipantsCommand command =
+        new RegisterReviewParticipantsCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())),
+            Objects.requireNonNull(request.getParticipants()).stream()
+                .map(
+                    participant -> {
+                      String employeeId = participant.getEmployeeId();
+                      return new RegisterReviewParticipantsCommand.Participant(
+                          employeeId == null ? null : RequestIds.of(employeeId),
+                          Objects.requireNonNull(participant.getName()),
+                          ReviewParticipantRole.valueOf(
+                              Objects.requireNonNull(participant.getRole())));
+                    })
+                .toList());
+
+    SnowflakeId id = registerReviewParticipantsCommandService.execute(command);
     return responseOf(id);
   }
 

@@ -35,12 +35,12 @@ public class DependencyCommandController {
       @Valid @RequestBody DefineDependencyRequest request) {
     DefineDependencyCommand command =
         DefineDependencyCommand.builder()
-            .sprintId(RequestIds.of(sprintId))
-            .sourceItemId(RequestIds.of(sprintBacklogItemId))
-            .targetItemId(RequestIds.of(Objects.requireNonNull(request.getTargetItemId())))
+            .sprintId(Ids.of(sprintId))
+            .sourceItemId(Ids.of(sprintBacklogItemId))
+            .targetItemId(Ids.of(Objects.requireNonNull(request.getTargetItemId())))
             .dependencyType(request.getDependencyType())
             .description(request.getDescription())
-            .actorEmployeeId(RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())))
+            .actorEmployeeId(Ids.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = defineDependencyCommandService.execute(command);

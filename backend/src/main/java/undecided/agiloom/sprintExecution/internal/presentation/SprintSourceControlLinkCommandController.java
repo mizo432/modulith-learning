@@ -36,11 +36,11 @@ public class SprintSourceControlLinkCommandController {
       @Valid @RequestBody LinkSprintSourceControlInfoRequest request) {
     LinkSprintSourceControlInfoCommand command =
         LinkSprintSourceControlInfoCommand.builder()
-            .sprintId(RequestIds.of(sprintId))
-            .sprintBacklogItemId(RequestIds.of(sprintBacklogItemId))
+            .sprintId(Ids.of(sprintId))
+            .sprintBacklogItemId(Ids.of(sprintBacklogItemId))
             .linkType(request.getLinkType())
             .identifier(request.getIdentifier())
-            .actorEmployeeId(RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())))
+            .actorEmployeeId(Ids.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = commandService.execute(command);

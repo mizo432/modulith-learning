@@ -29,6 +29,6 @@ public class SprintSourceControlCandidateQueryController {
     return ResponseEntity.ok(
         SprintSourceControlCandidatesResponse.from(
             candidateQueryService.fetch(
-                RequestIds.of(sprintId), RequestIds.of(sprintBacklogItemId), linkType)));
+                Ids.of(sprintId), Ids.of(sprintBacklogItemId), linkType)));
   }
 }

@@ -68,10 +68,7 @@ public class RegisterImpedimentCommandService {
     String impact = ImpedimentInputs.checkImpact(command.getImpact());
     SnowflakeId assigneeId = command.getAssigneeId();
 
-    sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
+    Sprints.requireNotDeleted(sprintRepository, sprintId);
 
     LocalDateTime now = LocalDateTime.now(clock);
     Impediment saved =

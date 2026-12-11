@@ -15,7 +15,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
-@DisplayName("Sprint Review（INF-SR-01）エンティティの単体テスト（UC-SR-001・UC-SR-002）")
+@DisplayName("Sprint Review（INF-SR-01）エンティティの単体テスト（UC-SR-001・UC-SR-002・UC-SR-003）")
 class SprintReviewTest {
 
   private static final SnowflakeId REVIEW_ID = SnowflakeId.of(7001L);
@@ -171,5 +171,142 @@ class SprintReviewTest {
   @DisplayName("インクリメント名の最大文字数は200（項目辞書の名称系の既定値に合わせた設計判断）")
   void incrementNameMaxLengthIs200() {
     assertThat(SprintReviewDemoTarget.INCREMENT_NAME_MAX_LENGTH).isEqualTo(200);
+  }
+
+  // ---- UC-SR-003 Review参加者を登録する ----
+
+  private static final LocalDateTime REGISTERED_AT = LocalDateTime.of(2026, 12, 12, 10, 0);
+
+  private static ReviewParticipant participant(long id, String name, ReviewParticipantRole role) {
+    return ReviewParticipant.create(SnowflakeId.of(id), null, name, role, REGISTERED_AT);
+  }
+
+  @Test
+  @DisplayName("開始直後のSprint Reviewは、Review参加者を持たない")
+  void startShouldHaveNoParticipants() {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+
+    assertThat(review.getParticipants()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("準備中のSprint Reviewに参加者を登録したとき、参加者を保持し、更新日時は登録日時になる（UC-SR-003 後置条件1）")
+  void registerParticipantsShouldHoldParticipants() {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    ReviewParticipant po = participant(9101L, "山田 太郎", ReviewParticipantRole.PRODUCT_OWNER);
+
+    review.registerParticipants(List.of(po), REGISTERED_AT);
+
+    assertThat(review.getParticipants()).containsExactly(po);
+    assertThat(review.getUpdatedAt()).isEqualTo(REGISTERED_AT);
+    assertThat(review.getCreatedAt()).isEqualTo(NOW);
+    assertThat(review.getStatus()).isEqualTo(SprintReviewStatus.PREPARING);
+  }
+
+  @Test
+  @DisplayName("準備完了のSprint Reviewにも参加者を登録でき、状態は変わらない（SR-02 から呼ばれる UC-SR-002 基本フロー7）")
+  void registerParticipantsShouldBeAllowedWhenPrepared() {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    review.prepare(null, List.of(demoTarget()), List.of(), PREPARED_AT);
+    ReviewParticipant po = participant(9101L, "山田 太郎", ReviewParticipantRole.PRODUCT_OWNER);
+
+    review.registerParticipants(List.of(po), REGISTERED_AT);
+
+    assertThat(review.getParticipants()).containsExactly(po);
+    assertThat(review.getStatus()).isEqualTo(SprintReviewStatus.PREPARED);
+  }
+
+  @Test
+  @DisplayName("参加者を追加で登録したとき、登録済みの参加者は残り、新しい参加者が加わる（追加型の登録）")
+  void registerParticipantsShouldAppendToRegistered() {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    ReviewParticipant po = participant(9101L, "山田 太郎", ReviewParticipantRole.PRODUCT_OWNER);
+    ReviewParticipant stakeholder =
+        participant(9102L, "顧客 花子", ReviewParticipantRole.STAKEHOLDER);
+    review.registerParticipants(List.of(po), REGISTERED_AT);
+
+    review.registerParticipants(List.of(stakeholder), REGISTERED_AT.plusHours(1));
+
+    assertThat(review.getParticipants()).containsExactly(po, stakeholder);
+    assertThat(review.getUpdatedAt()).isEqualTo(REGISTERED_AT.plusHours(1));
+  }
+
+  @Test
+  @DisplayName("登録済みの参加者と同じ名前の参加者を登録したとき、IllegalArgumentExceptionとなり何も変わらない（INF-SR-02 の同一性）")
+  void registerParticipantsShouldRejectNameDuplicatedWithRegistered() {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    ReviewParticipant po = participant(9101L, "山田 太郎", ReviewParticipantRole.PRODUCT_OWNER);
+    review.registerParticipants(List.of(po), REGISTERED_AT);
+
+    assertThatThrownBy(
+            () ->
+                review.registerParticipants(
+                    List.of(participant(9102L, "山田 太郎", ReviewParticipantRole.STAKEHOLDER)),
+                    REGISTERED_AT.plusHours(1)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(review.getParticipants()).containsExactly(po);
+    assertThat(review.getUpdatedAt()).isEqualTo(REGISTERED_AT);
+  }
+
+  @Test
+  @DisplayName("同じ名前の参加者を一度に2人登録したとき、IllegalArgumentExceptionとなり何も登録しない")
+  void registerParticipantsShouldRejectNameDuplicatedInRequest() {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+
+    assertThatThrownBy(
+            () ->
+                review.registerParticipants(
+                    List.of(
+                        participant(9101L, "山田 太郎", ReviewParticipantRole.PRODUCT_OWNER),
+                        participant(9102L, "山田 太郎", ReviewParticipantRole.STAKEHOLDER)),
+                    REGISTERED_AT))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(review.getParticipants()).isEmpty();
+    assertThat(review.getUpdatedAt()).isEqualTo(NOW);
+  }
+
+  @ParameterizedTest(name = "{0} のSprint Reviewには参加者を登録できない")
+  @EnumSource(
+      value = SprintReviewStatus.class,
+      names = {"NOT_PREPARED", "IN_PROGRESS", "COMPLETED"})
+  @DisplayName("準備中・準備完了以外の状態で参加者を登録したとき、IllegalStateExceptionとなり何も登録しない")
+  void registerParticipantsShouldRejectOtherStatuses(SprintReviewStatus status) {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    // 現在の公開操作では準備中・準備完了以外へ遷移できないため、状態だけを直接設定して判定を確かめる
+    ReflectionTestUtils.setField(review, "status", status);
+
+    assertThatThrownBy(
+            () ->
+                review.registerParticipants(
+                    List.of(participant(9101L, "山田 太郎", ReviewParticipantRole.PRODUCT_OWNER)),
+                    REGISTERED_AT))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(review.getParticipants()).isEmpty();
+    assertThat(review.getStatus()).isEqualTo(status);
+  }
+
+  @ParameterizedTest(name = "{0} のとき参加者登録の状態検証は例外にならない")
+  @EnumSource(
+      value = SprintReviewStatus.class,
+      names = {"PREPARING", "PREPARED"})
+  @DisplayName("準備中・準備完了のSprint Reviewは、参加者を登録できる状態と判定される")
+  void requireParticipantsRegistrableShouldAcceptPreparingAndPrepared(SprintReviewStatus status) {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    ReflectionTestUtils.setField(review, "status", status);
+
+    review.requireParticipantsRegistrable();
+  }
+
+  @ParameterizedTest(name = "{0} のとき参加者登録の状態検証は例外になる")
+  @EnumSource(
+      value = SprintReviewStatus.class,
+      names = {"NOT_PREPARED", "IN_PROGRESS", "COMPLETED"})
+  @DisplayName("準備中・準備完了以外のSprint Reviewは、参加者を登録できない状態と判定される")
+  void requireParticipantsRegistrableShouldRejectOtherStatuses(SprintReviewStatus status) {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    ReflectionTestUtils.setField(review, "status", status);
+
+    assertThatThrownBy(review::requireParticipantsRegistrable)
+        .isInstanceOf(IllegalStateException.class);
   }
 }

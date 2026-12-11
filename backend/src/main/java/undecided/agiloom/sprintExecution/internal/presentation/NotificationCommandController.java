@@ -39,15 +39,15 @@ public class NotificationCommandController {
       @Valid @RequestBody SendNotificationRequest request) {
     SendNotificationCommand command =
         SendNotificationCommand.builder()
-            .sprintId(RequestIds.of(sprintId))
-            .sprintBacklogItemId(RequestIds.of(sprintBacklogItemId))
+            .sprintId(Ids.of(sprintId))
+            .sprintBacklogItemId(Ids.of(sprintBacklogItemId))
             .recipientIds(
                 Objects.requireNonNull(request.getRecipientIds()).stream()
-                    .map(RequestIds::of)
+                    .map(Ids::of)
                     .toList())
             .content(request.getContent())
             .notificationType(request.getNotificationType())
-            .actorEmployeeId(RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())))
+            .actorEmployeeId(Ids.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     List<SnowflakeId> ids = sendNotificationCommandService.execute(command);
