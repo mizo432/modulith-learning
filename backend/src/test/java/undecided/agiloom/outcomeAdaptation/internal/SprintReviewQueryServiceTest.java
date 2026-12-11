@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintBacklogItem;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintBacklogQuery;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintGoal;
@@ -26,7 +29,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewQueryServiceの単体テスト（UC-SR-005 Sprint成果を確認する）")
+@DisplayName("SprintReviewQueryServiceの単体テスト（UC-SR-005 Sprint成果を確認する、UC-SR-007 記録したフィードバックの読み直し）")
 class SprintReviewQueryServiceTest {
 
   private static final SnowflakeId SPRINT_ID = SnowflakeId.of(1001L);
@@ -36,6 +39,7 @@ class SprintReviewQueryServiceTest {
   @Mock private SprintReviewRepository sprintReviewRepository;
   @Mock private ReviewSprintGoalQuery reviewSprintGoalQuery;
   @Mock private ReviewSprintBacklogQuery reviewSprintBacklogQuery;
+  @Mock private ReviewFeedbackRepository reviewFeedbackRepository;
 
   private SprintReviewQueryService service;
 
@@ -43,7 +47,10 @@ class SprintReviewQueryServiceTest {
   void setUp() {
     service =
         new SprintReviewQueryService(
-            sprintReviewRepository, reviewSprintGoalQuery, reviewSprintBacklogQuery);
+            sprintReviewRepository,
+            reviewSprintGoalQuery,
+            reviewSprintBacklogQuery,
+            reviewFeedbackRepository);
   }
 
   private static SprintReview startedReview() {
@@ -120,5 +127,49 @@ class SprintReviewQueryServiceTest {
 
     assertThat(service.findOutcomeBySprintId(SPRINT_ID))
         .hasValueSatisfying(outcome -> assertThat(outcome.sprintGoal()).isNull());
+  }
+
+  // ---- UC-SR-007 記録したフィードバックの読み直し ----
+
+  private static final SnowflakeId FEEDBACK_ID = SnowflakeId.of(9501L);
+
+  @Test
+  @DisplayName("記録済みのフィードバックのIDを指定したとき、関連と添付を含むフィードバックを返す")
+  void shouldFindFeedbackById() {
+    ReviewFeedback feedback =
+        ReviewFeedback.record(
+            FEEDBACK_ID,
+            SnowflakeId.of(7001L),
+            "検索結果の並び順を関連度順にしてほしい",
+            "顧客 花子",
+            null,
+            List.of(
+                new ReviewFeedbackRelatedItem(
+                    ReviewFeedbackRelatedItemType.STORY, SnowflakeId.of(3001L))),
+            List.of("https://example.com/slides.pdf"),
+            SnowflakeId.of(8001L),
+            LocalDateTime.of(2026, 12, 12, 10, 15));
+    when(reviewFeedbackRepository.findById(FEEDBACK_ID)).thenReturn(Optional.of(feedback));
+
+    Optional<ReviewFeedback> result = service.findFeedbackById(FEEDBACK_ID);
+
+    assertThat(result)
+        .hasValueSatisfying(
+            found -> {
+              assertThat(found.getId()).isEqualTo(FEEDBACK_ID);
+              assertThat(found.getRelatedItems())
+                  .containsExactly(
+                      new ReviewFeedbackRelatedItem(
+                          ReviewFeedbackRelatedItemType.STORY, SnowflakeId.of(3001L)));
+              assertThat(found.getAttachments()).containsExactly("https://example.com/slides.pdf");
+            });
+  }
+
+  @Test
+  @DisplayName("存在しないフィードバックのIDを指定したとき、空を返す")
+  void shouldReturnEmptyWhenFeedbackMissing() {
+    when(reviewFeedbackRepository.findById(FEEDBACK_ID)).thenReturn(Optional.empty());
+
+    assertThat(service.findFeedbackById(FEEDBACK_ID)).isEmpty();
   }
 }

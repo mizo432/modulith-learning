@@ -35,6 +35,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
@@ -45,7 +48,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ）")
+@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録）")
 class SprintReviewCommandControllerTest {
 
   private static final String VALID_BODY =
@@ -58,6 +61,7 @@ class SprintReviewCommandControllerTest {
   @Mock private RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService;
   @Mock private SetReviewAgendaCommandService setReviewAgendaCommandService;
   @Mock private DemonstrateIncrementCommandService demonstrateIncrementCommandService;
+  @Mock private RecordReviewFeedbackCommandService recordReviewFeedbackCommandService;
   @Mock private SprintReviewQueryService sprintReviewQueryService;
 
   private MockMvc mockMvc;
@@ -70,6 +74,7 @@ class SprintReviewCommandControllerTest {
             prepareSprintReviewCommandService,
             registerReviewParticipantsCommandService,
             setReviewAgendaCommandService,
+            recordReviewFeedbackCommandService,
             demonstrateIncrementCommandService,
             sprintReviewQueryService);
     mockMvc =
@@ -1192,5 +1197,273 @@ class SprintReviewCommandControllerTest {
     MvcResult result = postDemonstration("1001", "9001", VALID_DEMONSTRATION_BODY);
 
     assertProblem(result, 409);
+  }
+
+  // ---- UC-SR-007 ステークホルダーフィードバックを記録する ----
+
+  private static final SnowflakeId FEEDBACK_ID = SnowflakeId.of(9501L);
+  private static final LocalDateTime RECORDED_AT = LocalDateTime.of(2026, 12, 12, 10, 15);
+
+  /** 必須項目（操作者・内容・発言者）と任意項目（補足・関連・添付）をすべて指定した本文。 */
+  private static String feedbackBody(String speaker) {
+    return """
+        {"actorEmployeeId":"8001",
+         "content":"検索結果の並び順を関連度順にしてほしい",
+         "speaker":"%s",
+         "supplement":"次のSprintで検討",
+         "relatedItems":[
+           {"type":"STORY","itemId":"3001"},
+           {"type":"FEATURE","itemId":"3101"},
+           {"type":"EPIC","itemId":"3201"}],
+         "attachments":["https://example.com/slides.pdf","/shared/review/memo.txt"]}
+        """
+        .formatted(speaker);
+  }
+
+  private static final String VALID_FEEDBACK_BODY = feedbackBody("顧客 花子");
+
+  /** 必須項目だけの本文（関連・添付・補足を省略、代替フロー4a・5a）。 */
+  private static final String REQUIRED_ONLY_FEEDBACK_BODY =
+      """
+      {"actorEmployeeId":"8001","content":"検索結果の並び順を関連度順にしてほしい","speaker":"顧客 花子"}
+      """;
+
+  private MvcResult postFeedback(String sprintId, String body) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.post("/api/v1/sprints/" + sprintId + "/sprint-review/feedbacks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private static ReviewFeedback recordedFeedback() {
+    return ReviewFeedback.record(
+        FEEDBACK_ID,
+        REVIEW_ID,
+        "検索結果の並び順を関連度順にしてほしい",
+        "顧客 花子",
+        "次のSprintで検討",
+        List.of(
+            new ReviewFeedbackRelatedItem(
+                ReviewFeedbackRelatedItemType.STORY, SnowflakeId.of(3001L)),
+            new ReviewFeedbackRelatedItem(
+                ReviewFeedbackRelatedItemType.FEATURE, SnowflakeId.of(3101L)),
+            new ReviewFeedbackRelatedItem(
+                ReviewFeedbackRelatedItemType.EPIC, SnowflakeId.of(3201L))),
+        List.of("https://example.com/slides.pdf", "/shared/review/memo.txt"),
+        SnowflakeId.of(8001L),
+        RECORDED_AT);
+  }
+
+  private void givenFeedbackRecorded() {
+    ReviewFeedback feedback = recordedFeedback();
+    when(recordReviewFeedbackCommandService.execute(any())).thenReturn(FEEDBACK_ID);
+    when(sprintReviewQueryService.findFeedbackById(FEEDBACK_ID)).thenReturn(Optional.of(feedback));
+  }
+
+  @Test
+  @DisplayName("フィードバックを記録したとき、200で記録したフィードバックを返す（ID・関連IDは文字列、種別はコード値、基本フロー9）")
+  void shouldRecordFeedback() throws Exception {
+    givenFeedbackRecorded();
+
+    MvcResult result = postFeedback("1001", VALID_FEEDBACK_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.id")).isEqualTo("9501");
+    assertThat(JsonPath.<String>read(json, "$.sprintReviewId")).isEqualTo("7001");
+    assertThat(JsonPath.<String>read(json, "$.content"))
+        .isEqualTo("検索結果の並び順を関連度順にしてほしい");
+    assertThat(JsonPath.<String>read(json, "$.speaker")).isEqualTo("顧客 花子");
+    assertThat(JsonPath.<String>read(json, "$.supplement")).isEqualTo("次のSprintで検討");
+    assertThat(JsonPath.<List<String>>read(json, "$.relatedItems[*].type"))
+        .containsExactly("STORY", "FEATURE", "EPIC");
+    assertThat(JsonPath.<List<String>>read(json, "$.relatedItems[*].itemId"))
+        .containsExactly("3001", "3101", "3201");
+    assertThat(JsonPath.<List<String>>read(json, "$.attachments"))
+        .containsExactly("https://example.com/slides.pdf", "/shared/review/memo.txt");
+    assertThat(JsonPath.<String>read(json, "$.recordedBy")).isEqualTo("8001");
+    assertThat(LocalDateTime.parse(JsonPath.<String>read(json, "$.recordedAt")))
+        .isEqualTo(RECORDED_AT);
+  }
+
+  @Test
+  @DisplayName("フィードバックを記録したとき、パスのSprint ID・操作者・内容・発言者・補足・関連（並び順どおり）・添付をコマンドに渡す")
+  void shouldPassFeedbackToCommand() throws Exception {
+    givenFeedbackRecorded();
+
+    postFeedback("1001", VALID_FEEDBACK_BODY);
+
+    ArgumentCaptor<RecordReviewFeedbackCommand> captor =
+        ArgumentCaptor.forClass(RecordReviewFeedbackCommand.class);
+    verify(recordReviewFeedbackCommandService).execute(captor.capture());
+    RecordReviewFeedbackCommand command = captor.getValue();
+    assertThat(command.sprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(command.actorEmployeeId()).isEqualTo(SnowflakeId.of(8001L));
+    assertThat(command.content()).isEqualTo("検索結果の並び順を関連度順にしてほしい");
+    assertThat(command.speaker()).isEqualTo("顧客 花子");
+    assertThat(command.supplement()).isEqualTo("次のSprintで検討");
+    assertThat(command.relatedItems())
+        .containsExactly(
+            new ReviewFeedbackRelatedItem(
+                ReviewFeedbackRelatedItemType.STORY, SnowflakeId.of(3001L)),
+            new ReviewFeedbackRelatedItem(
+                ReviewFeedbackRelatedItemType.FEATURE, SnowflakeId.of(3101L)),
+            new ReviewFeedbackRelatedItem(
+                ReviewFeedbackRelatedItemType.EPIC, SnowflakeId.of(3201L)));
+    assertThat(command.attachments())
+        .containsExactly("https://example.com/slides.pdf", "/shared/review/memo.txt");
+  }
+
+  @Test
+  @DisplayName("関連・添付・補足を省略したとき、受け付けて関連と添付は空、補足はnullでコマンドに渡す（代替フロー4a・5a、制約1）")
+  void shouldAcceptFeedbackWithRequiredFieldsOnly() throws Exception {
+    givenFeedbackRecorded();
+
+    MvcResult result = postFeedback("1001", REQUIRED_ONLY_FEEDBACK_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    ArgumentCaptor<RecordReviewFeedbackCommand> captor =
+        ArgumentCaptor.forClass(RecordReviewFeedbackCommand.class);
+    verify(recordReviewFeedbackCommandService).execute(captor.capture());
+    assertThat(captor.getValue().relatedItems()).isEmpty();
+    assertThat(captor.getValue().attachments()).isEmpty();
+    assertThat(captor.getValue().supplement()).isNull();
+  }
+
+  /** フィードバック記録リクエストの必須項目を 1 つだけ欠いた、または不正にした本文（それ以外は受け付けられる内容）。 */
+  static Stream<Arguments> invalidFeedbackBodies() {
+    return Stream.of(
+        Arguments.of(
+            "actorEmployeeIdを省略",
+            "{\"content\":\"要望\",\"speaker\":\"顧客 花子\"}"),
+        Arguments.of(
+            "actorEmployeeIdが空白",
+            "{\"actorEmployeeId\":\" \",\"content\":\"要望\",\"speaker\":\"顧客 花子\"}"),
+        Arguments.of(
+            "操作者IDが数値でない",
+            VALID_FEEDBACK_BODY.replace("\"actorEmployeeId\":\"8001\"", "\"actorEmployeeId\":\"abc\"")),
+        Arguments.of(
+            "内容を省略", "{\"actorEmployeeId\":\"8001\",\"speaker\":\"顧客 花子\"}"),
+        Arguments.of(
+            "内容が空白",
+            "{\"actorEmployeeId\":\"8001\",\"content\":\" \",\"speaker\":\"顧客 花子\"}"),
+        Arguments.of("発言者を省略", "{\"actorEmployeeId\":\"8001\",\"content\":\"要望\"}"),
+        Arguments.of("発言者が空白", feedbackBody(" ")),
+        Arguments.of(
+            "関連の要素がnull",
+            "{\"actorEmployeeId\":\"8001\",\"content\":\"要望\",\"speaker\":\"顧客 花子\","
+                + "\"relatedItems\":[null]}"),
+        Arguments.of(
+            "関連の種別を省略",
+            "{\"actorEmployeeId\":\"8001\",\"content\":\"要望\",\"speaker\":\"顧客 花子\","
+                + "\"relatedItems\":[{\"itemId\":\"3001\"}]}"),
+        Arguments.of(
+            "関連の種別が定義にないコード値",
+            "{\"actorEmployeeId\":\"8001\",\"content\":\"要望\",\"speaker\":\"顧客 花子\","
+                + "\"relatedItems\":[{\"type\":\"TASK\",\"itemId\":\"3001\"}]}"),
+        Arguments.of(
+            "関連の種別に表示ラベルを指定（ADR-003 コード値で受け取る）",
+            "{\"actorEmployeeId\":\"8001\",\"content\":\"要望\",\"speaker\":\"顧客 花子\","
+                + "\"relatedItems\":[{\"type\":\""
+                + ReviewFeedbackRelatedItemType.STORY.label()
+                + "\",\"itemId\":\"3001\"}]}"),
+        Arguments.of(
+            "関連のIDを省略",
+            "{\"actorEmployeeId\":\"8001\",\"content\":\"要望\",\"speaker\":\"顧客 花子\","
+                + "\"relatedItems\":[{\"type\":\"STORY\"}]}"),
+        Arguments.of(
+            "関連のIDが数値でない",
+            "{\"actorEmployeeId\":\"8001\",\"content\":\"要望\",\"speaker\":\"顧客 花子\","
+                + "\"relatedItems\":[{\"type\":\"STORY\",\"itemId\":\"abc\"}]}"),
+        Arguments.of(
+            "添付資料の要素がnull",
+            "{\"actorEmployeeId\":\"8001\",\"content\":\"要望\",\"speaker\":\"顧客 花子\","
+                + "\"attachments\":[null]}"),
+        Arguments.of(
+            "添付資料の要素が空白",
+            "{\"actorEmployeeId\":\"8001\",\"content\":\"要望\",\"speaker\":\"顧客 花子\","
+                + "\"attachments\":[\" \"]}"),
+        Arguments.of(
+            "発言者が最大文字数を超える",
+            feedbackBody("a".repeat(ReviewFeedback.SPEAKER_MAX_LENGTH + 1))));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidFeedbackBodies")
+  @DisplayName("フィードバック記録リクエストが不正なとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectInvalidFeedbackRequest(String caseName, String body) throws Exception {
+    MvcResult result = postFeedback("1001", body);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(recordReviewFeedbackCommandService);
+  }
+
+  @Test
+  @DisplayName("フィードバック記録のSprint IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectFeedbackWithNonNumericSprintId() throws Exception {
+    MvcResult result = postFeedback("abc", VALID_FEEDBACK_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(recordReviewFeedbackCommandService);
+  }
+
+  @Test
+  @DisplayName("発言者が最大文字数ちょうどのとき、受け付けてコマンドを実行する")
+  void shouldAcceptSpeakerAtMaxLength() throws Exception {
+    givenFeedbackRecorded();
+
+    MvcResult result =
+        postFeedback("1001", feedbackBody("a".repeat(ReviewFeedback.SPEAKER_MAX_LENGTH)));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    verify(recordReviewFeedbackCommandService).execute(any());
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開始されていない・Sprintが存在しないとき、フィードバック記録は404のProblem Detailsを返す")
+  void shouldReturnNotFoundWhenRecordingFeedbackOfUnstartedReview() throws Exception {
+    when(recordReviewFeedbackCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Sprint Review not found for sprint: 1001"));
+
+    MvcResult result = postFeedback("1001", VALID_FEEDBACK_BODY);
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("操作者がPO・SM・ステークホルダーでないとき、フィードバック記録は403のProblem Detailsを返す")
+  void shouldReturnForbiddenWhenRecordingFeedbackByOutsider() throws Exception {
+    when(recordReviewFeedbackCommandService.execute(any()))
+        .thenThrow(new SprintReviewPermissionDeniedException("Not allowed to record feedback"));
+
+    MvcResult result = postFeedback("1001", VALID_FEEDBACK_BODY);
+
+    assertProblem(result, 403);
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開催中でないとき、フィードバック記録は409のProblem Detailsを返す（前置条件「実施中」）")
+  void shouldReturnConflictWhenReviewNotInProgress() throws Exception {
+    when(recordReviewFeedbackCommandService.execute(any()))
+        .thenThrow(new IllegalStateException("Sprint Review is not in progress"));
+
+    MvcResult result = postFeedback("1001", VALID_FEEDBACK_BODY);
+
+    assertProblem(result, 409);
+  }
+
+  @Test
+  @DisplayName("関連の重複など入力の照合に失敗したとき、400のProblem Detailsで理由を返す")
+  void shouldReturnBadRequestWhenFeedbackInputRejected() throws Exception {
+    when(recordReviewFeedbackCommandService.execute(any()))
+        .thenThrow(new IllegalArgumentException("Duplicate related item: STORY 3001"));
+
+    MvcResult result = postFeedback("1001", VALID_FEEDBACK_BODY);
+
+    assertProblem(result, 400);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Duplicate related item: STORY 3001");
   }
 }
