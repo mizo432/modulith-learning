@@ -27,7 +27,10 @@ class SprintReviewExceptionHandler {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", detail);
   }
 
-  /** 数値でない ID（NumberFormatException を含む）は 400 とする。 */
+  /**
+   * 数値でない ID（NumberFormatException を含む）は 400 とする。議題設定で定義にない区分、議題名の重複、必須議題の欠落
+   * （UC-SR-004 制約1）も該当する。
+   */
   @ExceptionHandler(IllegalArgumentException.class)
   ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
@@ -38,7 +41,10 @@ class SprintReviewExceptionHandler {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
   }
 
-  /** 権限のない従業員による開始・準備は 403 とする（UC-SR-001 制約3、UC-SR-002 SR-02 制約1）。 */
+  /**
+   * 権限のない従業員による開始・準備・議題設定は 403 とする（UC-SR-001 制約3、UC-SR-002 SR-02 制約1、UC-SR-004 の
+   * 関連アクターは PO・SM）。
+   */
   @ExceptionHandler(SprintReviewPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(SprintReviewPermissionDeniedException ex) {
     return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
@@ -46,7 +52,8 @@ class SprintReviewExceptionHandler {
 
   /**
    * 状態の不整合は 409 とする。終了していない Sprint での開始・開始済みの Sprint での再開始（UC-SR-001 制約1・2）、
-   * 準備中でない Sprint Review の準備（UC-SR-002、TR-SR-02）が該当する。
+   * 準備中でない Sprint Review の準備（UC-SR-002、TR-SR-02）、準備中・準備完了でない Sprint Review への議題設定
+   * （UC-SR-004）が該当する。
    */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {

@@ -6,6 +6,7 @@ package undecided.agiloom.outcomeAdaptation.internal;
  * <ul>
  *   <li>開始（UC-SR-001 制約3）: 対象 Sprint のチームの PO または SM のみ
  *   <li>準備（UC-SR-002、SR-02 制約1）: 対象 Sprint のチームの PO・SM・開発者（チームメンバー）のみ
+ *   <li>議題設定（UC-SR-004 関連アクター ACT-02・ACT-03）: 対象 Sprint のチームの PO または SM のみ
  * </ul>
  */
 class SprintReviewPermissionDeniedException extends RuntimeException {

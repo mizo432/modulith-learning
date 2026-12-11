@@ -5,25 +5,33 @@ import java.util.Objects;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
 import undecided.supporting.snowflake.SnowflakeId;
 
-/** Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する）。 */
+/**
+ * Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する、UC-SR-004
+ * Review議題を設定する）。
+ */
 @RestController
 class SprintReviewCommandController {
 
   private final StartSprintReviewCommandService startSprintReviewCommandService;
   private final PrepareSprintReviewCommandService prepareSprintReviewCommandService;
+  private final SetReviewAgendaCommandService setReviewAgendaCommandService;
   private final SprintReviewQueryService sprintReviewQueryService;
 
   SprintReviewCommandController(
       StartSprintReviewCommandService startSprintReviewCommandService,
       PrepareSprintReviewCommandService prepareSprintReviewCommandService,
+      SetReviewAgendaCommandService setReviewAgendaCommandService,
       SprintReviewQueryService sprintReviewQueryService) {
     this.startSprintReviewCommandService = startSprintReviewCommandService;
     this.prepareSprintReviewCommandService = prepareSprintReviewCommandService;
+    this.setReviewAgendaCommandService = setReviewAgendaCommandService;
     this.sprintReviewQueryService = sprintReviewQueryService;
   }
 
@@ -68,6 +76,31 @@ class SprintReviewCommandController {
             Boolean.TRUE.equals(request.getProceedWithoutDemo()));
 
     SnowflakeId id = prepareSprintReviewCommandService.execute(command);
+    return responseOf(id);
+  }
+
+  /**
+   * 対象 Sprint の Sprint Review に Review議題を設定する。送った一覧で議題全体を設定し直し、並び順がそのまま議題の順序になる。
+   *
+   * <p>区分はコード値で受け取り、定義にない値（表示ラベルを含む）は 400 とする（ADR-003）。
+   */
+  @PutMapping("/api/v1/sprints/{sprintId}/sprint-review/agenda")
+  public ResponseEntity<SprintReviewResponse> setReviewAgenda(
+      @PathVariable String sprintId, @Valid @RequestBody SetReviewAgendaRequest request) {
+    SetReviewAgendaCommand command =
+        new SetReviewAgendaCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())),
+            Objects.requireNonNull(request.getAgendaItems()).stream()
+                .map(
+                    item ->
+                        new SetReviewAgendaCommand.AgendaItem(
+                            ReviewAgendaType.valueOf(Objects.requireNonNull(item.getAgendaType())),
+                            Objects.requireNonNull(item.getTitle()),
+                            item.getDescription()))
+                .toList());
+
+    SnowflakeId id = setReviewAgendaCommandService.execute(command);
     return responseOf(id);
   }
 
