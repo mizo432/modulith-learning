@@ -36,18 +36,14 @@ public class SprintBoardCommandController {
     // String→SnowflakeId の変換器は登録されていないため、既存のスプリント API と同じく文字列で受けて変換する
     MoveSprintBacklogItemCommand command =
         MoveSprintBacklogItemCommand.builder()
-            .sprintId(idOf(sprintId))
-            .sprintBacklogItemId(idOf(sprintBacklogItemId))
+            .sprintId(Ids.of(sprintId))
+            .sprintBacklogItemId(Ids.of(sprintBacklogItemId))
             .targetStatus(request.getStatus())
-            .actorEmployeeId(idOf(Objects.requireNonNull(request.getActorEmployeeId())))
+            .actorEmployeeId(Ids.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = moveSprintBacklogItemCommandService.execute(command);
     SprintBacklogItem item = sprintBacklogItemQueryService.findById(id).orElseThrow();
     return ResponseEntity.ok(SprintBacklogItemResponse.from(item));
-  }
-
-  private static SnowflakeId idOf(String value) {
-    return SnowflakeId.of(Long.parseLong(value));
   }
 }

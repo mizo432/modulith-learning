@@ -68,10 +68,7 @@ public class UpdateImpedimentCommandService {
     ImpedimentStatus status = require(command.getStatus(), "status");
     SnowflakeId actorId = require(command.getActorEmployeeId(), "actorEmployeeId");
 
-    sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
+    Sprints.requireNotDeleted(sprintRepository, sprintId);
     Impediment impediment =
         impedimentRepository
             .findById(impedimentId)
