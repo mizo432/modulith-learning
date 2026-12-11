@@ -19,6 +19,7 @@ import org.springframework.web.client.RestClient;
 import undecided.ModulithDemoApplication;
 import undecided.TestcontainersConfiguration;
 import undecided.agiloom.requirementBacklog.spi.BacklogItem;
+import undecided.agiloom.requirementBacklog.spi.SourceControlCandidate;
 import undecided.agiloom.requirementBacklog.spi.SourceControlLinkType;
 import undecided.agiloom.requirementBacklog.spi.SourceControlRepositorySetting;
 import undecided.supporting.snowflake.SnowflakeId;
