@@ -208,6 +208,45 @@ class TaskTest {
     assertRejected(TaskStatus.DONE, TaskStatus.IN_REVIEW);
   }
 
+  // ---- UC-SP-021・UC-SP-022 対象スプリントの Urgent タスクの判定 ----
+
+  private static final SnowflakeId OTHER_SPRINT_ID = SnowflakeId.of(1002L);
+
+  @Test
+  @DisplayName("未削除で同じスプリントに所属するUrgentタスクは、そのスプリントの有効なUrgentタスクと判定される")
+  void shouldBeActiveUrgentOfOwnSprint() {
+    assertThat(urgentTask().isActiveUrgentOf(SPRINT_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("論理削除済みのUrgentタスクは、有効なUrgentタスクと判定されない")
+  void shouldNotBeActiveUrgentWhenDeleted() {
+    Task task = urgentTask();
+    task.deletedAt = LATER;
+
+    assertThat(task.isActiveUrgentOf(SPRINT_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("別のスプリントを指定したとき、有効なUrgentタスクと判定されない")
+  void shouldNotBeActiveUrgentOfOtherSprint() {
+    assertThat(urgentTask().isActiveUrgentOf(OTHER_SPRINT_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("種類がURGENT以外のタスクは、有効なUrgentタスクと判定されない")
+  void shouldNotBeActiveUrgentWhenNotUrgentType() {
+    for (TaskType type : TaskType.values()) {
+      if (type == TaskType.URGENT) {
+        continue;
+      }
+      Task task = urgentTask();
+      task.taskType = type;
+
+      assertThat(task.isActiveUrgentOf(SPRINT_ID)).as("%s", type).isFalse();
+    }
+  }
+
   private static void assertRejected(TaskStatus from, TaskStatus to) {
     Task task = urgentTaskIn(from);
     LocalDateTime completedAtBefore = task.getCompletedAt();
