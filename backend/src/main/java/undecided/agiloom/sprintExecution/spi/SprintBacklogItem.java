@@ -84,98 +84,98 @@ public class SprintBacklogItem {
   @Column(name = "deleted_at")
   protected @Nullable LocalDateTime deletedAt;
 
-    /**
-     * Sprintバックログ項目を新規作成します。
-     *
-     * @param id ID
-     * @param sprintId Sprint ID
-     * @param backlogItemId バックログ項目ID
-     * @param workDescription 作業説明
-     * @param status 状態
-     * @param assigneeId 担当者ID
-     * @param createdAt 作成日時
-     * @param updatedAt 更新日時
-     * @param deletedAt 削除日時
-     * @return 新規作成されたSprintBacklogItemインスタンス
-     */
-    public static SprintBacklogItem create(
-            @NonNull SnowflakeId id,
-            @NonNull SnowflakeId sprintId,
-            @NonNull SnowflakeId backlogItemId,
-            @Nullable String workDescription,
-            @NonNull TaskStatus status,
-            @Nullable SnowflakeId assigneeId,
-            @NonNull LocalDateTime createdAt,
-            @NonNull LocalDateTime updatedAt,
-            @Nullable LocalDateTime deletedAt) {
-        return SprintBacklogItem.builder()
-                .id(id)
-                .sprintId(sprintId)
-                .backlogItemId(backlogItemId)
-                .workDescription(workDescription)
-                .status(status)
-                .assigneeId(assigneeId)
-                .createdAt(createdAt)
-                .updatedAt(updatedAt)
-                .deletedAt(deletedAt)
-                .build();
-    }
+  /**
+   * Sprintバックログ項目を新規作成します。
+   *
+   * @param id ID
+   * @param sprintId Sprint ID
+   * @param backlogItemId バックログ項目ID
+   * @param workDescription 作業説明
+   * @param status 状態
+   * @param assigneeId 担当者ID
+   * @param createdAt 作成日時
+   * @param updatedAt 更新日時
+   * @param deletedAt 削除日時
+   * @return 新規作成されたSprintBacklogItemインスタンス
+   */
+  public static SprintBacklogItem create(
+      @NonNull SnowflakeId id,
+      @NonNull SnowflakeId sprintId,
+      @NonNull SnowflakeId backlogItemId,
+      @Nullable String workDescription,
+      @NonNull TaskStatus status,
+      @Nullable SnowflakeId assigneeId,
+      @NonNull LocalDateTime createdAt,
+      @NonNull LocalDateTime updatedAt,
+      @Nullable LocalDateTime deletedAt) {
+    return SprintBacklogItem.builder()
+        .id(id)
+        .sprintId(sprintId)
+        .backlogItemId(backlogItemId)
+        .workDescription(workDescription)
+        .status(status)
+        .assigneeId(assigneeId)
+        .createdAt(createdAt)
+        .updatedAt(updatedAt)
+        .deletedAt(deletedAt)
+        .build();
+  }
 
-    public void updateStatus(@NonNull TaskStatus status, @NonNull LocalDateTime now) {
-        this.status = status;
-        this.updatedAt = now;
-    }
+  public void updateStatus(@NonNull TaskStatus status, @NonNull LocalDateTime now) {
+    this.status = status;
+    this.updatedAt = now;
+  }
 
-    /**
-     * カンバンボード上で状態を移動します（UC-SP-008）。
-     *
-     * <p>{@link TaskStatus#canTransitionTo} で定義された遷移のみ許可します（COND-SP-04）。
-     * 作業中へ移動する場合は担当者が設定されている必要があります（COND-SP-02）。
-     *
-     * @param target 移動先の状態
-     * @param now 更新日時
-     * @throws IllegalStateException 定義されていない遷移、または担当者未設定で作業中へ移動しようとした場合
-     */
-    public void moveTo(@NonNull TaskStatus target, @NonNull LocalDateTime now) {
-        if (!status.canTransitionTo(target)) {
-            throw new IllegalStateException(
-                    "Invalid status transition: " + status + " -> " + target);
-        }
-        if (target == TaskStatus.IN_PROGRESS && assigneeId == null) {
-            throw new IllegalStateException(
-                    "Sprint Backlog item must have an assignee to move to " + target);
-        }
-        this.status = target;
-        this.updatedAt = now;
+  /**
+   * カンバンボード上で状態を移動します（UC-SP-008）。
+   *
+   * <p>{@link TaskStatus#canTransitionTo} で定義された遷移のみ許可します（COND-SP-04）。
+   * 作業中へ移動する場合は担当者が設定されている必要があります（COND-SP-02）。
+   *
+   * @param target 移動先の状態
+   * @param now 更新日時
+   * @throws IllegalStateException 定義されていない遷移、または担当者未設定で作業中へ移動しようとした場合
+   */
+  public void moveTo(@NonNull TaskStatus target, @NonNull LocalDateTime now) {
+    if (!status.canTransitionTo(target)) {
+      throw new IllegalStateException(
+          "Invalid status transition: " + status + " -> " + target);
     }
+    if (target == TaskStatus.IN_PROGRESS && assigneeId == null) {
+      throw new IllegalStateException(
+          "Sprint Backlog item must have an assignee to move to " + target);
+    }
+    this.status = target;
+    this.updatedAt = now;
+  }
 
-    /**
-     * インクリメントを完成確認し、完了へ移動します（UC-SP-015）。
-     *
-     * <p>完成の定義（DoD）との照合結果を先に判定し（基本フロー4、COND-SP-05）、満たす場合だけ
-     * {@link #moveTo} で完了へ遷移します。遷移ルール（COND-SP-04）は {@link #moveTo} が検証します。
-     *
-     * @param definitionOfDoneSatisfied 完成の定義を満たすと確認者が判定したか
-     * @param now 更新日時
-     * @throws IllegalStateException 完成の定義を満たさない場合（代替フロー4a）、または完了へ遷移できない状態の場合
-     */
-    public void confirmIncrement(boolean definitionOfDoneSatisfied, @NonNull LocalDateTime now) {
-        if (!definitionOfDoneSatisfied) {
-            throw new IllegalStateException(
-                    "Sprint Backlog item does not satisfy the Definition of Done");
-        }
-        moveTo(TaskStatus.DONE, now);
+  /**
+   * インクリメントを完成確認し、完了へ移動します（UC-SP-015）。
+   *
+   * <p>完成の定義（DoD）との照合結果を先に判定し（基本フロー4、COND-SP-05）、満たす場合だけ
+   * {@link #moveTo} で完了へ遷移します。遷移ルール（COND-SP-04）は {@link #moveTo} が検証します。
+   *
+   * @param definitionOfDoneSatisfied 完成の定義を満たすと確認者が判定したか
+   * @param now 更新日時
+   * @throws IllegalStateException 完成の定義を満たさない場合（代替フロー4a）、または完了へ遷移できない状態の場合
+   */
+  public void confirmIncrement(boolean definitionOfDoneSatisfied, @NonNull LocalDateTime now) {
+    if (!definitionOfDoneSatisfied) {
+      throw new IllegalStateException(
+          "Sprint Backlog item does not satisfy the Definition of Done");
     }
+    moveTo(TaskStatus.DONE, now);
+  }
 
-    public void assignTo(SnowflakeId assigneeId, @NonNull LocalDateTime now) {
-        this.assigneeId = assigneeId;
-        this.updatedAt = now;
-    }
+  public void assignTo(SnowflakeId assigneeId, @NonNull LocalDateTime now) {
+    this.assigneeId = assigneeId;
+    this.updatedAt = now;
+  }
 
-    public void update(@NonNull String workDescription, TaskStatus status, SnowflakeId assigneeId, @NonNull LocalDateTime now) {
-        this.workDescription = workDescription;
-        this.status = status;
-        this.assigneeId = assigneeId;
-        this.updatedAt = now;
-    }
+  public void update(@NonNull String workDescription, TaskStatus status, SnowflakeId assigneeId, @NonNull LocalDateTime now) {
+    this.workDescription = workDescription;
+    this.status = status;
+    this.assigneeId = assigneeId;
+    this.updatedAt = now;
+  }
 }

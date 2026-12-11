@@ -34,22 +34,17 @@ public class IncrementConfirmationCommandController {
       @PathVariable String sprintId,
       @PathVariable String sprintBacklogItemId,
       @Valid @RequestBody ConfirmIncrementRequest request) {
-    // String→SnowflakeId の変換器は登録されていないため、既存のスプリント API と同じく文字列で受けて変換する
     ConfirmIncrementCommand command =
         ConfirmIncrementCommand.builder()
-            .sprintId(idOf(sprintId))
-            .sprintBacklogItemId(idOf(sprintBacklogItemId))
+            .sprintId(Ids.of(sprintId))
+            .sprintBacklogItemId(Ids.of(sprintBacklogItemId))
             .definitionOfDoneSatisfied(request.getDefinitionOfDoneSatisfied())
             .confirmationNotes(request.getConfirmationNotes())
-            .actorEmployeeId(idOf(Objects.requireNonNull(request.getActorEmployeeId())))
+            .actorEmployeeId(Ids.of(Objects.requireNonNull(request.getActorEmployeeId())))
             .build();
 
     SnowflakeId id = confirmIncrementCommandService.execute(command);
     SprintBacklogItem item = sprintBacklogItemQueryService.findById(id).orElseThrow();
     return ResponseEntity.ok(SprintBacklogItemResponse.from(item));
-  }
-
-  private static SnowflakeId idOf(String value) {
-    return SnowflakeId.of(Long.parseLong(value));
   }
 }

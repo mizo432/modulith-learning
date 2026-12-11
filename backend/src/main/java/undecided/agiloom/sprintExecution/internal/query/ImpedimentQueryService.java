@@ -35,7 +35,7 @@ public class ImpedimentQueryService {
    * @throws EntityNotFoundException スプリントが存在しない（論理削除済みを含む）場合
    */
   public List<Impediment> findAllBySprintId(@NonNull SnowflakeId sprintId) {
-    requireSprint(sprintId);
+    Sprints.requireNotDeleted(sprintRepository, sprintId);
     return impedimentRepository.findBySprintIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(sprintId);
   }
 
@@ -46,19 +46,12 @@ public class ImpedimentQueryService {
    */
   public Impediment getBySprintIdAndId(
       @NonNull SnowflakeId sprintId, @NonNull SnowflakeId impedimentId) {
-    requireSprint(sprintId);
+    Sprints.requireNotDeleted(sprintRepository, sprintId);
     return impedimentRepository
         .findById(impedimentId)
         .filter(found -> found.getDeletedAt() == null)
         .filter(found -> found.getSprintId().equals(sprintId))
         .orElseThrow(
             () -> new EntityNotFoundException("Impediment not found: " + impedimentId.value()));
-  }
-
-  private void requireSprint(SnowflakeId sprintId) {
-    sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
   }
 }
