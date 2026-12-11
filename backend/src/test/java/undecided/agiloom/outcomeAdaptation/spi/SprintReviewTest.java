@@ -352,4 +352,32 @@ class SprintReviewTest {
 
     review.requireOutcomeConfirmable();
   }
+
+  // ---- UC-SR-007 ステークホルダーフィードバックを記録する ----
+
+  @Test
+  @DisplayName("開催中（IN_PROGRESS）のSprint Reviewは、フィードバックを記録できる状態と判定される（UC-SR-007 前置条件）")
+  void requireFeedbackRecordableShouldAcceptInProgress() {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    // 現在の公開操作では開催中へ遷移できないため、状態だけを直接設定して判定を確かめる
+    ReflectionTestUtils.setField(review, "status", SprintReviewStatus.IN_PROGRESS);
+
+    review.requireFeedbackRecordable();
+
+    assertThat(review.getStatus()).isEqualTo(SprintReviewStatus.IN_PROGRESS);
+  }
+
+  @ParameterizedTest(name = "{0} のときフィードバック記録の状態検証は例外になる")
+  @EnumSource(
+      value = SprintReviewStatus.class,
+      names = {"NOT_PREPARED", "PREPARING", "PREPARED", "COMPLETED"})
+  @DisplayName("開催中以外のSprint Reviewは、フィードバックを記録できない状態と判定される（UC-SR-007 前置条件「実施中」）")
+  void requireFeedbackRecordableShouldRejectOtherThanInProgress(SprintReviewStatus status) {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    ReflectionTestUtils.setField(review, "status", status);
+
+    assertThatThrownBy(review::requireFeedbackRecordable)
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(review.getStatus()).isEqualTo(status);
+  }
 }
