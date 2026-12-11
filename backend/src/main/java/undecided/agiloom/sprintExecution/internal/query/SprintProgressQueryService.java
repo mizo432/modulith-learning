@@ -50,7 +50,7 @@ public class SprintProgressQueryService {
    * @throws EntityNotFoundException スプリントが存在しない（論理削除済みを含む）場合
    */
   public SprintProgress getProgress(@NonNull SnowflakeId sprintId) {
-    Sprint sprint = requireSprint(sprintId);
+    Sprint sprint = Sprints.requireNotDeleted(sprintRepository, sprintId);
     List<SprintBacklogItem> items =
         sprintBacklogItemRepository.findBySprintIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(
             sprintId);
@@ -66,13 +66,6 @@ public class SprintProgressQueryService {
         progressRate(done, total),
         unresolvedImpediments(sprintId),
         dependenciesWithin(items));
-  }
-
-  private Sprint requireSprint(SnowflakeId sprintId) {
-    return sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
   }
 
   private static Map<TaskStatus, Long> countByStatus(List<SprintBacklogItem> items) {

@@ -309,4 +309,47 @@ class SprintReviewTest {
     assertThatThrownBy(review::requireParticipantsRegistrable)
         .isInstanceOf(IllegalStateException.class);
   }
+
+  // ---- UC-SR-005 Sprint成果を確認する ----
+
+  @ParameterizedTest(name = "{0} のとき成果確認の状態検証は例外にならない")
+  @EnumSource(
+      value = SprintReviewStatus.class,
+      names = {"PREPARED", "IN_PROGRESS", "COMPLETED"})
+  @DisplayName("準備完了・開催中・完了のSprint Reviewは、成果を確認できる状態と判定される（UC-SR-005 前置条件）")
+  void requireOutcomeConfirmableShouldAcceptPreparedAndLater(SprintReviewStatus status) {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    // 現在の公開操作では準備中・準備完了以外へ遷移できないため、状態だけを直接設定して判定を確かめる
+    ReflectionTestUtils.setField(review, "status", status);
+
+    review.requireOutcomeConfirmable();
+
+    assertThat(review.getStatus()).isEqualTo(status);
+  }
+
+  @ParameterizedTest(name = "{0} のとき成果確認の状態検証は例外になる")
+  @EnumSource(
+      value = SprintReviewStatus.class,
+      names = {"NOT_PREPARED", "PREPARING"})
+  @DisplayName("未準備・準備中のSprint Reviewは、成果を確認できない状態と判定される（UC-SR-005 前置条件 UC-SR-002 完了）")
+  void requireOutcomeConfirmableShouldRejectBeforePrepared(SprintReviewStatus status) {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    ReflectionTestUtils.setField(review, "status", status);
+
+    assertThatThrownBy(review::requireOutcomeConfirmable)
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(review.getStatus()).isEqualTo(status);
+  }
+
+  @Test
+  @DisplayName("準備したSprint Reviewは、公開操作だけで成果を確認できる状態になる（UC-SR-002 → UC-SR-005）")
+  void requireOutcomeConfirmableShouldAcceptAfterPrepare() {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    assertThatThrownBy(review::requireOutcomeConfirmable)
+        .isInstanceOf(IllegalStateException.class);
+
+    review.prepare(null, List.of(), List.of(), PREPARED_AT);
+
+    review.requireOutcomeConfirmable();
+  }
 }

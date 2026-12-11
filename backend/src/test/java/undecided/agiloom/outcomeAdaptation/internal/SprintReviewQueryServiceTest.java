@@ -1,0 +1,124 @@
+package undecided.agiloom.outcomeAdaptation.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintBacklogItem;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintBacklogQuery;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintGoal;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintGoalQuery;
+import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
+import undecided.agiloom.outcomeAdaptation.spi.SprintReviewIncompleteItem;
+import undecided.supporting.snowflake.SnowflakeId;
+
+@Tag("small")
+@ExtendWith(MockitoExtension.class)
+@DisplayName("SprintReviewQueryServiceの単体テスト（UC-SR-005 Sprint成果を確認する）")
+class SprintReviewQueryServiceTest {
+
+  private static final SnowflakeId SPRINT_ID = SnowflakeId.of(1001L);
+  private static final SnowflakeId DONE_ITEM_ID = SnowflakeId.of(3001L);
+  private static final SnowflakeId TODO_ITEM_ID = SnowflakeId.of(3002L);
+
+  @Mock private SprintReviewRepository sprintReviewRepository;
+  @Mock private ReviewSprintGoalQuery reviewSprintGoalQuery;
+  @Mock private ReviewSprintBacklogQuery reviewSprintBacklogQuery;
+
+  private SprintReviewQueryService service;
+
+  @BeforeEach
+  void setUp() {
+    service =
+        new SprintReviewQueryService(
+            sprintReviewRepository, reviewSprintGoalQuery, reviewSprintBacklogQuery);
+  }
+
+  private static SprintReview startedReview() {
+    return SprintReview.start(
+        SnowflakeId.of(7001L),
+        SPRINT_ID,
+        LocalDate.of(2026, 12, 10),
+        LocalDateTime.of(2026, 12, 10, 9, 30));
+  }
+
+  private static SprintReview preparedReview() {
+    SprintReview review = startedReview();
+    review.prepare(
+        null,
+        List.of(),
+        List.of(
+            SprintReviewIncompleteItem.create(
+                SnowflakeId.of(9002L), TODO_ITEM_ID, "外部APIの仕様確定待ち")),
+        LocalDateTime.of(2026, 12, 11, 15, 0));
+    return review;
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが未開始のとき、空を返し、Sprint GoalとSprint Backlogは照会しない")
+  void shouldReturnEmptyWhenNotStarted() {
+    when(sprintReviewRepository.findBySprintId(SPRINT_ID)).thenReturn(Optional.empty());
+
+    assertThat(service.findOutcomeBySprintId(SPRINT_ID)).isEmpty();
+    verifyNoInteractions(reviewSprintGoalQuery, reviewSprintBacklogQuery);
+  }
+
+  @Test
+  @DisplayName("準備中（PREPARING）のとき、IllegalStateExceptionとなり、Sprint GoalとSprint Backlogは照会しない（前置条件 UC-SR-002 完了）")
+  void shouldRejectBeforePrepared() {
+    when(sprintReviewRepository.findBySprintId(SPRINT_ID))
+        .thenReturn(Optional.of(startedReview()));
+
+    assertThatThrownBy(() -> service.findOutcomeBySprintId(SPRINT_ID))
+        .isInstanceOf(IllegalStateException.class);
+    verifyNoInteractions(reviewSprintGoalQuery, reviewSprintBacklogQuery);
+  }
+
+  @Test
+  @DisplayName("準備完了のとき、Sprint Review・照会したSprint Goal・Sprint Backlog項目を成果として返す")
+  void shouldReturnOutcomeWithGoalAndBacklog() {
+    SprintReview review = preparedReview();
+    ReviewSprintGoal goal = new ReviewSprintGoal(SnowflakeId.of(4001L), "検索機能をリリースする");
+    List<ReviewSprintBacklogItem> items =
+        List.of(
+            new ReviewSprintBacklogItem(DONE_ITEM_ID, true),
+            new ReviewSprintBacklogItem(TODO_ITEM_ID, false));
+    when(sprintReviewRepository.findBySprintId(SPRINT_ID)).thenReturn(Optional.of(review));
+    when(reviewSprintGoalQuery.findBySprintId(SPRINT_ID)).thenReturn(Optional.of(goal));
+    when(reviewSprintBacklogQuery.findBySprintId(SPRINT_ID)).thenReturn(items);
+
+    Optional<SprintOutcome> result = service.findOutcomeBySprintId(SPRINT_ID);
+
+    assertThat(result)
+        .hasValueSatisfying(
+            outcome -> {
+              assertThat(outcome.review()).isSameAs(review);
+              assertThat(outcome.sprintGoal()).isEqualTo(goal);
+              assertThat(outcome.backlogItems()).containsExactlyElementsOf(items);
+            });
+  }
+
+  @Test
+  @DisplayName("Sprint Goalが未設定のとき、成果のSprint Goalはnullになる（INF-SR-01 Sprint Goalは任意）")
+  void shouldReturnNullGoalWhenNotSet() {
+    when(sprintReviewRepository.findBySprintId(SPRINT_ID))
+        .thenReturn(Optional.of(preparedReview()));
+    when(reviewSprintGoalQuery.findBySprintId(SPRINT_ID)).thenReturn(Optional.empty());
+    when(reviewSprintBacklogQuery.findBySprintId(SPRINT_ID)).thenReturn(List.of());
+
+    assertThat(service.findOutcomeBySprintId(SPRINT_ID))
+        .hasValueSatisfying(outcome -> assertThat(outcome.sprintGoal()).isNull());
+  }
+}

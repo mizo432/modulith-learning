@@ -239,7 +239,7 @@ public class SprintReview {
    * @throws IllegalStateException 準備中・準備完了でない場合
    */
   public void requireAgendaSettable() {
-    if (status != SprintReviewStatus.PREPARING && status != SprintReviewStatus.PREPARED) {
+    if (!isPreparingOrPrepared()) {
       throw new IllegalStateException(
           "Agenda can only be set while the Sprint Review is preparing or prepared: sprint "
               + sprintId.value()
@@ -282,7 +282,7 @@ public class SprintReview {
    * @throws IllegalStateException 準備中・準備完了でない場合
    */
   public void requireParticipantsRegistrable() {
-    if (status != SprintReviewStatus.PREPARING && status != SprintReviewStatus.PREPARED) {
+    if (!isPreparingOrPrepared()) {
       throw new IllegalStateException(
           "Participants can only be registered while the Sprint Review is preparing or prepared:"
               + " sprint "
@@ -292,6 +292,28 @@ public class SprintReview {
     }
   }
 
+  /**
+   * Sprint の成果を確認できる状態か（準備完了 PREPARED・開催中 IN_PROGRESS・完了 COMPLETED か）を検証する
+   * （UC-SR-005 前置条件「Sprint Review が準備されていること（UC-SR-002 完了）」）。
+   *
+   * @throws IllegalStateException 未準備・準備中の場合
+   */
+  public void requireOutcomeConfirmable() {
+    if (status != SprintReviewStatus.PREPARED
+        && status != SprintReviewStatus.IN_PROGRESS
+        && status != SprintReviewStatus.COMPLETED) {
+      throw new IllegalStateException(
+          "Sprint outcome can only be confirmed after the Sprint Review is prepared: sprint "
+              + sprintId.value()
+              + " is "
+              + status);
+    }
+  }
+
+  /** 準備中（PREPARING）または準備完了（PREPARED）か。議題の設定と参加者の登録ができる状態。 */
+  private boolean isPreparingOrPrepared() {
+    return status == SprintReviewStatus.PREPARING || status == SprintReviewStatus.PREPARED;
+  }
 
   /** Review議題を順序（displayOrder）の昇順で返す（変更不可）。 */
   public List<ReviewAgenda> getAgendaItems() {
@@ -304,7 +326,6 @@ public class SprintReview {
   public List<ReviewParticipant> getParticipants() {
     return participants;
   }
-
 
   /** デモ対象インクリメントを返す（変更不可）。 */
   public List<SprintReviewDemoTarget> getDemoTargets() {
