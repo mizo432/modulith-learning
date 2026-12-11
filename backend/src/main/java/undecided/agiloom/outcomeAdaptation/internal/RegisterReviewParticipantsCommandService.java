@@ -178,7 +178,7 @@ class RegisterReviewParticipantsCommandService {
         valid =
             (po && role == ReviewParticipantRole.PRODUCT_OWNER)
                 || (sm && role == ReviewParticipantRole.SCRUM_MASTER);
-      } else if (team.memberEmployeeIds().contains(employeeId)) {
+      } else if (team.isDeveloper(employeeId)) {
         valid = role == ReviewParticipantRole.DEVELOPER;
       } else {
         valid = role == ReviewParticipantRole.STAKEHOLDER;

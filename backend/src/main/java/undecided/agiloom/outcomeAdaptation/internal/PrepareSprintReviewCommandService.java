@@ -80,11 +80,8 @@ class PrepareSprintReviewCommandService {
         SprintReviewCommandSupport.requireSprintReview(sprintReviewRepository, sprintId);
     ReviewTargetSprint target =
         SprintReviewCommandSupport.requireTargetSprint(reviewTargetSprintQuery, sprintId);
-    if (!scrumTeamRoleCheck.isTeamMember(target.scrumTeamId(), actorEmployeeId)) {
-      throw new SprintReviewPermissionDeniedException(
-          "Only a member of the team can prepare a Sprint Review: employee "
-              + actorEmployeeId.value());
-    }
+    SprintReviewCommandSupport.requireTeamMember(
+        scrumTeamRoleCheck, target.scrumTeamId(), actorEmployeeId, "prepare a Sprint Review");
     review.requirePreparable();
     reconcile(command, reviewSprintBacklogQuery.findBySprintId(sprintId));
 

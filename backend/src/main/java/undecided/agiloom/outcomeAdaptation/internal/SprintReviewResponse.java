@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
@@ -25,7 +26,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * @param createdAt 作成日時
  * @param updatedAt 更新日時
  * @param summary 成果（未準備・未指定なら null、UC-SR-002）
- * @param demoTargets デモ対象インクリメント（UC-SR-002）
+ * @param demoTargets デモ対象インクリメント（UC-SR-002）とデモの記録（UC-SR-006）
  * @param incompleteItems 未完了の Sprint Backlog 項目とその理由（UC-SR-002 代替フロー4a）
  * @param agendaItems Review議題（順序の昇順、未設定なら空、UC-SR-004）
  * @param participants Review 参加者（UC-SR-003）
@@ -58,27 +59,43 @@ record SprintReviewResponse(
         review.getParticipants().stream().map(ParticipantResponse::from).toList());
   }
 
-  private static String idString(SnowflakeId id) {
+  /** ID を応答用の文字列にする（JavaScript の Number 精度対策）。 */
+  static String idString(SnowflakeId id) {
     return Objects.requireNonNull(id.value()).toString();
   }
 
   /**
-   * デモ対象インクリメント。
+   * デモ対象インクリメント（INF-SR-04）。デモしていなければ成否・実施結果・失敗の理由・実施日時は null。
    *
    * @param id デモ対象の ID
    * @param incrementName インクリメント名
    * @param description 説明
    * @param sprintBacklogItemId デモ対象の Sprint Backlog 項目の ID
+   * @param outcome デモの成否（コード値、UC-SR-006）
+   * @param result デモの実施結果
+   * @param failureReason デモの失敗の理由
+   * @param demonstratedAt デモの実施日時
    */
   record DemoTargetResponse(
-      String id, String incrementName, @Nullable String description, String sprintBacklogItemId) {
+      String id,
+      String incrementName,
+      @Nullable String description,
+      String sprintBacklogItemId,
+      @Nullable DemoOutcome outcome,
+      @Nullable String result,
+      @Nullable String failureReason,
+      @Nullable LocalDateTime demonstratedAt) {
 
     static DemoTargetResponse from(SprintReviewDemoTarget target) {
       return new DemoTargetResponse(
           idString(target.getId()),
           target.getIncrementName(),
           target.getDescription(),
-          idString(target.getSprintBacklogItemId()));
+          idString(target.getSprintBacklogItemId()),
+          target.getDemoOutcome(),
+          target.getDemoResult(),
+          target.getFailureReason(),
+          target.getDemonstratedAt());
     }
   }
 
@@ -151,4 +168,5 @@ record SprintReviewResponse(
           participant.role(),
           participant.registeredAt());
     }
-  }}
+  }
+}
