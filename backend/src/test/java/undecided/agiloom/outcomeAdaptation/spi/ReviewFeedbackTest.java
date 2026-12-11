@@ -200,4 +200,62 @@ class ReviewFeedbackTest {
             ReviewFeedbackRelatedItemType.FEATURE,
             ReviewFeedbackRelatedItemType.EPIC);
   }
+
+  // ---- 分類（UC-SR-008） ----
+
+  private static final LocalDateTime CLASSIFIED_AT = LocalDateTime.of(2026, 12, 13, 14, 0);
+
+  @Test
+  @DisplayName("記録した直後のフィードバックは未分類（分類・分類日時ともnull）である（INF-SR-05 分類は任意、UC-SR-008 基本フロー2）")
+  void recordedFeedbackShouldBeUnclassified() {
+    ReviewFeedback feedback = record(CONTENT, SPEAKER, null, List.of(), List.of());
+
+    assertThat(feedback.getCategory()).isNull();
+    assertThat(feedback.getClassifiedAt()).isNull();
+  }
+
+  @Test
+  @DisplayName("分類したとき、指定した分類と分類日時を保持する（UC-SR-008 基本フロー5〜7）")
+  void classifyShouldHoldCategoryAndClassifiedAt() {
+    ReviewFeedback feedback = record(CONTENT, SPEAKER, null, List.of(), List.of());
+
+    feedback.classify(ReviewFeedbackCategory.BUG, CLASSIFIED_AT);
+
+    assertThat(feedback.getCategory()).isEqualTo(ReviewFeedbackCategory.BUG);
+    assertThat(feedback.getClassifiedAt()).isEqualTo(CLASSIFIED_AT);
+  }
+
+  @Test
+  @DisplayName("分類済みのフィードバックを分類し直したとき、新しい分類と分類日時で上書きする（SR-04 操作1 分類変更）")
+  void classifyShouldOverwritePreviousClassification() {
+    ReviewFeedback feedback = record(CONTENT, SPEAKER, null, List.of(), List.of());
+    feedback.classify(ReviewFeedbackCategory.BUG, CLASSIFIED_AT);
+    LocalDateTime reclassifiedAt = CLASSIFIED_AT.plusHours(1);
+
+    feedback.classify(ReviewFeedbackCategory.UI_UX, reclassifiedAt);
+
+    assertThat(feedback.getCategory()).isEqualTo(ReviewFeedbackCategory.UI_UX);
+    assertThat(feedback.getClassifiedAt()).isEqualTo(reclassifiedAt);
+  }
+
+  @Test
+  @DisplayName("分類しても、内容・発言者・記録者・記録日時は変わらない")
+  void classifyShouldNotChangeRecordedValues() {
+    ReviewFeedback feedback = record(CONTENT, SPEAKER, "補足", List.of(story(3001L)), List.of());
+
+    feedback.classify(ReviewFeedbackCategory.QUESTION, CLASSIFIED_AT);
+
+    assertThat(feedback.getContent()).isEqualTo(CONTENT);
+    assertThat(feedback.getSpeaker()).isEqualTo(SPEAKER);
+    assertThat(feedback.getSupplement()).isEqualTo("補足");
+    assertThat(feedback.getRelatedItems()).containsExactly(story(3001L));
+    assertThat(feedback.getRecordedBy()).isEqualTo(ACTOR_ID);
+    assertThat(feedback.getRecordedAt()).isEqualTo(RECORDED_AT);
+  }
+
+  @Test
+  @DisplayName("分類列の最大文字数は20（項目辞書の区分値 VARCHAR(20)、ADR-002）")
+  void categoryMaxLengthIs20() {
+    assertThat(ReviewFeedback.CATEGORY_MAX_LENGTH).isEqualTo(20);
+  }
 }

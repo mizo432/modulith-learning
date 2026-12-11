@@ -8,6 +8,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,6 +24,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintBacklogItem;
@@ -416,5 +420,87 @@ class SprintReviewQueryControllerTest {
         .thenThrow(new IllegalStateException("Sprint Review is not prepared"));
 
     assertProblem(getOutcome("1001"), 409);
+  }
+
+  // ---- UC-SR-008 基本フロー2 未分類のフィードバック一覧 ----
+
+  private static final LocalDateTime RECORDED_AT = LocalDateTime.of(2026, 12, 12, 10, 15);
+
+  private MvcResult getUnclassifiedFeedbacks(String sprintId) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.get(
+                "/api/v1/sprints/" + sprintId + "/sprint-review/feedbacks/unclassified"))
+        .andReturn();
+  }
+
+  private static ReviewFeedback unclassifiedFeedback(long id, String content) {
+    return ReviewFeedback.record(
+        SnowflakeId.of(id),
+        SnowflakeId.of(7001L),
+        content,
+        "顧客 花子",
+        "次のSprintで検討",
+        List.of(
+            new ReviewFeedbackRelatedItem(
+                ReviewFeedbackRelatedItemType.STORY, SnowflakeId.of(3001L))),
+        List.of("https://example.com/slides.pdf"),
+        SnowflakeId.of(8501L),
+        RECORDED_AT);
+  }
+
+  @Test
+  @DisplayName("未分類のフィードバック一覧を、サービスが返した順に内容・発言者・補足・関連・添付資料とともに返す（基本フロー2・4、IDは文字列）")
+  void shouldReturnUnclassifiedFeedbacks() throws Exception {
+    when(sprintReviewQueryService.findUnclassifiedFeedbacksBySprintId(SPRINT_ID))
+        .thenReturn(
+            Optional.of(
+                List.of(unclassifiedFeedback(9501L, "要望A"), unclassifiedFeedback(9502L, "要望B"))));
+
+    MvcResult result = getUnclassifiedFeedbacks("1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<List<String>>read(json, "$[*].id")).containsExactly("9501", "9502");
+    assertThat(JsonPath.<List<String>>read(json, "$[*].content")).containsExactly("要望A", "要望B");
+    assertThat(JsonPath.<String>read(json, "$[0].speaker")).isEqualTo("顧客 花子");
+    assertThat(JsonPath.<String>read(json, "$[0].supplement")).isEqualTo("次のSprintで検討");
+    assertThat(JsonPath.<List<String>>read(json, "$[0].relatedItems[*].type"))
+        .containsExactly("STORY");
+    assertThat(JsonPath.<List<String>>read(json, "$[0].relatedItems[*].itemId"))
+        .containsExactly("3001");
+    assertThat(JsonPath.<List<String>>read(json, "$[0].attachments"))
+        .containsExactly("https://example.com/slides.pdf");
+    Map<String, Object> first = JsonPath.read(json, "$[0]");
+    assertThat(first.get("category")).isNull();
+  }
+
+  @Test
+  @DisplayName("未分類のフィードバックがないとき、200で空の一覧を返す")
+  void shouldReturnEmptyWhenNoUnclassifiedFeedback() throws Exception {
+    when(sprintReviewQueryService.findUnclassifiedFeedbacksBySprintId(SPRINT_ID))
+        .thenReturn(Optional.of(List.of()));
+
+    MvcResult result = getUnclassifiedFeedbacks("1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(JsonPath.<List<Object>>read(result.getResponse().getContentAsString(), "$"))
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開始されていないとき、未分類のフィードバック一覧は404のProblem Detailsを返す")
+  void unclassifiedFeedbacksShouldReturnNotFoundWhenNotStarted() throws Exception {
+    when(sprintReviewQueryService.findUnclassifiedFeedbacksBySprintId(SPRINT_ID))
+        .thenReturn(Optional.empty());
+
+    assertProblem(getUnclassifiedFeedbacks("1001"), 404);
+  }
+
+  @Test
+  @DisplayName("未分類のフィードバック一覧でSprint IDが数値でないとき、400のProblem Detailsを返し、サービスを呼ばない")
+  void unclassifiedFeedbacksShouldReturnBadRequestWhenSprintIdNotNumeric() throws Exception {
+    assertProblem(getUnclassifiedFeedbacks("abc"), 400);
+    verifyNoInteractions(sprintReviewQueryService);
   }
 }

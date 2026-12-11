@@ -150,4 +150,46 @@ class ScrumTeamRoleCheckImplTest {
 
     assertThat(roleCheck.isTeamMember(TEAM_ID, MEMBER_ID)).isFalse();
   }
+
+  // ---- isProductOwner（UC-SR-008 制約2 POのみがフィードバックを分類できる） ----
+
+  @Test
+  @DisplayName("チームのPOはPO判定でtrueを返す")
+  void isProductOwnerShouldAllowProductOwner() {
+    when(scrumTeamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team(PO_ID, SM_ID)));
+
+    assertThat(roleCheck.isProductOwner(TEAM_ID, PO_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("チームのSMはPO判定でfalseを返す（PO/SM判定と区別する）")
+  void isProductOwnerShouldRejectScrumMaster() {
+    when(scrumTeamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team(PO_ID, SM_ID)));
+
+    assertThat(roleCheck.isProductOwner(TEAM_ID, SM_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("PO/SMでないチームメンバー（開発者）はPO判定でfalseを返す")
+  void isProductOwnerShouldRejectDeveloper() {
+    when(scrumTeamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team(PO_ID, SM_ID)));
+
+    assertThat(roleCheck.isProductOwner(TEAM_ID, MEMBER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チームにPOが未設定のとき、メンバーリストに含まれる従業員でもPO判定はfalseを返す")
+  void isProductOwnerShouldRejectWhenProductOwnerUnassigned() {
+    when(scrumTeamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team(null, SM_ID)));
+
+    assertThat(roleCheck.isProductOwner(TEAM_ID, PO_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チームが存在しないとき、PO判定はfalseを返す")
+  void isProductOwnerShouldRejectWhenTeamMissing() {
+    when(scrumTeamRepository.findById(TEAM_ID)).thenReturn(Optional.empty());
+
+    assertThat(roleCheck.isProductOwner(TEAM_ID, PO_ID)).isFalse();
+  }
 }
