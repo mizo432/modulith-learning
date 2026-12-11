@@ -23,6 +23,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewDemoTarget;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewIncompleteItem;
@@ -113,6 +115,37 @@ class SprintReviewQueryControllerTest {
         .isEqualTo("3002");
     assertThat(JsonPath.<String>read(json, "$.incompleteItems[0].reason"))
         .isEqualTo("外部APIの仕様確定待ち");
+  }
+
+  @Test
+  @DisplayName("参加者を登録済みのとき、200で参加者（ID・従業員IDは文字列、名前、役割）を返す（UC-SR-003 代替フロー2a・基本フロー6）")
+  void shouldReturnParticipants() throws Exception {
+    SprintReview review =
+        SprintReview.start(
+            SnowflakeId.of(7001L),
+            SPRINT_ID,
+            LocalDate.of(2026, 12, 10),
+            LocalDateTime.of(2026, 12, 10, 9, 30));
+    LocalDateTime registeredAt = LocalDateTime.of(2026, 12, 12, 10, 0);
+    review.registerParticipants(
+        List.of(
+            ReviewParticipant.create(
+                SnowflakeId.of(9101L),
+                SnowflakeId.of(8003L),
+                "鈴木 開発者",
+                ReviewParticipantRole.DEVELOPER,
+                registeredAt)),
+        registeredAt);
+    when(sprintReviewQueryService.findBySprintId(SPRINT_ID)).thenReturn(Optional.of(review));
+
+    MvcResult result = get("1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.participants[0].id")).isEqualTo("9101");
+    assertThat(JsonPath.<String>read(json, "$.participants[0].employeeId")).isEqualTo("8003");
+    assertThat(JsonPath.<String>read(json, "$.participants[0].name")).isEqualTo("鈴木 開発者");
+    assertThat(JsonPath.<String>read(json, "$.participants[0].role")).isEqualTo("DEVELOPER");
   }
 
   @Test

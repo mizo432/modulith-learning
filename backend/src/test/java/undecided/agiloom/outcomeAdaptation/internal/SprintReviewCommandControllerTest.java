@@ -33,6 +33,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewDemoTarget;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewIncompleteItem;
@@ -40,7 +42,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-004 議題設定）")
+@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定）")
 class SprintReviewCommandControllerTest {
 
   private static final String VALID_BODY =
@@ -50,6 +52,7 @@ class SprintReviewCommandControllerTest {
 
   @Mock private StartSprintReviewCommandService startSprintReviewCommandService;
   @Mock private PrepareSprintReviewCommandService prepareSprintReviewCommandService;
+  @Mock private RegisterReviewParticipantsCommandService registerReviewParticipantsCommandService;
   @Mock private SetReviewAgendaCommandService setReviewAgendaCommandService;
   @Mock private SprintReviewQueryService sprintReviewQueryService;
 
@@ -61,6 +64,7 @@ class SprintReviewCommandControllerTest {
         new SprintReviewCommandController(
             startSprintReviewCommandService,
             prepareSprintReviewCommandService,
+            registerReviewParticipantsCommandService,
             setReviewAgendaCommandService,
             sprintReviewQueryService);
     mockMvc =
@@ -736,4 +740,240 @@ class SprintReviewCommandControllerTest {
     assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
         .isEqualTo("Required agenda is missing: INCREMENT_DEMO");
   }
-}
+
+  // ---- UC-SR-003 Review参加者を登録する ----
+
+  private static final LocalDateTime REGISTERED_AT = LocalDateTime.of(2026, 12, 12, 10, 0);
+
+  /** 既存の従業員（PO）を選択した参加者と、新規に入力したステークホルダーを登録する本文。 */
+  private static String participantsBody(String stakeholderName) {
+    return """
+        {"actorEmployeeId":"8001",
+         "participants":[
+           {"employeeId":"8001","name":"山田 PO","role":"PRODUCT_OWNER"},
+           {"name":"%s","role":"STAKEHOLDER"}]}
+        """
+        .formatted(stakeholderName);
+  }
+
+  private static final String VALID_PARTICIPANTS_BODY = participantsBody("顧客 花子");
+
+  private MvcResult postParticipants(String sprintId, String body) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.post(
+                    "/api/v1/sprints/" + sprintId + "/sprint-review/participants")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private static SprintReview reviewWithParticipants() {
+    SprintReview review =
+        SprintReview.start(
+            REVIEW_ID,
+            SnowflakeId.of(1001L),
+            LocalDate.of(2026, 12, 10),
+            LocalDateTime.of(2026, 12, 10, 9, 30));
+    review.registerParticipants(
+        List.of(
+            ReviewParticipant.create(
+                SnowflakeId.of(9101L),
+                SnowflakeId.of(8001L),
+                "山田 PO",
+                ReviewParticipantRole.PRODUCT_OWNER,
+                REGISTERED_AT),
+            ReviewParticipant.create(
+                SnowflakeId.of(9102L),
+                null,
+                "顧客 花子",
+                ReviewParticipantRole.STAKEHOLDER,
+                REGISTERED_AT)),
+        REGISTERED_AT);
+    return review;
+  }
+
+  private void givenRegistered() {
+    when(registerReviewParticipantsCommandService.execute(any())).thenReturn(REVIEW_ID);
+    when(sprintReviewQueryService.findById(REVIEW_ID))
+        .thenReturn(Optional.of(reviewWithParticipants()));
+  }
+
+  @Test
+  @DisplayName("参加者を登録したとき、200で登録済みの参加者を含むSprint Reviewを返す（IDと従業員IDは文字列、基本フロー6）")
+  void shouldRegisterParticipants() throws Exception {
+    givenRegistered();
+
+    MvcResult result = postParticipants("1001", VALID_PARTICIPANTS_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.id")).isEqualTo("7001");
+    assertThat(JsonPath.<String>read(json, "$.participants[0].id")).isEqualTo("9101");
+    assertThat(JsonPath.<String>read(json, "$.participants[0].employeeId")).isEqualTo("8001");
+    assertThat(JsonPath.<String>read(json, "$.participants[0].name")).isEqualTo("山田 PO");
+    assertThat(JsonPath.<String>read(json, "$.participants[0].role")).isEqualTo("PRODUCT_OWNER");
+    assertThat(JsonPath.<String>read(json, "$.participants[1].id")).isEqualTo("9102");
+    assertThat(JsonPath.<Object>read(json, "$.participants[1].employeeId")).isNull();
+    assertThat(JsonPath.<String>read(json, "$.participants[1].role")).isEqualTo("STAKEHOLDER");
+  }
+
+  @Test
+  @DisplayName("参加者を登録したとき、パスのSprint IDと本文の参加者（従業員IDの有無・名前・役割）をコマンドに渡す（代替フロー2a・2b）")
+  void shouldPassParticipantsToCommand() throws Exception {
+    givenRegistered();
+
+    postParticipants("1001", VALID_PARTICIPANTS_BODY);
+
+    ArgumentCaptor<RegisterReviewParticipantsCommand> captor =
+        ArgumentCaptor.forClass(RegisterReviewParticipantsCommand.class);
+    verify(registerReviewParticipantsCommandService).execute(captor.capture());
+    RegisterReviewParticipantsCommand command = captor.getValue();
+    assertThat(command.sprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(command.actorEmployeeId()).isEqualTo(SnowflakeId.of(8001L));
+    assertThat(command.participants())
+        .containsExactly(
+            new RegisterReviewParticipantsCommand.Participant(
+                SnowflakeId.of(8001L), "山田 PO", ReviewParticipantRole.PRODUCT_OWNER),
+            new RegisterReviewParticipantsCommand.Participant(
+                null, "顧客 花子", ReviewParticipantRole.STAKEHOLDER));
+  }
+
+  @Test
+  @DisplayName("参加者登録の操作者IDが無いとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectParticipantsWithoutActor() throws Exception {
+    MvcResult result =
+        postParticipants(
+            "1001", "{\"participants\":[{\"name\":\"顧客 花子\",\"role\":\"STAKEHOLDER\"}]}");
+
+    assertProblem(result, 400);
+    assertThat(result.getResponse().getContentAsString()).contains("actorEmployeeId");
+    verifyNoInteractions(registerReviewParticipantsCommandService);
+  }
+
+  /** 参加者登録リクエストの必須項目を欠く、または不正な値を持つ本文（それ以外は受け付けられる内容）。 */
+  static Stream<Arguments> invalidParticipantsBodies() {
+    return Stream.of(
+        Arguments.of("participantsを省略", "{\"actorEmployeeId\":\"8001\"}"),
+        Arguments.of("participantsが空", "{\"actorEmployeeId\":\"8001\",\"participants\":[]}"),
+        Arguments.of(
+            "参加者の要素がnull", "{\"actorEmployeeId\":\"8001\",\"participants\":[null]}"),
+        Arguments.of(
+            "参加者名を省略",
+            "{\"actorEmployeeId\":\"8001\",\"participants\":[{\"role\":\"STAKEHOLDER\"}]}"),
+        Arguments.of("参加者名が空白", participantsBody(" ")),
+        Arguments.of(
+            "役割を省略",
+            "{\"actorEmployeeId\":\"8001\",\"participants\":[{\"name\":\"顧客 花子\"}]}"),
+        Arguments.of(
+            "役割が定義にないコード値",
+            "{\"actorEmployeeId\":\"8001\",\"participants\":"
+                + "[{\"name\":\"顧客 花子\",\"role\":\"GUEST\"}]}"),
+        Arguments.of(
+            "役割が表示ラベル",
+            "{\"actorEmployeeId\":\"8001\",\"participants\":"
+                + "[{\"name\":\"顧客 花子\",\"role\":\"ステークホルダー\"}]}"),
+        Arguments.of(
+            "従業員IDが数値でない",
+            "{\"actorEmployeeId\":\"8001\",\"participants\":"
+                + "[{\"employeeId\":\"abc\",\"name\":\"山田 PO\",\"role\":\"PRODUCT_OWNER\"}]}"));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidParticipantsBodies")
+  @DisplayName("参加者登録リクエストの必須項目が欠けている・値が不正なとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectInvalidParticipantsBody(String caseName, String body) throws Exception {
+    MvcResult result = postParticipants("1001", body);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(registerReviewParticipantsCommandService);
+  }
+
+  @Test
+  @DisplayName("参加者登録のSprint IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectParticipantsWithNonNumericSprintId() throws Exception {
+    MvcResult result = postParticipants("abc", VALID_PARTICIPANTS_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(registerReviewParticipantsCommandService);
+  }
+
+  @Test
+  @DisplayName("参加者名が最大文字数を超えるとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectTooLongParticipantName() throws Exception {
+    MvcResult result =
+        postParticipants(
+            "1001", participantsBody("a".repeat(ReviewParticipant.NAME_MAX_LENGTH + 1)));
+
+    assertProblem(result, 400);
+    verifyNoInteractions(registerReviewParticipantsCommandService);
+  }
+
+  @Test
+  @DisplayName("参加者名が最大文字数ちょうどのとき、受け付けてコマンドを実行する")
+  void shouldAcceptParticipantNameAtMaxLength() throws Exception {
+    givenRegistered();
+
+    MvcResult result =
+        postParticipants("1001", participantsBody("a".repeat(ReviewParticipant.NAME_MAX_LENGTH)));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    verify(registerReviewParticipantsCommandService).execute(any());
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開始されていないとき、参加者登録は404のProblem Detailsを返す（前置条件）")
+  void shouldReturnNotFoundWhenRegisteringToUnstartedReview() throws Exception {
+    when(registerReviewParticipantsCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Sprint Review not found for sprint: 1001"));
+
+    MvcResult result = postParticipants("1001", VALID_PARTICIPANTS_BODY);
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("操作者がPO・SMでないとき、参加者登録は403のProblem Detailsを返す")
+  void shouldReturnForbiddenWhenRegisteringByNonPoSm() throws Exception {
+    when(registerReviewParticipantsCommandService.execute(any()))
+        .thenThrow(new SprintReviewPermissionDeniedException("Only PO or SM can register"));
+
+    MvcResult result = postParticipants("1001", VALID_PARTICIPANTS_BODY);
+
+    assertProblem(result, 403);
+  }
+
+  @Test
+  @DisplayName("参加者を登録できない状態のSprint Reviewのとき、409のProblem Detailsを返す")
+  void shouldReturnConflictWhenNotRegistrable() throws Exception {
+    when(registerReviewParticipantsCommandService.execute(any()))
+        .thenThrow(new IllegalStateException("Sprint Review is in progress"));
+
+    MvcResult result = postParticipants("1001", VALID_PARTICIPANTS_BODY);
+
+    assertProblem(result, 409);
+  }
+
+  @Test
+  @DisplayName("Scrum Teamが欠けている・役割が誤っているとき、400のProblem Detailsで理由を返す（制約1・2）")
+  void shouldReturnBadRequestWhenConstraintViolated() throws Exception {
+    when(registerReviewParticipantsCommandService.execute(any()))
+        .thenThrow(new IllegalArgumentException("Scrum Team member is missing: [8003]"));
+
+    MvcResult result = postParticipants("1001", VALID_PARTICIPANTS_BODY);
+
+    assertProblem(result, 400);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Scrum Team member is missing: [8003]");
+  }
+
+  @Test
+  @DisplayName("同時の参加者登録でversionが競合したとき、409のProblem Detailsを返す（楽観ロック）")
+  void shouldReturnConflictOnOptimisticLockFailureWhenRegistering() throws Exception {
+    when(registerReviewParticipantsCommandService.execute(any()))
+        .thenThrow(new ObjectOptimisticLockingFailureException(SprintReview.class, REVIEW_ID));
+
+    MvcResult result = postParticipants("1001", VALID_PARTICIPANTS_BODY);
+
+    assertProblem(result, 409);
+  }}
