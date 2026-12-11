@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import undecided.agiloom.sprintExecution.internal.query.CiCdPipelineException;
 
-/** Sprint Board API（ボード更新・インクリメント完成確認・スプリント進捗・スプリントバックログ参照・ビルド・デプロイ状況確認・Urgentタスク登録）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+/** Sprint Board API（ボード更新・インクリメント完成確認・スプリント進捗・スプリントバックログ参照・ビルド・デプロイ状況確認・Urgentタスク登録・Urgentタスク更新）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
 @RestControllerAdvice(
     assignableTypes = {
       SprintBoardCommandController.class,
@@ -51,7 +51,7 @@ public class SprintBoardExceptionHandler {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
   }
 
-  /** 無効な状態遷移・担当者未設定での作業開始は 409 とする（UC-SP-008 代替フロー 3a）。 */
+  /** 無効な状態遷移（UC-SP-021 を含む）・担当者未設定での作業開始は 409 とする（UC-SP-008 代替フロー 3a）。 */
   @ExceptionHandler(IllegalStateException.class)
   public ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
     return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());

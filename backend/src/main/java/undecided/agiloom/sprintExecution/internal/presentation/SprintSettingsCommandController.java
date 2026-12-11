@@ -37,7 +37,7 @@ public class SprintSettingsCommandController {
   public ResponseEntity<SprintSettingsResponse> updateSprintSettings(
       @PathVariable @NotNull String productId,
       @Valid @RequestBody UpdateSprintSettingsRequest request) {
-    SnowflakeId productIdId = SnowflakeId.of(Long.parseLong(productId));
+    SnowflakeId productIdId = Ids.of(productId);
     UpdateSprintSettingsCommand command = UpdateSprintSettingsCommand.builder()
         .productId(productIdId)
         .businessDays(request.getBusinessDays())

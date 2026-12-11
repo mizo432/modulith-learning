@@ -45,13 +45,13 @@ public class SprintCommandController {
     @PostMapping
     public ResponseEntity<SprintResponse> createSprint(@Valid @RequestBody CreateSprintRequest request) {
         CreateSprintCommand command = CreateSprintCommand.builder()
-                .productId(SnowflakeId.of(Long.parseLong(request.getProductId())))
+                .productId(Ids.of(request.getProductId()))
                 .sprintNumber(request.getSprintNumber())
                 .title(request.getTitle())
                 .goal(request.getGoal())
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
-                .teamId(SnowflakeId.of(Long.parseLong(request.getTeamId())))
+                .teamId(Ids.of(request.getTeamId()))
                 .teamName(request.getTeamName())
                 .build();
 
@@ -63,7 +63,7 @@ public class SprintCommandController {
     @PatchMapping("/{id}/status")
     public ResponseEntity<SprintResponse> changeStatus(@PathVariable @NotNull String id,
                                        @RequestBody @NotNull SprintStatus status) {
-        SnowflakeId snowflakeId = SnowflakeId.of(Long.parseLong(id));
+        SnowflakeId snowflakeId = Ids.of(id);
         updateSprintCommandService.changeStatus(snowflakeId, status);
         Sprint sprint = sprintQueryService.findById(snowflakeId).orElseThrow();
         return ResponseEntity.ok(sprintQueryController.toResponse(sprint));
@@ -76,7 +76,7 @@ public class SprintCommandController {
     @PutMapping("/settings")
     public ResponseEntity<SprintSettingsResponse> updateSprintSettings(
             @Valid @RequestBody UpdateSprintSettingsRequest request) {
-        SnowflakeId productIdId = SnowflakeId.of(Long.parseLong(request.getProductId()));
+        SnowflakeId productIdId = Ids.of(request.getProductId());
         UpdateSprintSettingsCommand command = UpdateSprintSettingsCommand.builder()
                 .productId(productIdId)
                 .businessDays(request.getBusinessDays())
@@ -98,7 +98,7 @@ public class SprintCommandController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteSprint(@PathVariable @NotNull String id) {
-        SnowflakeId snowflakeId = SnowflakeId.of(Long.parseLong(id));
+        SnowflakeId snowflakeId = Ids.of(id);
         updateSprintCommandService.delete(snowflakeId);
         return ResponseEntity.noContent().build();
     }

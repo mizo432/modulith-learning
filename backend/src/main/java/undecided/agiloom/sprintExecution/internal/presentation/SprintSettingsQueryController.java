@@ -35,7 +35,7 @@ public class SprintSettingsQueryController {
   @GetMapping("/{productId}/sprint-settings")
   public SprintSettingsResponse getSprintSettings(
       @PathVariable @NotNull String productId) {
-    SnowflakeId productIdId = SnowflakeId.of(Long.parseLong(productId));
+    SnowflakeId productIdId = Ids.of(productId);
     SprintSettings settings = sprintSettingsQueryService.getSettingsOrDefault(productIdId);
     return toResponse(settings);
   }
@@ -60,7 +60,7 @@ public class SprintSettingsQueryController {
       @PathVariable @NotNull String productId,
       @RequestParam @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate) {
 
-    SnowflakeId productIdId = SnowflakeId.of(Long.parseLong(productId));
+    SnowflakeId productIdId = Ids.of(productId);
     SprintSettings settings = sprintSettingsQueryService.getSettingsOrDefault(productIdId);
     LocalDate endDate = sprintSettingsQueryService.calculateEndDate(productIdId, startDate);
 

@@ -41,7 +41,7 @@ public class SprintGoalCommandController {
     // String→SnowflakeId の変換器は登録されていないため、既存のスプリント API と同じく文字列で受けて変換する
     SetSprintGoalCommand command =
         SetSprintGoalCommand.builder()
-            .sprintId(SnowflakeId.of(Long.parseLong(sprintId)))
+            .sprintId(Ids.of(sprintId))
             .goalDescription(request.getGoalDescription())
             .relatedItems(request.getRelatedItems())
             .build();
@@ -57,7 +57,7 @@ public class SprintGoalCommandController {
       @PathVariable String sprintId, @Valid @RequestBody UpdateSprintGoalRequest request) {
     UpdateSprintGoalCommand command =
         UpdateSprintGoalCommand.builder()
-            .sprintId(SnowflakeId.of(Long.parseLong(sprintId)))
+            .sprintId(Ids.of(sprintId))
             .goalDescription(request.getGoalDescription())
             .relatedItems(request.getRelatedItems())
             .build();
