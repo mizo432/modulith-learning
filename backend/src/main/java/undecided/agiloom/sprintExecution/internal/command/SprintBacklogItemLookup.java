@@ -29,10 +29,7 @@ final class SprintBacklogItemLookup {
    * @throws EntityNotFoundException スプリントが存在しない、または論理削除済みの場合
    */
   Sprint requireActiveSprint(SnowflakeId sprintId) {
-    return sprintRepository
-        .findById(sprintId)
-        .filter(sprint -> sprint.getDeletedAt() == null)
-        .orElseThrow(() -> new EntityNotFoundException("Sprint not found: " + sprintId.value()));
+    return Sprints.requireNotDeleted(sprintRepository, sprintId);
   }
 
   /**
