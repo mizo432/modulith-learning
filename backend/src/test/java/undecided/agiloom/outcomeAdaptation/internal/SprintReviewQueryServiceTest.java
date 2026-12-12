@@ -54,6 +54,7 @@ class SprintReviewQueryServiceTest {
   @Mock private ReviewFeedbackRepository reviewFeedbackRepository;
   @Mock private ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository;
   @Mock private ExistingStoryChangeRepository existingStoryChangeRepository;
+  @Mock private BacklogCandidateRepository backlogCandidateRepository;
 
   private SprintReviewQueryService service;
 
@@ -66,7 +67,8 @@ class SprintReviewQueryServiceTest {
             reviewSprintBacklogQuery,
             reviewFeedbackRepository,
             reviewFeedbackDispositionRepository,
-            existingStoryChangeRepository);
+            existingStoryChangeRepository,
+            backlogCandidateRepository);
   }
 
   private static SprintReview startedReview() {

@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
+import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidateType;
 import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
@@ -25,7 +27,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する、UC-SR-003
  * Review参加者を登録する、UC-SR-004 Review議題を設定する、UC-SR-006 インクリメントをデモする、UC-SR-007
  * ステークホルダーフィードバックを記録する、UC-SR-008 フィードバックを分類する、UC-SR-009
- * フィードバックの対応方針を決定する、UC-SR-011 既存Storyを更新する）。
+ * フィードバックの対応方針を決定する、UC-SR-010 フィードバックからバックログ候補を作成する、UC-SR-011 既存Storyを更新する）。
  */
 @RestController
 class SprintReviewCommandController {
@@ -39,6 +41,7 @@ class SprintReviewCommandController {
   private final DecideReviewFeedbackDispositionCommandService
       decideReviewFeedbackDispositionCommandService;
   private final UpdateExistingStoriesCommandService updateExistingStoriesCommandService;
+  private final CreateBacklogCandidateCommandService createBacklogCandidateCommandService;
   private final DemonstrateIncrementCommandService demonstrateIncrementCommandService;
   private final SprintReviewQueryService sprintReviewQueryService;
 
@@ -51,6 +54,7 @@ class SprintReviewCommandController {
       ClassifyReviewFeedbackCommandService classifyReviewFeedbackCommandService,
       DecideReviewFeedbackDispositionCommandService decideReviewFeedbackDispositionCommandService,
       UpdateExistingStoriesCommandService updateExistingStoriesCommandService,
+      CreateBacklogCandidateCommandService createBacklogCandidateCommandService,
       DemonstrateIncrementCommandService demonstrateIncrementCommandService,
       SprintReviewQueryService sprintReviewQueryService) {
     this.startSprintReviewCommandService = startSprintReviewCommandService;
@@ -62,6 +66,7 @@ class SprintReviewCommandController {
     this.decideReviewFeedbackDispositionCommandService =
         decideReviewFeedbackDispositionCommandService;
     this.updateExistingStoriesCommandService = updateExistingStoriesCommandService;
+    this.createBacklogCandidateCommandService = createBacklogCandidateCommandService;
     this.demonstrateIncrementCommandService = demonstrateIncrementCommandService;
     this.sprintReviewQueryService = sprintReviewQueryService;
   }
@@ -280,6 +285,33 @@ class SprintReviewCommandController {
         sprintReviewQueryService.findStoryChangesByIds(ids).stream()
             .map(ExistingStoryChangeResponse::from)
             .toList());
+  }
+
+  /**
+   * 対象 Sprint の Sprint Review の、対応方針が ADD_BACKLOG のフィードバックから、Story・Feature・Epic のバックログ候補を作成する。
+   * 作成した候補を返す（基本フロー3〜10）。
+   *
+   * <p>種類はコード値で受け取り、定義にない値（表示ラベルを含む）は 400 とする（INF-SR-07 #3、ADR-003）。
+   */
+  @PostMapping("/api/v1/sprints/{sprintId}/sprint-review/feedbacks/{feedbackId}/backlog-candidates")
+  public ResponseEntity<BacklogCandidateResponse> createBacklogCandidate(
+      @PathVariable String sprintId,
+      @PathVariable String feedbackId,
+      @Valid @RequestBody CreateBacklogCandidateRequest request) {
+    CreateBacklogCandidateCommand command =
+        new CreateBacklogCandidateCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(feedbackId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())),
+            BacklogCandidateType.valueOf(Objects.requireNonNull(request.getType())),
+            Objects.requireNonNull(request.getTitle()),
+            request.getDescription(),
+            Objects.requireNonNull(request.getPriority()));
+
+    SnowflakeId id = createBacklogCandidateCommandService.execute(command);
+    BacklogCandidate candidate =
+        sprintReviewQueryService.findBacklogCandidateById(id).orElseThrow();
+    return ResponseEntity.ok(BacklogCandidateResponse.from(candidate));
   }
 
   /**

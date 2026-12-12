@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.outcomeAdaptation.spi.ExistingStoryChange;
+import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintBacklogQuery;
@@ -31,6 +32,7 @@ class SprintReviewQueryService {
   private final ReviewFeedbackRepository reviewFeedbackRepository;
   private final ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository;
   private final ExistingStoryChangeRepository existingStoryChangeRepository;
+  private final BacklogCandidateRepository backlogCandidateRepository;
 
   SprintReviewQueryService(
       SprintReviewRepository sprintReviewRepository,
@@ -38,13 +40,15 @@ class SprintReviewQueryService {
       ReviewSprintBacklogQuery reviewSprintBacklogQuery,
       ReviewFeedbackRepository reviewFeedbackRepository,
       ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository,
-      ExistingStoryChangeRepository existingStoryChangeRepository) {
+      ExistingStoryChangeRepository existingStoryChangeRepository,
+      BacklogCandidateRepository backlogCandidateRepository) {
     this.sprintReviewRepository = sprintReviewRepository;
     this.reviewSprintGoalQuery = reviewSprintGoalQuery;
     this.reviewSprintBacklogQuery = reviewSprintBacklogQuery;
     this.reviewFeedbackRepository = reviewFeedbackRepository;
     this.reviewFeedbackDispositionRepository = reviewFeedbackDispositionRepository;
     this.existingStoryChangeRepository = existingStoryChangeRepository;
+    this.backlogCandidateRepository = backlogCandidateRepository;
   }
 
   public Optional<SprintReview> findById(SnowflakeId id) {
@@ -191,6 +195,16 @@ class SprintReviewQueryService {
                             new EntityNotFoundException(
                                 "Existing story change not found: " + id.value())))
         .toList();
+  }
+
+  /**
+   * 作成したバックログ候補を返す（UC-SR-010 基本フロー9・10）。
+   *
+   * @param id バックログ候補の ID
+   * @return バックログ候補。存在しない場合は空
+   */
+  public Optional<BacklogCandidate> findBacklogCandidateById(SnowflakeId id) {
+    return backlogCandidateRepository.findById(id);
   }
 
   /** Reviewフィードバックの遅延読み込みのコレクション（関連・添付資料）を初期化する。 */
