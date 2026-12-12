@@ -349,13 +349,7 @@ public class SprintReview {
    * @throws IllegalStateException 開催中でない場合
    */
   public void requireDemonstrable() {
-    if (status != SprintReviewStatus.IN_PROGRESS) {
-      throw new IllegalStateException(
-          "Increments can only be demonstrated while the Sprint Review is in progress: sprint "
-              + sprintId.value()
-              + " is "
-              + status);
-    }
+    requireInProgress("Increments can only be demonstrated");
   }
 
   /**
@@ -382,9 +376,35 @@ public class SprintReview {
    * @throws IllegalStateException 開催中でない場合
    */
   public void requireFeedbackRecordable() {
+    requireInProgress("Feedback can only be recorded");
+  }
+
+  /**
+   * Sprint Review を終了する（UC-SR-013 基本フロー6・7）。開催中（IN_PROGRESS）のときだけ終了でき、状態は完了（COMPLETED）になる
+   * （TR-SR-04）。
+   *
+   * <p>終了できるかどうかは状態遷移の妥当性だけで決め、フィードバックの記録状況や決定事項の有無では拒否しない（代替フロー2a）。
+   *
+   * @param now 終了日時
+   * @throws IllegalStateException 開催中でない場合（何も変更しない、前置条件「Sprint Reviewが実施中であること」）
+   */
+  public void end(LocalDateTime now) {
+    requireInProgress("Sprint Review can only be ended");
+    this.status = SprintReviewStatus.COMPLETED;
+    this.updatedAt = now;
+  }
+
+  /**
+   * 開催中（IN_PROGRESS）であることを検証する。状態は区分で判定する（ADR-003）。
+   *
+   * @param operation メッセージの先頭に置く、拒否する操作の説明（例: {@code "Feedback can only be recorded"}）
+   * @throws IllegalStateException 開催中でない場合
+   */
+  private void requireInProgress(String operation) {
     if (status != SprintReviewStatus.IN_PROGRESS) {
       throw new IllegalStateException(
-          "Feedback can only be recorded while the Sprint Review is in progress: sprint "
+          operation
+              + " while the Sprint Review is in progress: sprint "
               + sprintId.value()
               + " is "
               + status);
