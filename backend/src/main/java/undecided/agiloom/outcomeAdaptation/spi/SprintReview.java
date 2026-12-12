@@ -380,6 +380,21 @@ public class SprintReview {
   }
 
   /**
+   * Sprint Review を終了する（UC-SR-013 基本フロー6・7）。開催中（IN_PROGRESS）のときだけ終了でき、状態は完了（COMPLETED）になる
+   * （TR-SR-04）。
+   *
+   * <p>終了できるかどうかは状態遷移の妥当性だけで決め、フィードバックの記録状況や決定事項の有無では拒否しない（代替フロー2a）。
+   *
+   * @param now 終了日時
+   * @throws IllegalStateException 開催中でない場合（何も変更しない、前置条件「Sprint Reviewが実施中であること」）
+   */
+  public void end(LocalDateTime now) {
+    requireInProgress("Sprint Review can only be ended");
+    this.status = SprintReviewStatus.COMPLETED;
+    this.updatedAt = now;
+  }
+
+  /**
    * 決定事項を記録できる状態か（開催中 IN_PROGRESS か）を検証する（UC-SR-012 前置条件「Sprint Reviewが実施中であること」）。
    *
    * @throws IllegalStateException 開催中でない場合

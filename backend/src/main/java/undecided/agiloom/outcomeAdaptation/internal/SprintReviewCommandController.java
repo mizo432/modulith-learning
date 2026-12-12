@@ -29,7 +29,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * Review参加者を登録する、UC-SR-004 Review議題を設定する、UC-SR-006 インクリメントをデモする、UC-SR-007
  * ステークホルダーフィードバックを記録する、UC-SR-008 フィードバックを分類する、UC-SR-009
  * フィードバックの対応方針を決定する、UC-SR-010 フィードバックからバックログ候補を作成する、UC-SR-011
- * 既存Storyを更新する、UC-SR-012 Reviewの決定事項を記録する）。
+ * 既存Storyを更新する、UC-SR-012 Reviewの決定事項を記録する、UC-SR-013 Sprint Reviewを終了する）。
  */
 @RestController
 class SprintReviewCommandController {
@@ -46,6 +46,7 @@ class SprintReviewCommandController {
   private final CreateBacklogCandidateCommandService createBacklogCandidateCommandService;
   private final RecordReviewDecisionCommandService recordReviewDecisionCommandService;
   private final DemonstrateIncrementCommandService demonstrateIncrementCommandService;
+  private final EndSprintReviewCommandService endSprintReviewCommandService;
   private final SprintReviewQueryService sprintReviewQueryService;
 
   SprintReviewCommandController(
@@ -60,6 +61,7 @@ class SprintReviewCommandController {
       CreateBacklogCandidateCommandService createBacklogCandidateCommandService,
       RecordReviewDecisionCommandService recordReviewDecisionCommandService,
       DemonstrateIncrementCommandService demonstrateIncrementCommandService,
+      EndSprintReviewCommandService endSprintReviewCommandService,
       SprintReviewQueryService sprintReviewQueryService) {
     this.startSprintReviewCommandService = startSprintReviewCommandService;
     this.prepareSprintReviewCommandService = prepareSprintReviewCommandService;
@@ -73,6 +75,7 @@ class SprintReviewCommandController {
     this.createBacklogCandidateCommandService = createBacklogCandidateCommandService;
     this.recordReviewDecisionCommandService = recordReviewDecisionCommandService;
     this.demonstrateIncrementCommandService = demonstrateIncrementCommandService;
+    this.endSprintReviewCommandService = endSprintReviewCommandService;
     this.sprintReviewQueryService = sprintReviewQueryService;
   }
 
@@ -373,6 +376,22 @@ class SprintReviewCommandController {
             request.getFailureReason());
 
     SnowflakeId id = demonstrateIncrementCommandService.execute(command);
+    return responseOf(id);
+  }
+
+  /**
+   * 開催中の Sprint Review を終了し、完了にする。終了の可否は状態だけで決め、未分類・未評価のフィードバックがあっても終了できる
+   * （UC-SR-013 代替フロー2a）。
+   */
+  @PostMapping("/api/v1/sprints/{sprintId}/sprint-review/completion")
+  public ResponseEntity<SprintReviewResponse> endSprintReview(
+      @PathVariable String sprintId, @Valid @RequestBody EndSprintReviewRequest request) {
+    EndSprintReviewCommand command =
+        new EndSprintReviewCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())));
+
+    SnowflakeId id = endSprintReviewCommandService.execute(command);
     return responseOf(id);
   }
 
