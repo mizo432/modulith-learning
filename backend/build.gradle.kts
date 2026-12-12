@@ -278,7 +278,8 @@ tasks.jacocoTestReport {
 tasks.test {
     useJUnitPlatform {
         excludeTags("medium", "large")
-        timeout.set(Duration.ofSeconds(60))
+        // Issue #1249: small テスト全体（4700件超）が CI ランナー上で 60 秒を超過するため制限時間を引き上げる
+        timeout.set(Duration.ofMinutes(10))
     }
     // ArchUnitがmainクラスをスキャンできるようにclasspathに追加
     classpath += sourceSets["main"].output
