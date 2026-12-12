@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewDecision;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintBacklogQuery;
@@ -19,7 +20,8 @@ import undecided.supporting.snowflake.SnowflakeId;
  * Sprint Review の参照サービス。
  *
  * <p>応答への変換は呼び出し側（トランザクションの外）で行うため、準備内容（デモ対象・未完了項目）と Review議題、
- * Reviewフィードバックの関連・添付資料の遅延読み込みのコレクションをこのトランザクションの中で読み込んでから返す。
+ * Reviewフィードバックの関連・添付資料、Review決定事項の継続確認事項の遅延読み込みのコレクションをこのトランザクションの中で
+ * 読み込んでから返す。
  */
 @Service
 @Transactional(readOnly = true)
@@ -31,6 +33,7 @@ class SprintReviewQueryService {
   private final ReviewFeedbackRepository reviewFeedbackRepository;
   private final ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository;
   private final BacklogCandidateRepository backlogCandidateRepository;
+  private final ReviewDecisionRepository reviewDecisionRepository;
 
   SprintReviewQueryService(
       SprintReviewRepository sprintReviewRepository,
@@ -38,13 +41,15 @@ class SprintReviewQueryService {
       ReviewSprintBacklogQuery reviewSprintBacklogQuery,
       ReviewFeedbackRepository reviewFeedbackRepository,
       ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository,
-      BacklogCandidateRepository backlogCandidateRepository) {
+      BacklogCandidateRepository backlogCandidateRepository,
+      ReviewDecisionRepository reviewDecisionRepository) {
     this.sprintReviewRepository = sprintReviewRepository;
     this.reviewSprintGoalQuery = reviewSprintGoalQuery;
     this.reviewSprintBacklogQuery = reviewSprintBacklogQuery;
     this.reviewFeedbackRepository = reviewFeedbackRepository;
     this.reviewFeedbackDispositionRepository = reviewFeedbackDispositionRepository;
     this.backlogCandidateRepository = backlogCandidateRepository;
+    this.reviewDecisionRepository = reviewDecisionRepository;
   }
 
   public Optional<SprintReview> findById(SnowflakeId id) {
@@ -181,6 +186,23 @@ class SprintReviewQueryService {
    */
   public Optional<BacklogCandidate> findBacklogCandidateById(SnowflakeId id) {
     return backlogCandidateRepository.findById(id);
+  }
+
+  /**
+   * 記録した決定事項を返す（UC-SR-012 基本フロー7）。継続確認事項の遅延読み込みのコレクションをこのトランザクションの中で
+   * 読み込んでから返す。
+   *
+   * @param id 決定事項の ID
+   * @return 決定事項。存在しない場合は空
+   */
+  public Optional<ReviewDecision> findDecisionById(SnowflakeId id) {
+    return reviewDecisionRepository
+        .findById(id)
+        .map(
+            decision -> {
+              decision.getActions();
+              return decision;
+            });
   }
 
   /** Reviewフィードバックの遅延読み込みのコレクション（関連・添付資料）を初期化する。 */
