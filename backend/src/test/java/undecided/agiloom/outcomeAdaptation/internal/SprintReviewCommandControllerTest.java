@@ -1,6 +1,7 @@
 package undecided.agiloom.outcomeAdaptation.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -38,6 +39,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
 import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidateType;
 import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
+import undecided.agiloom.outcomeAdaptation.spi.ExistingStoryChange;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
@@ -56,7 +58,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録、UC-SR-008 フィードバック分類、UC-SR-009 対応方針の決定、UC-SR-010 バックログ候補の作成、UC-SR-013 Sprint Reviewの終了）")
+@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録、UC-SR-008 フィードバック分類、UC-SR-009 対応方針の決定、UC-SR-010 バックログ候補の作成、UC-SR-011 既存Storyの更新、UC-SR-013 Sprint Reviewの終了）")
 class SprintReviewCommandControllerTest {
 
   private static final String VALID_BODY =
@@ -74,6 +76,7 @@ class SprintReviewCommandControllerTest {
 
   @Mock
   private DecideReviewFeedbackDispositionCommandService decideReviewFeedbackDispositionCommandService;
+  @Mock private UpdateExistingStoriesCommandService updateExistingStoriesCommandService;
 
   @Mock private CreateBacklogCandidateCommandService createBacklogCandidateCommandService;
   @Mock private EndSprintReviewCommandService endSprintReviewCommandService;
@@ -92,6 +95,7 @@ class SprintReviewCommandControllerTest {
             recordReviewFeedbackCommandService,
             classifyReviewFeedbackCommandService,
             decideReviewFeedbackDispositionCommandService,
+            updateExistingStoriesCommandService,
             createBacklogCandidateCommandService,
             demonstrateIncrementCommandService,
             endSprintReviewCommandService,
@@ -2348,6 +2352,267 @@ class SprintReviewCommandControllerTest {
         .isEqualTo("Backlog candidate title is required");
   }
 
+  // ---- UC-SR-011 既存Storyを更新する ----
+
+  private static final SnowflakeId CHANGE_ID_1 = SnowflakeId.of(9801L);
+  private static final SnowflakeId CHANGE_ID_2 = SnowflakeId.of(9802L);
+  private static final LocalDateTime CHANGED_AT = LocalDateTime.of(2026, 12, 13, 15, 0);
+  private static final String CHANGE_CONTENT = "受入条件に「関連度の高い順に並ぶ」を追加する";
+
+  /** 変更 1 件分の JSON（null の項目は省略する）。 */
+  private static String storyChangeJson(
+      @Nullable String itemType, @Nullable String itemId, @Nullable String changeContent) {
+    StringBuilder json = new StringBuilder("{");
+    String separator = "";
+    if (itemType != null) {
+      json.append("\"itemType\":\"").append(itemType).append('"');
+      separator = ",";
+    }
+    if (itemId != null) {
+      json.append(separator).append("\"itemId\":\"").append(itemId).append('"');
+      separator = ",";
+    }
+    if (changeContent != null) {
+      json.append(separator).append("\"changeContent\":\"").append(changeContent).append('"');
+    }
+    return json.append('}').toString();
+  }
+
+  private static String storyChangesBody(String... changes) {
+    return "{\"actorEmployeeId\":\"8001\",\"changes\":[" + String.join(",", changes) + "]}";
+  }
+
+  private static final String VALID_STORY_CHANGES_BODY =
+      storyChangesBody(storyChangeJson("STORY", "3001", CHANGE_CONTENT));
+
+  private MvcResult postStoryChanges(String sprintId, String feedbackId, String body)
+      throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.post(
+                    "/api/v1/sprints/"
+                        + sprintId
+                        + "/sprint-review/feedbacks/"
+                        + feedbackId
+                        + "/story-changes")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private static ExistingStoryChange recordedChange(
+      SnowflakeId id, ReviewFeedbackRelatedItemType type, long itemId, String content) {
+    return ExistingStoryChange.record(
+        id,
+        FEEDBACK_ID,
+        new ReviewFeedbackRelatedItem(type, SnowflakeId.of(itemId)),
+        content,
+        SnowflakeId.of(8001L),
+        CHANGED_AT);
+  }
+
+  private void givenRecorded(List<ExistingStoryChange> changes) {
+    List<SnowflakeId> ids = changes.stream().map(ExistingStoryChange::getId).toList();
+    when(updateExistingStoriesCommandService.execute(any())).thenReturn(ids);
+    when(sprintReviewQueryService.findStoryChangesByIds(ids)).thenReturn(changes);
+  }
+
+  private void givenRecordedOne() {
+    givenRecorded(
+        List.of(
+            recordedChange(
+                CHANGE_ID_1, ReviewFeedbackRelatedItemType.STORY, 3001L, CHANGE_CONTENT)));
+  }
+
+  private UpdateExistingStoriesCommand capturedStoryChangesCommand() {
+    ArgumentCaptor<UpdateExistingStoriesCommand> captor =
+        ArgumentCaptor.forClass(UpdateExistingStoriesCommand.class);
+    verify(updateExistingStoriesCommandService).execute(captor.capture());
+    return captor.getValue();
+  }
+
+  @Test
+  @DisplayName("既存Storyの変更を記録したとき、200で記録した変更の一覧を返す（ID・フィードバックID・項目ID・変更者は文字列、種別はコード値、基本フロー8・9）")
+  void shouldReturnRecordedStoryChanges() throws Exception {
+    givenRecorded(
+        List.of(
+            recordedChange(CHANGE_ID_1, ReviewFeedbackRelatedItemType.STORY, 3001L, CHANGE_CONTENT),
+            recordedChange(CHANGE_ID_2, ReviewFeedbackRelatedItemType.EPIC, 5001L, "Epic の説明を追記")));
+
+    MvcResult result =
+        postStoryChanges(
+            "1001",
+            "9501",
+            storyChangesBody(
+                storyChangeJson("STORY", "3001", CHANGE_CONTENT),
+                storyChangeJson("EPIC", "5001", "Epic の説明を追記")));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<List<String>>read(json, "$[*].id")).containsExactly("9801", "9802");
+    assertThat(JsonPath.<String>read(json, "$[0].feedbackId")).isEqualTo("9501");
+    assertThat(JsonPath.<String>read(json, "$[0].itemType")).isEqualTo("STORY");
+    assertThat(JsonPath.<String>read(json, "$[0].itemId")).isEqualTo("3001");
+    assertThat(JsonPath.<String>read(json, "$[0].changeContent")).isEqualTo(CHANGE_CONTENT);
+    assertThat(JsonPath.<String>read(json, "$[0].changedBy")).isEqualTo("8001");
+    assertThat(LocalDateTime.parse(JsonPath.<String>read(json, "$[0].changedAt")))
+        .isEqualTo(CHANGED_AT);
+    assertThat(JsonPath.<String>read(json, "$[1].itemType")).isEqualTo("EPIC");
+    assertThat(JsonPath.<String>read(json, "$[1].itemId")).isEqualTo("5001");
+  }
+
+  @Test
+  @DisplayName("既存Storyの変更を記録したとき、パスのSprint ID・フィードバックIDと本文の操作者・変更（種別のenum定数・項目ID・変更内容）を指定した順でコマンドに渡す")
+  void shouldPassStoryChangesToCommand() throws Exception {
+    givenRecordedOne();
+
+    postStoryChanges(
+        "1001",
+        "9501",
+        storyChangesBody(
+            storyChangeJson("STORY", "3001", CHANGE_CONTENT),
+            storyChangeJson("FEATURE", "4001", "Feature の範囲を見直す")));
+
+    UpdateExistingStoriesCommand command = capturedStoryChangesCommand();
+    assertThat(command.sprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(command.feedbackId()).isEqualTo(SnowflakeId.of(9501L));
+    assertThat(command.actorEmployeeId()).isEqualTo(SnowflakeId.of(8001L));
+    assertThat(command.changes())
+        .extracting(UpdateExistingStoriesCommand.Change::item, UpdateExistingStoriesCommand.Change::changeContent)
+        .containsExactly(
+            tuple(
+                new ReviewFeedbackRelatedItem(
+                    ReviewFeedbackRelatedItemType.STORY, SnowflakeId.of(3001L)),
+                CHANGE_CONTENT),
+            tuple(
+                new ReviewFeedbackRelatedItem(
+                    ReviewFeedbackRelatedItemType.FEATURE, SnowflakeId.of(4001L)),
+                "Feature の範囲を見直す"));
+  }
+
+  @ParameterizedTest(name = "種別のコード値 {0} を受け付ける")
+  @EnumSource(ReviewFeedbackRelatedItemType.class)
+  @DisplayName("Story・Feature・Epicのコード値はいずれも受け付け、同じenum定数でコマンドに渡す（ADR-003）")
+  void shouldAcceptEveryItemTypeCode(ReviewFeedbackRelatedItemType type) throws Exception {
+    givenRecordedOne();
+
+    MvcResult result =
+        postStoryChanges(
+            "1001", "9501", storyChangesBody(storyChangeJson(type.name(), "3001", CHANGE_CONTENT)));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(capturedStoryChangesCommand().changes().get(0).item().itemType()).isEqualTo(type);
+  }
+
+  /** 既存Story更新リクエストの項目を 1 つだけ欠いた、または不正にした本文（それ以外は受け付けられる内容）。 */
+  static Stream<Arguments> invalidStoryChangesBodies() {
+    String validChange = storyChangeJson("STORY", "3001", CHANGE_CONTENT);
+    return Stream.of(
+        Arguments.of("actorEmployeeIdを省略", "{\"changes\":[" + validChange + "]}"),
+        Arguments.of(
+            "actorEmployeeIdが空白", "{\"actorEmployeeId\":\" \",\"changes\":[" + validChange + "]}"),
+        Arguments.of(
+            "操作者IDが数値でない", "{\"actorEmployeeId\":\"abc\",\"changes\":[" + validChange + "]}"),
+        Arguments.of("changesを省略", "{\"actorEmployeeId\":\"8001\"}"),
+        Arguments.of("changesが空", storyChangesBody()),
+        Arguments.of("種別を省略", storyChangesBody(storyChangeJson(null, "3001", CHANGE_CONTENT))),
+        Arguments.of("種別が空白", storyChangesBody(storyChangeJson(" ", "3001", CHANGE_CONTENT))),
+        Arguments.of(
+            "種別が定義にないコード値", storyChangesBody(storyChangeJson("TASK", "3001", CHANGE_CONTENT))),
+        Arguments.of(
+            "種別のコード値が小文字", storyChangesBody(storyChangeJson("story", "3001", CHANGE_CONTENT))),
+        Arguments.of(
+            "種別に表示ラベルを指定（ADR-003 コード値で受け取る）",
+            storyChangesBody(
+                storyChangeJson(
+                    ReviewFeedbackRelatedItemType.EPIC.label(), "3001", CHANGE_CONTENT))),
+        Arguments.of("項目IDを省略", storyChangesBody(storyChangeJson("STORY", null, CHANGE_CONTENT))),
+        Arguments.of(
+            "項目IDが数値でない", storyChangesBody(storyChangeJson("STORY", "abc", CHANGE_CONTENT))),
+        Arguments.of("変更内容を省略", storyChangesBody(storyChangeJson("STORY", "3001", null))),
+        Arguments.of("変更内容が空文字", storyChangesBody(storyChangeJson("STORY", "3001", ""))),
+        Arguments.of("変更内容が空白", storyChangesBody(storyChangeJson("STORY", "3001", " "))),
+        Arguments.of(
+            "2件目の変更内容が空白（一括更新の一部だけ不正）",
+            storyChangesBody(validChange, storyChangeJson("FEATURE", "4001", " "))));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidStoryChangesBodies")
+  @DisplayName("既存Story更新リクエストが不正なとき、400のProblem Detailsとなりコマンドは実行されない（不正なID・入力は400）")
+  void shouldRejectInvalidStoryChangesRequest(String caseName, String body) throws Exception {
+    MvcResult result = postStoryChanges("1001", "9501", body);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(updateExistingStoriesCommandService);
+  }
+
+  @Test
+  @DisplayName("既存Story更新のSprint IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectStoryChangesWithNonNumericSprintId() throws Exception {
+    MvcResult result = postStoryChanges("abc", "9501", VALID_STORY_CHANGES_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(updateExistingStoriesCommandService);
+  }
+
+  @Test
+  @DisplayName("既存Story更新のフィードバックIDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectStoryChangesWithNonNumericFeedbackId() throws Exception {
+    MvcResult result = postStoryChanges("1001", "abc", VALID_STORY_CHANGES_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(updateExistingStoriesCommandService);
+  }
+
+  @Test
+  @DisplayName("対象項目の重複など入力の照合に失敗したとき（サービスが入力の不正を返す）、400のProblem Detailsで理由を返す")
+  void shouldReturnBadRequestWhenStoryChangesInputRejected() throws Exception {
+    when(updateExistingStoriesCommandService.execute(any()))
+        .thenThrow(new IllegalArgumentException("Duplicate item: STORY 3001"));
+
+    MvcResult result = postStoryChanges("1001", "9501", VALID_STORY_CHANGES_BODY);
+
+    assertProblem(result, 400);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Duplicate item: STORY 3001");
+  }
+
+  @Test
+  @DisplayName("Sprint Review・Sprint・フィードバックが存在しないとき、既存Storyの更新は404のProblem Detailsを返す")
+  void shouldReturnNotFoundWhenUpdatingStoriesOfMissingFeedback() throws Exception {
+    when(updateExistingStoriesCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Review feedback not found: 9501"));
+
+    MvcResult result = postStoryChanges("1001", "9501", VALID_STORY_CHANGES_BODY);
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("操作者がPOでないとき、既存Storyの更新は403のProblem Detailsを返す（制約3）")
+  void shouldReturnForbiddenWhenUpdatingStoriesByNonProductOwner() throws Exception {
+    when(updateExistingStoriesCommandService.execute(any()))
+        .thenThrow(new SprintReviewPermissionDeniedException("Only the Product Owner can update"));
+
+    MvcResult result = postStoryChanges("1001", "9501", VALID_STORY_CHANGES_BODY);
+
+    assertProblem(result, 403);
+  }
+
+  @Test
+  @DisplayName("対応方針がMODIFY_STORYでないとき（サービスが状態の不整合を返す）、409のProblem Detailsでその理由を返す（前置条件2）")
+  void shouldReturnConflictWhenDispositionIsNotModifyStory() throws Exception {
+    when(updateExistingStoriesCommandService.execute(any()))
+        .thenThrow(
+            new IllegalStateException("Review feedback disposition is not MODIFY_STORY: 9501"));
+
+    MvcResult result = postStoryChanges("1001", "9501", VALID_STORY_CHANGES_BODY);
+
+    assertProblem(result, 409);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Review feedback disposition is not MODIFY_STORY: 9501");
+  }
   // ---- UC-SR-013 Sprint Reviewを終了する ----
 
   private static final LocalDateTime ENDED_AT = LocalDateTime.of(2026, 12, 12, 17, 0);
