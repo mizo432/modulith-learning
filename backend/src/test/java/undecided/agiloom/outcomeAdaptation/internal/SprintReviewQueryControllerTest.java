@@ -503,4 +503,64 @@ class SprintReviewQueryControllerTest {
     assertProblem(getUnclassifiedFeedbacks("abc"), 400);
     verifyNoInteractions(sprintReviewQueryService);
   }
+
+  // ---- UC-SR-009 基本フロー2 未評価（対応方針が未決定）のフィードバック一覧 ----
+
+  private MvcResult getUndecidedFeedbacks(String sprintId) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.get(
+                "/api/v1/sprints/" + sprintId + "/sprint-review/feedbacks/undecided"))
+        .andReturn();
+  }
+
+  @Test
+  @DisplayName("未評価のフィードバック一覧を、サービスが返した順に内容・補足・関連・添付資料とともに返す（UC-SR-009 基本フロー2・3、IDは文字列）")
+  void shouldReturnUndecidedFeedbacks() throws Exception {
+    when(sprintReviewQueryService.findUndecidedFeedbacksBySprintId(SPRINT_ID))
+        .thenReturn(
+            Optional.of(
+                List.of(unclassifiedFeedback(9502L, "要望B"), unclassifiedFeedback(9501L, "要望A"))));
+
+    MvcResult result = getUndecidedFeedbacks("1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<List<String>>read(json, "$[*].id")).containsExactly("9502", "9501");
+    assertThat(JsonPath.<List<String>>read(json, "$[*].content")).containsExactly("要望B", "要望A");
+    assertThat(JsonPath.<String>read(json, "$[0].supplement")).isEqualTo("次のSprintで検討");
+    assertThat(JsonPath.<List<String>>read(json, "$[0].relatedItems[*].itemId"))
+        .containsExactly("3001");
+    assertThat(JsonPath.<List<String>>read(json, "$[0].attachments"))
+        .containsExactly("https://example.com/slides.pdf");
+  }
+
+  @Test
+  @DisplayName("未評価のフィードバックがないとき、200で空の一覧を返す")
+  void shouldReturnEmptyWhenNoUndecidedFeedback() throws Exception {
+    when(sprintReviewQueryService.findUndecidedFeedbacksBySprintId(SPRINT_ID))
+        .thenReturn(Optional.of(List.of()));
+
+    MvcResult result = getUndecidedFeedbacks("1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(JsonPath.<List<Object>>read(result.getResponse().getContentAsString(), "$"))
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開始されていないとき、未評価のフィードバック一覧は404のProblem Detailsを返す")
+  void undecidedFeedbacksShouldReturnNotFoundWhenNotStarted() throws Exception {
+    when(sprintReviewQueryService.findUndecidedFeedbacksBySprintId(SPRINT_ID))
+        .thenReturn(Optional.empty());
+
+    assertProblem(getUndecidedFeedbacks("1001"), 404);
+  }
+
+  @Test
+  @DisplayName("未評価のフィードバック一覧でSprint IDが数値でないとき、400のProblem Detailsを返し、サービスを呼ばない")
+  void undecidedFeedbacksShouldReturnBadRequestWhenSprintIdNotNumeric() throws Exception {
+    assertProblem(getUndecidedFeedbacks("abc"), 400);
+    verifyNoInteractions(sprintReviewQueryService);
+  }
 }
