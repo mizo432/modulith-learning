@@ -28,8 +28,8 @@ import undecided.supporting.snowflake.SnowflakeId;
  * Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する、UC-SR-003
  * Review参加者を登録する、UC-SR-004 Review議題を設定する、UC-SR-006 インクリメントをデモする、UC-SR-007
  * ステークホルダーフィードバックを記録する、UC-SR-008 フィードバックを分類する、UC-SR-009
- * フィードバックの対応方針を決定する、UC-SR-010 フィードバックからバックログ候補を作成する、UC-SR-012
- * Reviewの決定事項を記録する）。
+ * フィードバックの対応方針を決定する、UC-SR-010 フィードバックからバックログ候補を作成する、UC-SR-011
+ * 既存Storyを更新する、UC-SR-012 Reviewの決定事項を記録する）。
  */
 @RestController
 class SprintReviewCommandController {
@@ -42,6 +42,7 @@ class SprintReviewCommandController {
   private final ClassifyReviewFeedbackCommandService classifyReviewFeedbackCommandService;
   private final DecideReviewFeedbackDispositionCommandService
       decideReviewFeedbackDispositionCommandService;
+  private final UpdateExistingStoriesCommandService updateExistingStoriesCommandService;
   private final CreateBacklogCandidateCommandService createBacklogCandidateCommandService;
   private final RecordReviewDecisionCommandService recordReviewDecisionCommandService;
   private final DemonstrateIncrementCommandService demonstrateIncrementCommandService;
@@ -55,6 +56,7 @@ class SprintReviewCommandController {
       RecordReviewFeedbackCommandService recordReviewFeedbackCommandService,
       ClassifyReviewFeedbackCommandService classifyReviewFeedbackCommandService,
       DecideReviewFeedbackDispositionCommandService decideReviewFeedbackDispositionCommandService,
+      UpdateExistingStoriesCommandService updateExistingStoriesCommandService,
       CreateBacklogCandidateCommandService createBacklogCandidateCommandService,
       RecordReviewDecisionCommandService recordReviewDecisionCommandService,
       DemonstrateIncrementCommandService demonstrateIncrementCommandService,
@@ -67,6 +69,7 @@ class SprintReviewCommandController {
     this.classifyReviewFeedbackCommandService = classifyReviewFeedbackCommandService;
     this.decideReviewFeedbackDispositionCommandService =
         decideReviewFeedbackDispositionCommandService;
+    this.updateExistingStoriesCommandService = updateExistingStoriesCommandService;
     this.createBacklogCandidateCommandService = createBacklogCandidateCommandService;
     this.recordReviewDecisionCommandService = recordReviewDecisionCommandService;
     this.demonstrateIncrementCommandService = demonstrateIncrementCommandService;
@@ -253,6 +256,40 @@ class SprintReviewCommandController {
     ReviewFeedbackDisposition disposition =
         sprintReviewQueryService.findDispositionById(id).orElseThrow();
     return ResponseEntity.ok(ReviewFeedbackDispositionResponse.from(disposition));
+  }
+
+  /**
+   * 対象 Sprint の Sprint Review のフィードバック 1 件に基づいて、既存の Epic・Feature・Story への変更を記録する。複数指定すると
+   * 一括で記録し（代替フロー3a）、記録した変更を指定した順で返す（基本フロー6〜9）。
+   *
+   * <p>対象の種別はコード値で受け取り、定義にない値（表示ラベルを含む）は 400 とする（ADR-003）。
+   */
+  @PostMapping("/api/v1/sprints/{sprintId}/sprint-review/feedbacks/{feedbackId}/story-changes")
+  public ResponseEntity<List<ExistingStoryChangeResponse>> updateExistingStories(
+      @PathVariable String sprintId,
+      @PathVariable String feedbackId,
+      @Valid @RequestBody UpdateExistingStoriesRequest request) {
+    UpdateExistingStoriesCommand command =
+        new UpdateExistingStoriesCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(feedbackId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())),
+            Objects.requireNonNull(request.getChanges()).stream()
+                .map(
+                    change ->
+                        new UpdateExistingStoriesCommand.Change(
+                            new ReviewFeedbackRelatedItem(
+                                ReviewFeedbackRelatedItemType.valueOf(
+                                    Objects.requireNonNull(change.getItemType())),
+                                RequestIds.of(Objects.requireNonNull(change.getItemId()))),
+                            Objects.requireNonNull(change.getChangeContent())))
+                .toList());
+
+    List<SnowflakeId> ids = updateExistingStoriesCommandService.execute(command);
+    return ResponseEntity.ok(
+        sprintReviewQueryService.findStoryChangesByIds(ids).stream()
+            .map(ExistingStoryChangeResponse::from)
+            .toList());
   }
 
   /**

@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import undecided.agiloom.outcomeAdaptation.spi.ExistingStoryChange;
 import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewDecision;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
@@ -32,6 +33,7 @@ class SprintReviewQueryService {
   private final ReviewSprintBacklogQuery reviewSprintBacklogQuery;
   private final ReviewFeedbackRepository reviewFeedbackRepository;
   private final ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository;
+  private final ExistingStoryChangeRepository existingStoryChangeRepository;
   private final BacklogCandidateRepository backlogCandidateRepository;
   private final ReviewDecisionRepository reviewDecisionRepository;
 
@@ -41,6 +43,7 @@ class SprintReviewQueryService {
       ReviewSprintBacklogQuery reviewSprintBacklogQuery,
       ReviewFeedbackRepository reviewFeedbackRepository,
       ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository,
+      ExistingStoryChangeRepository existingStoryChangeRepository,
       BacklogCandidateRepository backlogCandidateRepository,
       ReviewDecisionRepository reviewDecisionRepository) {
     this.sprintReviewRepository = sprintReviewRepository;
@@ -48,6 +51,7 @@ class SprintReviewQueryService {
     this.reviewSprintBacklogQuery = reviewSprintBacklogQuery;
     this.reviewFeedbackRepository = reviewFeedbackRepository;
     this.reviewFeedbackDispositionRepository = reviewFeedbackDispositionRepository;
+    this.existingStoryChangeRepository = existingStoryChangeRepository;
     this.backlogCandidateRepository = backlogCandidateRepository;
     this.reviewDecisionRepository = reviewDecisionRepository;
   }
@@ -176,6 +180,26 @@ class SprintReviewQueryService {
    */
   public Optional<ReviewFeedbackDisposition> findDispositionById(SnowflakeId id) {
     return reviewFeedbackDispositionRepository.findById(id);
+  }
+
+  /**
+   * 記録した既存の Epic・Feature・Story の変更を、指定した順で返す（UC-SR-011 基本フロー8・9）。
+   *
+   * @param ids 変更記録の ID
+   * @return 変更記録（指定した順）
+   * @throws EntityNotFoundException 存在しない変更記録がある場合
+   */
+  public List<ExistingStoryChange> findStoryChangesByIds(List<SnowflakeId> ids) {
+    return ids.stream()
+        .map(
+            id ->
+                existingStoryChangeRepository
+                    .findById(id)
+                    .orElseThrow(
+                        () ->
+                            new EntityNotFoundException(
+                                "Existing story change not found: " + id.value())))
+        .toList();
   }
 
   /**

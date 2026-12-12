@@ -2,13 +2,21 @@ package undecided.agiloom.outcomeAdaptation.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyIterable;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +27,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAction;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewDecision;
+import undecided.agiloom.outcomeAdaptation.spi.ExistingStoryChange;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDispositionType;
@@ -34,7 +43,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewQueryServiceの単体テスト（UC-SR-005 Sprint成果を確認する、UC-SR-007 記録したフィードバックの読み直し）")
+@DisplayName("SprintReviewQueryServiceの単体テスト（UC-SR-005 Sprint成果を確認する、UC-SR-007 記録したフィードバックの読み直し、UC-SR-011 記録した既存Storyの変更の読み直し）")
 class SprintReviewQueryServiceTest {
 
   private static final SnowflakeId SPRINT_ID = SnowflakeId.of(1001L);
@@ -46,6 +55,7 @@ class SprintReviewQueryServiceTest {
   @Mock private ReviewSprintBacklogQuery reviewSprintBacklogQuery;
   @Mock private ReviewFeedbackRepository reviewFeedbackRepository;
   @Mock private ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository;
+  @Mock private ExistingStoryChangeRepository existingStoryChangeRepository;
   @Mock private BacklogCandidateRepository backlogCandidateRepository;
   @Mock private ReviewDecisionRepository reviewDecisionRepository;
 
@@ -60,6 +70,7 @@ class SprintReviewQueryServiceTest {
             reviewSprintBacklogQuery,
             reviewFeedbackRepository,
             reviewFeedbackDispositionRepository,
+            existingStoryChangeRepository,
             backlogCandidateRepository,
             reviewDecisionRepository);
   }
@@ -246,6 +257,64 @@ class SprintReviewQueryServiceTest {
     verifyNoInteractions(reviewFeedbackRepository, reviewFeedbackDispositionRepository);
   }
 
+  // ---- UC-SR-011 記録した既存Storyの変更の読み直し ----
+
+  private static ExistingStoryChange storyChange(long id, long itemId) {
+    return ExistingStoryChange.record(
+        SnowflakeId.of(id),
+        SnowflakeId.of(9501L),
+        new ReviewFeedbackRelatedItem(ReviewFeedbackRelatedItemType.STORY, SnowflakeId.of(itemId)),
+        "変更内容" + id,
+        SnowflakeId.of(8001L),
+        LocalDateTime.of(2026, 12, 13, 15, 0));
+  }
+
+  /** 取得方法（findById か findAllById か）は実装に任せるため、保存済みの変更だけを返すテストダブルを用意する。 */
+  private void givenStoredChanges(ExistingStoryChange... changes) {
+    Map<SnowflakeId, ExistingStoryChange> stored = new HashMap<>();
+    for (ExistingStoryChange change : changes) {
+      stored.put(change.getId(), change);
+    }
+    lenient()
+        .when(existingStoryChangeRepository.findById(any()))
+        .thenAnswer(i -> Optional.ofNullable(stored.get(i.<SnowflakeId>getArgument(0))));
+    lenient()
+        .when(existingStoryChangeRepository.findAllById(anyIterable()))
+        .thenAnswer(
+            i -> {
+              List<ExistingStoryChange> found = new ArrayList<>();
+              for (SnowflakeId id : i.<Iterable<SnowflakeId>>getArgument(0)) {
+                if (stored.containsKey(id)) {
+                  found.add(stored.get(id));
+                }
+              }
+              // findAllById は順序を保証しないため、指定と逆の順で返して並べ直しの有無を区別する
+              Collections.reverse(found);
+              return found;
+            });
+  }
+
+  @Test
+  @DisplayName("記録した既存Storyの変更を、指定したIDの順で返す（UC-SR-011 基本フロー8・9）")
+  void shouldFindStoryChangesInGivenOrder() {
+    ExistingStoryChange first = storyChange(9801L, 3001L);
+    ExistingStoryChange second = storyChange(9802L, 3002L);
+    givenStoredChanges(first, second);
+
+    List<ExistingStoryChange> result =
+        service.findStoryChangesByIds(List.of(SnowflakeId.of(9802L), SnowflakeId.of(9801L)));
+
+    assertThat(result).containsExactly(second, first);
+  }
+
+  @Test
+  @DisplayName("存在しない変更のIDを含むとき、EntityNotFoundExceptionとなる")
+  void shouldRejectMissingStoryChange() {
+    givenStoredChanges(storyChange(9802L, 3002L));
+
+    assertThatThrownBy(() -> service.findStoryChangesByIds(List.of(SnowflakeId.of(9801L))))
+        .isInstanceOf(EntityNotFoundException.class);
+  }
   // ---- UC-SR-012 記録した決定事項の読み直し ----
 
   private static final SnowflakeId DECISION_ID = SnowflakeId.of(9901L);
