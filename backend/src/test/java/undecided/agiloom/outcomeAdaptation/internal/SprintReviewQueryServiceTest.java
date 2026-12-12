@@ -2,6 +2,7 @@ package undecided.agiloom.outcomeAdaptation.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDispositionType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintBacklogItem;
@@ -40,6 +43,7 @@ class SprintReviewQueryServiceTest {
   @Mock private ReviewSprintGoalQuery reviewSprintGoalQuery;
   @Mock private ReviewSprintBacklogQuery reviewSprintBacklogQuery;
   @Mock private ReviewFeedbackRepository reviewFeedbackRepository;
+  @Mock private ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository;
 
   private SprintReviewQueryService service;
 
@@ -50,7 +54,8 @@ class SprintReviewQueryServiceTest {
             sprintReviewRepository,
             reviewSprintGoalQuery,
             reviewSprintBacklogQuery,
-            reviewFeedbackRepository);
+            reviewFeedbackRepository,
+            reviewFeedbackDispositionRepository);
   }
 
   private static SprintReview startedReview() {
@@ -171,5 +176,67 @@ class SprintReviewQueryServiceTest {
     when(reviewFeedbackRepository.findById(FEEDBACK_ID)).thenReturn(Optional.empty());
 
     assertThat(service.findFeedbackById(FEEDBACK_ID)).isEmpty();
+  }
+
+  // ---- UC-SR-009 未評価（対応方針が未決定）のフィードバック一覧 ----
+
+  private static ReviewFeedback feedback(long id, int minute) {
+    return ReviewFeedback.record(
+        SnowflakeId.of(id),
+        SnowflakeId.of(7001L),
+        "要望" + id,
+        "顧客 花子",
+        null,
+        List.of(),
+        List.of(),
+        SnowflakeId.of(8501L),
+        LocalDateTime.of(2026, 12, 12, 10, minute));
+  }
+
+  private static ReviewFeedbackDisposition dispositionOf(
+      long feedbackId, ReviewFeedbackDispositionType type) {
+    return ReviewFeedbackDisposition.decide(
+        SnowflakeId.of(feedbackId + 1000L),
+        SnowflakeId.of(feedbackId),
+        type,
+        "判断理由",
+        type == ReviewFeedbackDispositionType.NEED_INFO ? "顧客 花子" : null,
+        type == ReviewFeedbackDispositionType.NEED_INFO ? "利用場面" : null,
+        SnowflakeId.of(8001L),
+        LocalDateTime.of(2026, 12, 13, 14, 0));
+  }
+
+  @Test
+  @DisplayName("未評価一覧は、Reviewのフィードバックのうち対応方針が決定済み（NEED_INFOを含む）のものを除き、リポジトリが返した記録日時の順のまま返す")
+  void shouldReturnOnlyUndecidedFeedbacksInRecordedOrder() {
+    SprintReview review = startedReview();
+    List<ReviewFeedback> feedbacks =
+        List.of(feedback(9501L, 0), feedback(9502L, 5), feedback(9503L, 10), feedback(9504L, 15));
+    when(sprintReviewRepository.findBySprintId(SPRINT_ID)).thenReturn(Optional.of(review));
+    when(reviewFeedbackRepository.findBySprintReviewIdOrderByRecordedAtAscIdAsc(review.getId()))
+        .thenReturn(feedbacks);
+    when(reviewFeedbackDispositionRepository.findByFeedbackIdIn(anyCollection()))
+        .thenReturn(
+            List.of(
+                dispositionOf(9502L, ReviewFeedbackDispositionType.HOLD),
+                dispositionOf(9504L, ReviewFeedbackDispositionType.NEED_INFO)));
+
+    Optional<List<ReviewFeedback>> result = service.findUndecidedFeedbacksBySprintId(SPRINT_ID);
+
+    assertThat(result)
+        .hasValueSatisfying(
+            undecided ->
+                assertThat(undecided)
+                    .extracting(ReviewFeedback::getId)
+                    .containsExactly(SnowflakeId.of(9501L), SnowflakeId.of(9503L)));
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開始されていないとき、未評価一覧は空を返し、フィードバックも対応方針も照会しない")
+  void undecidedShouldReturnEmptyWhenNotStarted() {
+    when(sprintReviewRepository.findBySprintId(SPRINT_ID)).thenReturn(Optional.empty());
+
+    assertThat(service.findUndecidedFeedbacksBySprintId(SPRINT_ID)).isEmpty();
+    verifyNoInteractions(reviewFeedbackRepository, reviewFeedbackDispositionRepository);
   }
 }

@@ -13,6 +13,8 @@ import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackCategory;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDispositionType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipantRole;
@@ -22,7 +24,8 @@ import undecided.supporting.snowflake.SnowflakeId;
 /**
  * Sprint Review のコマンド系API（UC-SR-001 Sprint Reviewを開始する、UC-SR-002 Sprint Reviewを準備する、UC-SR-003
  * Review参加者を登録する、UC-SR-004 Review議題を設定する、UC-SR-006 インクリメントをデモする、UC-SR-007
- * ステークホルダーフィードバックを記録する、UC-SR-008 フィードバックを分類する）。
+ * ステークホルダーフィードバックを記録する、UC-SR-008 フィードバックを分類する、UC-SR-009
+ * フィードバックの対応方針を決定する）。
  */
 @RestController
 class SprintReviewCommandController {
@@ -33,6 +36,8 @@ class SprintReviewCommandController {
   private final SetReviewAgendaCommandService setReviewAgendaCommandService;
   private final RecordReviewFeedbackCommandService recordReviewFeedbackCommandService;
   private final ClassifyReviewFeedbackCommandService classifyReviewFeedbackCommandService;
+  private final DecideReviewFeedbackDispositionCommandService
+      decideReviewFeedbackDispositionCommandService;
   private final DemonstrateIncrementCommandService demonstrateIncrementCommandService;
   private final SprintReviewQueryService sprintReviewQueryService;
 
@@ -43,6 +48,7 @@ class SprintReviewCommandController {
       SetReviewAgendaCommandService setReviewAgendaCommandService,
       RecordReviewFeedbackCommandService recordReviewFeedbackCommandService,
       ClassifyReviewFeedbackCommandService classifyReviewFeedbackCommandService,
+      DecideReviewFeedbackDispositionCommandService decideReviewFeedbackDispositionCommandService,
       DemonstrateIncrementCommandService demonstrateIncrementCommandService,
       SprintReviewQueryService sprintReviewQueryService) {
     this.startSprintReviewCommandService = startSprintReviewCommandService;
@@ -51,6 +57,8 @@ class SprintReviewCommandController {
     this.setReviewAgendaCommandService = setReviewAgendaCommandService;
     this.recordReviewFeedbackCommandService = recordReviewFeedbackCommandService;
     this.classifyReviewFeedbackCommandService = classifyReviewFeedbackCommandService;
+    this.decideReviewFeedbackDispositionCommandService =
+        decideReviewFeedbackDispositionCommandService;
     this.demonstrateIncrementCommandService = demonstrateIncrementCommandService;
     this.sprintReviewQueryService = sprintReviewQueryService;
   }
@@ -208,6 +216,33 @@ class SprintReviewCommandController {
         sprintReviewQueryService.findFeedbacksByIds(ids).stream()
             .map(ReviewFeedbackResponse::from)
             .toList());
+  }
+
+  /**
+   * 対象 Sprint の Sprint Review のフィードバック 1 件に対応方針を決定する。決定済みなら決め直す。決定した対応方針を返す
+   * （基本フロー6〜10）。
+   *
+   * <p>対応方針はコード値で受け取り、定義にない値（表示ラベルを含む）は 400 とする（INF-SR-13、ADR-003）。
+   */
+  @PutMapping("/api/v1/sprints/{sprintId}/sprint-review/feedbacks/{feedbackId}/disposition")
+  public ResponseEntity<ReviewFeedbackDispositionResponse> decideReviewFeedbackDisposition(
+      @PathVariable String sprintId,
+      @PathVariable String feedbackId,
+      @Valid @RequestBody DecideReviewFeedbackDispositionRequest request) {
+    DecideReviewFeedbackDispositionCommand command =
+        new DecideReviewFeedbackDispositionCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(feedbackId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())),
+            ReviewFeedbackDispositionType.valueOf(Objects.requireNonNull(request.getDisposition())),
+            Objects.requireNonNull(request.getReason()),
+            request.getConfirmationTarget(),
+            request.getConfirmationItems());
+
+    SnowflakeId id = decideReviewFeedbackDispositionCommandService.execute(command);
+    ReviewFeedbackDisposition disposition =
+        sprintReviewQueryService.findDispositionById(id).orElseThrow();
+    return ResponseEntity.ok(ReviewFeedbackDispositionResponse.from(disposition));
   }
 
   /**

@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -39,6 +40,8 @@ import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackCategory;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDispositionType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
@@ -51,7 +54,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録）")
+@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録、UC-SR-008 フィードバック分類、UC-SR-009 対応方針の決定）")
 class SprintReviewCommandControllerTest {
 
   private static final String VALID_BODY =
@@ -66,6 +69,10 @@ class SprintReviewCommandControllerTest {
   @Mock private DemonstrateIncrementCommandService demonstrateIncrementCommandService;
   @Mock private RecordReviewFeedbackCommandService recordReviewFeedbackCommandService;
   @Mock private ClassifyReviewFeedbackCommandService classifyReviewFeedbackCommandService;
+
+  @Mock
+  private DecideReviewFeedbackDispositionCommandService decideReviewFeedbackDispositionCommandService;
+
   @Mock private SprintReviewQueryService sprintReviewQueryService;
 
   private MockMvc mockMvc;
@@ -80,6 +87,7 @@ class SprintReviewCommandControllerTest {
             setReviewAgendaCommandService,
             recordReviewFeedbackCommandService,
             classifyReviewFeedbackCommandService,
+            decideReviewFeedbackDispositionCommandService,
             demonstrateIncrementCommandService,
             sprintReviewQueryService);
     mockMvc =
@@ -1694,5 +1702,336 @@ class SprintReviewCommandControllerTest {
     assertProblem(result, 409);
     assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
         .isEqualTo("Sprint Review was updated by another request");
+  }
+
+  // ---- UC-SR-009 フィードバックの対応方針を決定する ----
+
+  private static final SnowflakeId DISPOSITION_ID = SnowflakeId.of(9701L);
+  private static final LocalDateTime DECIDED_AT = LocalDateTime.of(2026, 12, 13, 14, 0);
+  private static final String DISPOSITION_REASON = "Product Goal の検索体験の改善に直結するため";
+
+  private static String dispositionBody(
+      String disposition,
+      @Nullable String reason,
+      @Nullable String confirmationTarget,
+      @Nullable String confirmationItems) {
+    StringBuilder json =
+        new StringBuilder("{\"actorEmployeeId\":\"8001\",\"disposition\":\"")
+            .append(disposition)
+            .append('"');
+    if (reason != null) {
+      json.append(",\"reason\":\"").append(reason).append('"');
+    }
+    if (confirmationTarget != null) {
+      json.append(",\"confirmationTarget\":\"").append(confirmationTarget).append('"');
+    }
+    if (confirmationItems != null) {
+      json.append(",\"confirmationItems\":\"").append(confirmationItems).append('"');
+    }
+    return json.append('}').toString();
+  }
+
+  private static final String VALID_DISPOSITION_BODY =
+      dispositionBody("ADD_BACKLOG", DISPOSITION_REASON, null, null);
+
+  private MvcResult putDisposition(String sprintId, String feedbackId, String body)
+      throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.put(
+                    "/api/v1/sprints/"
+                        + sprintId
+                        + "/sprint-review/feedbacks/"
+                        + feedbackId
+                        + "/disposition")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private static ReviewFeedbackDisposition decidedDisposition(
+      ReviewFeedbackDispositionType type,
+      @Nullable String confirmationTarget,
+      @Nullable String confirmationItems) {
+    return ReviewFeedbackDisposition.decide(
+        DISPOSITION_ID,
+        FEEDBACK_ID,
+        type,
+        DISPOSITION_REASON,
+        confirmationTarget,
+        confirmationItems,
+        SnowflakeId.of(8001L),
+        DECIDED_AT);
+  }
+
+  private void givenDecided(ReviewFeedbackDisposition disposition) {
+    when(decideReviewFeedbackDispositionCommandService.execute(any())).thenReturn(DISPOSITION_ID);
+    when(sprintReviewQueryService.findDispositionById(DISPOSITION_ID))
+        .thenReturn(Optional.of(disposition));
+  }
+
+  private void givenDecided(ReviewFeedbackDispositionType type) {
+    givenDecided(
+        type == ReviewFeedbackDispositionType.NEED_INFO
+            ? decidedDisposition(type, "顧客 花子", "利用場面")
+            : decidedDisposition(type, null, null));
+  }
+
+  private DecideReviewFeedbackDispositionCommand capturedDispositionCommand() {
+    ArgumentCaptor<DecideReviewFeedbackDispositionCommand> captor =
+        ArgumentCaptor.forClass(DecideReviewFeedbackDispositionCommand.class);
+    verify(decideReviewFeedbackDispositionCommandService).execute(captor.capture());
+    return captor.getValue();
+  }
+
+  @Test
+  @DisplayName("対応方針を決定したとき、200で決定した対応方針を返す（ID・フィードバックID・判断者は文字列、方針はコード値、基本フロー9）")
+  void shouldReturnDecidedDisposition() throws Exception {
+    givenDecided(decidedDisposition(ReviewFeedbackDispositionType.ADD_BACKLOG, null, null));
+
+    MvcResult result = putDisposition("1001", "9501", VALID_DISPOSITION_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.id")).isEqualTo("9701");
+    assertThat(JsonPath.<String>read(json, "$.feedbackId")).isEqualTo("9501");
+    assertThat(JsonPath.<String>read(json, "$.disposition")).isEqualTo("ADD_BACKLOG");
+    assertThat(JsonPath.<String>read(json, "$.reason")).isEqualTo(DISPOSITION_REASON);
+    assertThat(JsonPath.<String>read(json, "$.decidedBy")).isEqualTo("8001");
+    assertThat(LocalDateTime.parse(JsonPath.<String>read(json, "$.createdAt")))
+        .isEqualTo(DECIDED_AT);
+    Map<String, Object> body = JsonPath.read(json, "$");
+    assertThat(body.get("updatedAt")).isNull();
+    assertThat(body.get("confirmationTarget")).isNull();
+    assertThat(body.get("confirmationItems")).isNull();
+  }
+
+  @Test
+  @DisplayName("NEED_INFOを決定したとき、応答に確認対象者と確認事項を含む（代替フロー6b）")
+  void shouldReturnConfirmationForNeedInfo() throws Exception {
+    givenDecided(decidedDisposition(ReviewFeedbackDispositionType.NEED_INFO, "顧客 花子", "利用場面"));
+
+    MvcResult result =
+        putDisposition(
+            "1001", "9501", dispositionBody("NEED_INFO", DISPOSITION_REASON, "顧客 花子", "利用場面"));
+
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.disposition")).isEqualTo("NEED_INFO");
+    assertThat(JsonPath.<String>read(json, "$.confirmationTarget")).isEqualTo("顧客 花子");
+    assertThat(JsonPath.<String>read(json, "$.confirmationItems")).isEqualTo("利用場面");
+  }
+
+  @Test
+  @DisplayName("対応方針を決定したとき、パスのSprint ID・フィードバックIDと本文の操作者・方針（enum定数）・判断理由をコマンドに渡す（確認項目の省略はnull）")
+  void shouldPassDispositionToCommand() throws Exception {
+    givenDecided(ReviewFeedbackDispositionType.ADD_BACKLOG);
+
+    putDisposition("1001", "9501", VALID_DISPOSITION_BODY);
+
+    DecideReviewFeedbackDispositionCommand command = capturedDispositionCommand();
+    assertThat(command.sprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(command.feedbackId()).isEqualTo(SnowflakeId.of(9501L));
+    assertThat(command.actorEmployeeId()).isEqualTo(SnowflakeId.of(8001L));
+    assertThat(command.disposition()).isEqualTo(ReviewFeedbackDispositionType.ADD_BACKLOG);
+    assertThat(command.reason()).isEqualTo(DISPOSITION_REASON);
+    assertThat(command.confirmationTarget()).isNull();
+    assertThat(command.confirmationItems()).isNull();
+  }
+
+  @Test
+  @DisplayName("NEED_INFOを決定したとき、確認対象者と確認事項をコマンドに渡す（代替フロー6b）")
+  void shouldPassConfirmationToCommand() throws Exception {
+    givenDecided(ReviewFeedbackDispositionType.NEED_INFO);
+
+    putDisposition(
+        "1001", "9501", dispositionBody("NEED_INFO", DISPOSITION_REASON, "顧客 花子", "利用場面"));
+
+    DecideReviewFeedbackDispositionCommand command = capturedDispositionCommand();
+    assertThat(command.disposition()).isEqualTo(ReviewFeedbackDispositionType.NEED_INFO);
+    assertThat(command.confirmationTarget()).isEqualTo("顧客 花子");
+    assertThat(command.confirmationItems()).isEqualTo("利用場面");
+  }
+
+  @ParameterizedTest(name = "対応方針のコード値 {0} を受け付ける")
+  @EnumSource(ReviewFeedbackDispositionType.class)
+  @DisplayName("6種類の対応方針のコード値はいずれも受け付け、同じenum定数でコマンドに渡す（INF-SR-13）")
+  void shouldAcceptEveryDispositionCode(ReviewFeedbackDispositionType type) throws Exception {
+    givenDecided(type);
+    String body =
+        type == ReviewFeedbackDispositionType.NEED_INFO
+            ? dispositionBody(type.name(), DISPOSITION_REASON, "顧客 花子", "利用場面")
+            : dispositionBody(type.name(), DISPOSITION_REASON, null, null);
+
+    MvcResult result = putDisposition("1001", "9501", body);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(capturedDispositionCommand().disposition()).isEqualTo(type);
+  }
+
+  /** 対応方針リクエストの項目を 1 つだけ欠いた、または不正にした本文（それ以外は受け付けられる内容）。 */
+  static Stream<Arguments> invalidDispositionBodies() {
+    return Stream.of(
+        Arguments.of(
+            "actorEmployeeIdを省略",
+            "{\"disposition\":\"HOLD\",\"reason\":\"" + DISPOSITION_REASON + "\"}"),
+        Arguments.of(
+            "actorEmployeeIdが空白",
+            "{\"actorEmployeeId\":\" \",\"disposition\":\"HOLD\",\"reason\":\"理由\"}"),
+        Arguments.of(
+            "操作者IDが数値でない",
+            "{\"actorEmployeeId\":\"abc\",\"disposition\":\"HOLD\",\"reason\":\"理由\"}"),
+        Arguments.of(
+            "対応方針を省略", "{\"actorEmployeeId\":\"8001\",\"reason\":\"理由\"}"),
+        Arguments.of("対応方針が空白", dispositionBody(" ", DISPOSITION_REASON, null, null)),
+        Arguments.of(
+            "対応方針が定義にないコード値", dispositionBody("ACCEPT", DISPOSITION_REASON, null, null)),
+        Arguments.of(
+            "対応方針がEVT-SR-009・SR-04の値（対応）",
+            dispositionBody("対応", DISPOSITION_REASON, null, null)),
+        Arguments.of(
+            "対応方針のコード値が小文字", dispositionBody("hold", DISPOSITION_REASON, null, null)),
+        Arguments.of(
+            "対応方針に表示ラベルを指定（ADR-003 コード値で受け取る）",
+            dispositionBody(
+                ReviewFeedbackDispositionType.ADD_BACKLOG.label(), DISPOSITION_REASON, null, null)),
+        Arguments.of("判断理由を省略", dispositionBody("HOLD", null, null, null)),
+        Arguments.of("判断理由が空文字", dispositionBody("HOLD", "", null, null)),
+        Arguments.of("判断理由が空白", dispositionBody("HOLD", " ", null, null)),
+        Arguments.of("NO_ACTIONで判断理由を省略（代替フロー6a）", dispositionBody("NO_ACTION", null, null, null)),
+        Arguments.of(
+            "確認対象者が最大文字数を超える",
+            dispositionBody(
+                "NEED_INFO",
+                DISPOSITION_REASON,
+                "a".repeat(ReviewFeedbackDisposition.CONFIRMATION_TARGET_MAX_LENGTH + 1),
+                "利用場面")));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidDispositionBodies")
+  @DisplayName("対応方針リクエストが不正なとき、400のProblem Detailsとなりコマンドは実行されない（不正な入力は400）")
+  void shouldRejectInvalidDispositionRequest(String caseName, String body) throws Exception {
+    MvcResult result = putDisposition("1001", "9501", body);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(decideReviewFeedbackDispositionCommandService);
+  }
+
+  @Test
+  @DisplayName("確認対象者が最大文字数ちょうどのとき、受け付けてコマンドを実行する")
+  void shouldAcceptConfirmationTargetAtMaxLength() throws Exception {
+    givenDecided(ReviewFeedbackDispositionType.NEED_INFO);
+
+    MvcResult result =
+        putDisposition(
+            "1001",
+            "9501",
+            dispositionBody(
+                "NEED_INFO",
+                DISPOSITION_REASON,
+                "a".repeat(ReviewFeedbackDisposition.CONFIRMATION_TARGET_MAX_LENGTH),
+                "利用場面"));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    verify(decideReviewFeedbackDispositionCommandService).execute(any());
+  }
+
+  @Test
+  @DisplayName("対応方針のSprint IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectDispositionWithNonNumericSprintId() throws Exception {
+    MvcResult result = putDisposition("abc", "9501", VALID_DISPOSITION_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(decideReviewFeedbackDispositionCommandService);
+  }
+
+  @Test
+  @DisplayName("対応方針のフィードバックIDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectDispositionWithNonNumericFeedbackId() throws Exception {
+    MvcResult result = putDisposition("1001", "abc", VALID_DISPOSITION_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(decideReviewFeedbackDispositionCommandService);
+  }
+
+  @Test
+  @DisplayName("NEED_INFOの確認項目の欠落など入力の照合に失敗したとき、400のProblem Detailsで理由を返す（代替フロー6b）")
+  void shouldReturnBadRequestWhenDispositionInputRejected() throws Exception {
+    when(decideReviewFeedbackDispositionCommandService.execute(any()))
+        .thenThrow(new IllegalArgumentException("Confirmation items are required for NEED_INFO"));
+
+    MvcResult result = putDisposition("1001", "9501", VALID_DISPOSITION_BODY);
+
+    assertProblem(result, 400);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Confirmation items are required for NEED_INFO");
+  }
+
+  @Test
+  @DisplayName("Sprint Review・Sprint・フィードバックが存在しないとき、対応方針の決定は404のProblem Detailsを返す")
+  void shouldReturnNotFoundWhenDecidingMissingFeedback() throws Exception {
+    when(decideReviewFeedbackDispositionCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Review feedback not found: 9501"));
+
+    MvcResult result = putDisposition("1001", "9501", VALID_DISPOSITION_BODY);
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("操作者がPOでないとき、対応方針の決定は403のProblem Detailsを返す（制約3）")
+  void shouldReturnForbiddenWhenDecidingByNonProductOwner() throws Exception {
+    when(decideReviewFeedbackDispositionCommandService.execute(any()))
+        .thenThrow(new SprintReviewPermissionDeniedException("Only the Product Owner can decide"));
+
+    MvcResult result = putDisposition("1001", "9501", VALID_DISPOSITION_BODY);
+
+    assertProblem(result, 403);
+  }
+
+  @Test
+  @DisplayName("同時の初回決定で競合したとき（サービスが状態の不整合を返す）、409のProblem Detailsでその理由を返す（設計判断D9）")
+  void shouldReturnConflictWhenDispositionAlreadyDecidedConcurrently() throws Exception {
+    when(decideReviewFeedbackDispositionCommandService.execute(any()))
+        .thenThrow(
+            new IllegalStateException("Review feedback disposition was decided by another request"));
+
+    MvcResult result = putDisposition("1001", "9501", VALID_DISPOSITION_BODY);
+
+    assertProblem(result, 409);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Review feedback disposition was decided by another request");
+  }
+
+  @Test
+  @DisplayName("同時の決め直しで対応方針のversionが競合したとき、409のProblem Detailsで対応方針の競合を示す理由を返す（楽観ロック）")
+  void shouldReturnConflictOnDispositionOptimisticLockFailure() throws Exception {
+    when(decideReviewFeedbackDispositionCommandService.execute(any()))
+        .thenThrow(
+            new ObjectOptimisticLockingFailureException(
+                ReviewFeedbackDisposition.class, DISPOSITION_ID));
+
+    MvcResult result = putDisposition("1001", "9501", VALID_DISPOSITION_BODY);
+
+    assertProblem(result, 409);
+    String detail = JsonPath.read(result.getResponse().getContentAsString(), "$.detail");
+    // 既存の Sprint Review・フィードバックの競合の理由と区別できる、対応方針の競合を示す理由を返す
+    assertThat(detail)
+        .containsIgnoringCase("disposition")
+        .doesNotContain("Sprint Review")
+        .isNotEqualTo("Review feedback was updated by another request");
+  }
+
+  @Test
+  @DisplayName("同時の開始の一意制約違反の409の理由は、従来の文言のまま変わらない（既存の対応付けを維持）")
+  void shouldKeepDataIntegrityViolationMessage() throws Exception {
+    when(startSprintReviewCommandService.execute(any()))
+        .thenThrow(new DataIntegrityViolationException("uk_sprint_reviews_sprint"));
+
+    MvcResult result = post("1001", VALID_BODY);
+
+    assertProblem(result, 409);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Sprint Review is already started for the sprint");
   }
 }

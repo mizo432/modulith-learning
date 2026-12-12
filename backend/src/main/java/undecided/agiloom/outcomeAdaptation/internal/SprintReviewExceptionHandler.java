@@ -1,6 +1,7 @@
 package undecided.agiloom.outcomeAdaptation.internal;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -14,11 +15,24 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
 
 /** Sprint Review APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
 @RestControllerAdvice(
     assignableTypes = {SprintReviewCommandController.class, SprintReviewQueryController.class})
 class SprintReviewExceptionHandler {
+
+  /** Sprint Review の version が競合したとき（競合したエンティティが分からないときを含む）の理由。 */
+  private static final String SPRINT_REVIEW_CONFLICT_DETAIL =
+      "Sprint Review was updated by another request";
+
+  /** 楽観ロックで競合したエンティティのクラス名と、応答の理由の対応。 */
+  private static final Map<String, String> CONFLICT_DETAILS_BY_ENTITY =
+      Map.of(
+          ReviewFeedback.class.getName(),
+          "Review feedback was updated by another request",
+          ReviewFeedbackDisposition.class.getName(),
+          "Review feedback disposition was updated by another request");
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
   ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
@@ -34,7 +48,8 @@ class SprintReviewExceptionHandler {
    * （UC-SR-003 制約1・2）、参加者名・従業員の重複、議題設定で定義にない区分、議題名の重複、必須議題の欠落（UC-SR-004
    * 制約1）、デモで DoD を満たしていない項目（UC-SR-006 制約1）・成否と失敗の理由の矛盾（UC-SR-006 代替フロー4a）、
    * フィードバック記録で定義にない関連の種別・関連の重複・空白の内容や発言者（UC-SR-007）、フィードバック分類で定義にない
-   * 分類（表示ラベルを含む）・フィードバックの指定なし・重複（UC-SR-008 制約1）も該当する。
+   * 分類（表示ラベルを含む）・フィードバックの指定なし・重複（UC-SR-008 制約1）、対応方針の決定で定義にない方針（表示ラベルを
+   * 含む）・空白の判断理由・方針と確認項目の矛盾（UC-SR-009 基本フロー6・7、代替フロー6a・6b）も該当する。
    */
   @ExceptionHandler(IllegalArgumentException.class)
   ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
@@ -49,7 +64,8 @@ class SprintReviewExceptionHandler {
   /**
    * 権限のない従業員による開始・準備・参加者登録・議題設定・デモの記録・フィードバック記録は 403 とする（UC-SR-001 制約3、
    * UC-SR-002 SR-02 制約1、UC-SR-003・UC-SR-004 の関連アクターは PO・SM、UC-SR-006 の関連アクターは開発者、UC-SR-007 の
-   * 関連アクターは PO・SM・ステークホルダー）。PO 以外の従業員によるフィードバック分類も 403 とする（UC-SR-008 制約2）。
+   * 関連アクターは PO・SM・ステークホルダー）。PO 以外の従業員によるフィードバック分類・対応方針の決定も 403 とする
+   * （UC-SR-008 制約2、UC-SR-009 制約3）。
    */
   @ExceptionHandler(SprintReviewPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(SprintReviewPermissionDeniedException ex) {
@@ -60,7 +76,8 @@ class SprintReviewExceptionHandler {
    * 状態の不整合は 409 とする。終了していない Sprint での開始・開始済みの Sprint での再開始（UC-SR-001 制約1・2）、
    * 準備中でない Sprint Review の準備（UC-SR-002、TR-SR-02）、準備中・準備完了でない Sprint Review への参加者登録
    * （UC-SR-003）・議題設定（UC-SR-004）、準備されていない Sprint Review の成果確認（UC-SR-005 前置条件）、開催中でない
-   * Sprint Review でのデモの記録（UC-SR-006 前置条件）・フィードバック記録（UC-SR-007 前置条件）が該当する。
+   * Sprint Review でのデモの記録（UC-SR-006 前置条件）・フィードバック記録（UC-SR-007 前置条件）、同じフィードバックへの同時の
+   * 対応方針の初回決定（UC-SR-009、一意制約違反をサービスが変換する）が該当する。
    */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
@@ -79,18 +96,23 @@ class SprintReviewExceptionHandler {
   /**
    * 同時の準備などで version が競合した（楽観ロックに失敗した）場合は 409 とする（UC-SR-002 後置条件2、遷移は 1 回だけ）。
    * 同時の分類で Reviewフィードバックの version が競合した場合も 409 とし、フィードバックの競合であることを返す（UC-SR-008）。
+   * 同時の決め直しでフィードバック対応方針の version が競合した場合は、対応方針の競合であることを返す（UC-SR-009）。
    * DB・ORM のメッセージは応答に含めない。
    */
   @ExceptionHandler(OptimisticLockingFailureException.class)
   ResponseEntity<ProblemDetail> handleOptimisticLockingFailure(
       OptimisticLockingFailureException ex) {
-    if (ex instanceof ObjectOptimisticLockingFailureException objectEx
-        && ReviewFeedback.class.getName().equals(objectEx.getPersistentClassName())) {
-      return problem(
-          HttpStatus.CONFLICT, "Conflict", "Review feedback was updated by another request");
-    }
-    return problem(
-        HttpStatus.CONFLICT, "Conflict", "Sprint Review was updated by another request");
+    String entityClassName =
+        ex instanceof ObjectOptimisticLockingFailureException objectEx
+            ? objectEx.getPersistentClassName()
+            : null;
+    // 競合したエンティティが分からない場合は、従来どおり Sprint Review の競合として返す
+    String detail =
+        entityClassName == null
+            ? SPRINT_REVIEW_CONFLICT_DETAIL
+            : CONFLICT_DETAILS_BY_ENTITY.getOrDefault(
+                entityClassName, SPRINT_REVIEW_CONFLICT_DETAIL);
+    return problem(HttpStatus.CONFLICT, "Conflict", detail);
   }
 
   private static ResponseEntity<ProblemDetail> problem(
