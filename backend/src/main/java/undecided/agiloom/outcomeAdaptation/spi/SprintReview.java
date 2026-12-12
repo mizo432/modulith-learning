@@ -395,15 +395,24 @@ public class SprintReview {
   }
 
   /**
-   * 開催中（IN_PROGRESS）であることを検証する。状態は区分で判定する（ADR-003）。
+   * 決定事項を記録できる状態か（開催中 IN_PROGRESS か）を検証する（UC-SR-012 前置条件「Sprint Reviewが実施中であること」）。
    *
-   * @param operation メッセージの先頭に置く、拒否する操作の説明（例: {@code "Feedback can only be recorded"}）
    * @throws IllegalStateException 開催中でない場合
    */
-  private void requireInProgress(String operation) {
+  public void requireDecisionRecordable() {
+    requireInProgress("Review decisions can only be recorded");
+  }
+
+  /**
+   * 開催中（IN_PROGRESS）であることを検証する。状態は enum 定数で判定する（ADR-003）。
+   *
+   * @param what メッセージの先頭に置く、開催中にしかできない操作（例: {@code "Feedback can only be recorded"}）
+   * @throws IllegalStateException 開催中でない場合
+   */
+  private void requireInProgress(String what) {
     if (status != SprintReviewStatus.IN_PROGRESS) {
       throw new IllegalStateException(
-          operation
+          what
               + " while the Sprint Review is in progress: sprint "
               + sprintId.value()
               + " is "

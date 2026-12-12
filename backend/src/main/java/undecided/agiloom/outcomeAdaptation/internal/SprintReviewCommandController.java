@@ -13,6 +13,7 @@ import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
 import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidateType;
 import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewDecision;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackCategory;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
@@ -28,7 +29,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * Review参加者を登録する、UC-SR-004 Review議題を設定する、UC-SR-006 インクリメントをデモする、UC-SR-007
  * ステークホルダーフィードバックを記録する、UC-SR-008 フィードバックを分類する、UC-SR-009
  * フィードバックの対応方針を決定する、UC-SR-010 フィードバックからバックログ候補を作成する、UC-SR-011
- * 既存Storyを更新する、UC-SR-013 Sprint Reviewを終了する）。
+ * 既存Storyを更新する、UC-SR-012 Reviewの決定事項を記録する、UC-SR-013 Sprint Reviewを終了する）。
  */
 @RestController
 class SprintReviewCommandController {
@@ -43,6 +44,7 @@ class SprintReviewCommandController {
       decideReviewFeedbackDispositionCommandService;
   private final UpdateExistingStoriesCommandService updateExistingStoriesCommandService;
   private final CreateBacklogCandidateCommandService createBacklogCandidateCommandService;
+  private final RecordReviewDecisionCommandService recordReviewDecisionCommandService;
   private final DemonstrateIncrementCommandService demonstrateIncrementCommandService;
   private final EndSprintReviewCommandService endSprintReviewCommandService;
   private final SprintReviewQueryService sprintReviewQueryService;
@@ -57,6 +59,7 @@ class SprintReviewCommandController {
       DecideReviewFeedbackDispositionCommandService decideReviewFeedbackDispositionCommandService,
       UpdateExistingStoriesCommandService updateExistingStoriesCommandService,
       CreateBacklogCandidateCommandService createBacklogCandidateCommandService,
+      RecordReviewDecisionCommandService recordReviewDecisionCommandService,
       DemonstrateIncrementCommandService demonstrateIncrementCommandService,
       EndSprintReviewCommandService endSprintReviewCommandService,
       SprintReviewQueryService sprintReviewQueryService) {
@@ -70,6 +73,7 @@ class SprintReviewCommandController {
         decideReviewFeedbackDispositionCommandService;
     this.updateExistingStoriesCommandService = updateExistingStoriesCommandService;
     this.createBacklogCandidateCommandService = createBacklogCandidateCommandService;
+    this.recordReviewDecisionCommandService = recordReviewDecisionCommandService;
     this.demonstrateIncrementCommandService = demonstrateIncrementCommandService;
     this.endSprintReviewCommandService = endSprintReviewCommandService;
     this.sprintReviewQueryService = sprintReviewQueryService;
@@ -316,6 +320,39 @@ class SprintReviewCommandController {
     BacklogCandidate candidate =
         sprintReviewQueryService.findBacklogCandidateById(id).orElseThrow();
     return ResponseEntity.ok(BacklogCandidateResponse.from(candidate));
+  }
+
+  /**
+   * 開催中の Sprint Review に、決定事項・決定理由・議論内容と継続確認事項を記録する。記録した決定事項を返す（基本フロー2〜7）。
+   * 複数の決定事項は、このAPIを繰り返し呼んで順に追加する（代替フロー2a）。
+   *
+   * <p>議論内容・継続確認事項の省略は、それぞれなしとして扱う（代替フロー4a）。継続確認事項の担当者・期限は任意（基本フロー5）。
+   */
+  @PostMapping("/api/v1/sprints/{sprintId}/sprint-review/decisions")
+  public ResponseEntity<ReviewDecisionResponse> recordReviewDecision(
+      @PathVariable String sprintId, @Valid @RequestBody RecordReviewDecisionRequest request) {
+    List<RecordReviewDecisionRequest.Action> actions = request.getActions();
+    RecordReviewDecisionCommand command =
+        new RecordReviewDecisionCommand(
+            RequestIds.of(sprintId),
+            RequestIds.of(Objects.requireNonNull(request.getActorEmployeeId())),
+            Objects.requireNonNull(request.getDecision()),
+            Objects.requireNonNull(request.getReason()),
+            request.getDiscussion(),
+            actions == null
+                ? List.of()
+                : actions.stream()
+                    .map(
+                        action ->
+                            new RecordReviewDecisionCommand.Action(
+                                Objects.requireNonNull(action.getContent()),
+                                action.getAssignee(),
+                                action.getDueDate()))
+                    .toList());
+
+    SnowflakeId id = recordReviewDecisionCommandService.execute(command);
+    ReviewDecision decision = sprintReviewQueryService.findDecisionById(id).orElseThrow();
+    return ResponseEntity.ok(ReviewDecisionResponse.from(decision));
   }
 
   /**

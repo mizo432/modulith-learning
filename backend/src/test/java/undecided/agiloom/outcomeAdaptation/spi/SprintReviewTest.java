@@ -380,4 +380,32 @@ class SprintReviewTest {
         .isInstanceOf(IllegalStateException.class);
     assertThat(review.getStatus()).isEqualTo(status);
   }
+
+  // ---- UC-SR-012 Reviewの決定事項を記録する ----
+
+  @Test
+  @DisplayName("開催中（IN_PROGRESS）のSprint Reviewは、決定事項を記録できる状態と判定される（UC-SR-012 前置条件）")
+  void requireDecisionRecordableShouldAcceptInProgress() {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    // 現在の公開操作では開催中へ遷移できないため、状態だけを直接設定して判定を確かめる
+    ReflectionTestUtils.setField(review, "status", SprintReviewStatus.IN_PROGRESS);
+
+    review.requireDecisionRecordable();
+
+    assertThat(review.getStatus()).isEqualTo(SprintReviewStatus.IN_PROGRESS);
+  }
+
+  @ParameterizedTest(name = "{0} のとき決定事項記録の状態検証は例外になる")
+  @EnumSource(
+      value = SprintReviewStatus.class,
+      names = {"NOT_PREPARED", "PREPARING", "PREPARED", "COMPLETED"})
+  @DisplayName("開催中以外のSprint Reviewは、決定事項を記録できない状態と判定される（UC-SR-012 前置条件「実施中」）")
+  void requireDecisionRecordableShouldRejectOtherThanInProgress(SprintReviewStatus status) {
+    SprintReview review = SprintReview.start(REVIEW_ID, SPRINT_ID, REVIEW_DATE, NOW);
+    ReflectionTestUtils.setField(review, "status", status);
+
+    assertThatThrownBy(review::requireDecisionRecordable)
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(review.getStatus()).isEqualTo(status);
+  }
 }
