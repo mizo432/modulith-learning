@@ -74,11 +74,7 @@ public class UpdateUrgentTaskCommandService {
     List<SnowflakeId> assigneeIds = distinct(command.getAssigneeIds());
 
     Sprints.requireNotDeleted(sprintRepository, sprintId);
-    Task task =
-        taskRepository
-            .findById(taskId)
-            .filter(found -> found.isActiveUrgentOf(sprintId))
-            .orElseThrow(() -> new EntityNotFoundException("Task not found: " + taskId.value()));
+    Task task = Tasks.requireActiveUrgent(taskRepository, sprintId, taskId);
 
     LocalDateTime now = LocalDateTime.now(clock);
     TaskStatus before = task.getStatus();
