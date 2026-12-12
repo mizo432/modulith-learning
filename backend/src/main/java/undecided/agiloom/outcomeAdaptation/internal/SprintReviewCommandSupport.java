@@ -1,6 +1,8 @@
 package undecided.agiloom.outcomeAdaptation.internal;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.util.Objects;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewTargetSprint;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewTargetSprintQuery;
 import undecided.agiloom.outcomeAdaptation.spi.ScrumTeamRoleCheck;
@@ -37,6 +39,25 @@ final class SprintReviewCommandSupport {
             () ->
                 new EntityNotFoundException(
                     "Sprint Review not found for sprint: " + sprintId.value()));
+  }
+
+  /**
+   * 対象の Sprint Review に属するフィードバックを返す。
+   *
+   * @throws EntityNotFoundException フィードバックが存在しない、または対象の Sprint Review に属さない場合
+   */
+  static ReviewFeedback requireFeedbackOf(
+      ReviewFeedbackRepository reviewFeedbackRepository,
+      SprintReview review,
+      SnowflakeId feedbackId) {
+    return reviewFeedbackRepository
+        .findById(feedbackId)
+        // 別の Sprint Review のフィードバックは、存在を明かさず見つからないものとして扱う
+        .filter(feedback -> Objects.equals(feedback.getSprintReviewId(), review.getId()))
+        .orElseThrow(
+            () ->
+                new EntityNotFoundException(
+                    "Review feedback not found in the Sprint Review: " + feedbackId.value()));
   }
 
   /**
