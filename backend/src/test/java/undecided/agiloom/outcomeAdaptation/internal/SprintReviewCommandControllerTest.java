@@ -56,7 +56,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録、UC-SR-008 フィードバック分類、UC-SR-009 対応方針の決定、UC-SR-010 バックログ候補の作成）")
+@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録、UC-SR-008 フィードバック分類、UC-SR-009 対応方針の決定、UC-SR-010 バックログ候補の作成、UC-SR-013 Sprint Reviewの終了）")
 class SprintReviewCommandControllerTest {
 
   private static final String VALID_BODY =
@@ -76,6 +76,7 @@ class SprintReviewCommandControllerTest {
   private DecideReviewFeedbackDispositionCommandService decideReviewFeedbackDispositionCommandService;
 
   @Mock private CreateBacklogCandidateCommandService createBacklogCandidateCommandService;
+  @Mock private EndSprintReviewCommandService endSprintReviewCommandService;
   @Mock private SprintReviewQueryService sprintReviewQueryService;
 
   private MockMvc mockMvc;
@@ -93,6 +94,7 @@ class SprintReviewCommandControllerTest {
             decideReviewFeedbackDispositionCommandService,
             createBacklogCandidateCommandService,
             demonstrateIncrementCommandService,
+            endSprintReviewCommandService,
             sprintReviewQueryService);
     mockMvc =
         MockMvcBuilders.standaloneSetup(controller)
@@ -2344,5 +2346,135 @@ class SprintReviewCommandControllerTest {
     assertProblem(result, 400);
     assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
         .isEqualTo("Backlog candidate title is required");
+  }
+
+  // ---- UC-SR-013 Sprint Reviewを終了する ----
+
+  private static final LocalDateTime ENDED_AT = LocalDateTime.of(2026, 12, 12, 17, 0);
+
+  private MvcResult postCompletion(String sprintId, String body) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.post("/api/v1/sprints/" + sprintId + "/sprint-review/completion")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  /** 開催中から終了した、完了の Sprint Review。 */
+  private static SprintReview completedReview() {
+    SprintReview review =
+        SprintReview.start(
+            REVIEW_ID,
+            SnowflakeId.of(1001L),
+            LocalDate.of(2026, 12, 10),
+            LocalDateTime.of(2026, 12, 10, 9, 30));
+    ReflectionTestUtils.setField(review, "status", SprintReviewStatus.IN_PROGRESS);
+    review.end(ENDED_AT);
+    return review;
+  }
+
+  @Test
+  @DisplayName("終了したとき、200で完了（COMPLETED、コード値）のSprint Reviewを返す（IDは文字列、基本フロー7）")
+  void shouldReturnCompletedReview() throws Exception {
+    when(endSprintReviewCommandService.execute(any())).thenReturn(REVIEW_ID);
+    when(sprintReviewQueryService.findById(REVIEW_ID)).thenReturn(Optional.of(completedReview()));
+
+    MvcResult result = postCompletion("1001", VALID_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.id")).isEqualTo(String.valueOf(REVIEW_ID.value()));
+    assertThat(JsonPath.<String>read(json, "$.sprintId")).isEqualTo("1001");
+    assertThat(JsonPath.<String>read(json, "$.status")).isEqualTo("COMPLETED");
+  }
+
+  @Test
+  @DisplayName("終了したとき、パスのSprint IDと本文の操作者IDをコマンドに渡す")
+  void shouldPassIdsToEndCommand() throws Exception {
+    when(endSprintReviewCommandService.execute(any())).thenReturn(REVIEW_ID);
+    when(sprintReviewQueryService.findById(REVIEW_ID)).thenReturn(Optional.of(completedReview()));
+
+    postCompletion("1001", VALID_BODY);
+
+    ArgumentCaptor<EndSprintReviewCommand> captor =
+        ArgumentCaptor.forClass(EndSprintReviewCommand.class);
+    verify(endSprintReviewCommandService).execute(captor.capture());
+    assertThat(captor.getValue().sprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(captor.getValue().actorEmployeeId()).isEqualTo(SnowflakeId.of(8001L));
+  }
+
+  static Stream<Arguments> invalidCompletionRequests() {
+    return Stream.of(
+        Arguments.of("操作者IDが無い", "{}"),
+        Arguments.of("操作者IDが空白", "{\"actorEmployeeId\":\" \"}"),
+        Arguments.of("操作者IDが数値でない", "{\"actorEmployeeId\":\"abc\"}"));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidCompletionRequests")
+  @DisplayName("終了の本文が不正なとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectInvalidCompletionRequest(String caseName, String body) throws Exception {
+    MvcResult result = postCompletion("1001", body);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(endSprintReviewCommandService);
+  }
+
+  @Test
+  @DisplayName("終了のSprint IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectCompletionWithNonNumericSprintId() throws Exception {
+    MvcResult result = postCompletion("abc", VALID_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(endSprintReviewCommandService);
+  }
+
+  @Test
+  @DisplayName("Sprint Review・Sprintが存在しないとき、終了は404のProblem Detailsを返す")
+  void shouldReturnNotFoundWhenEndingMissingReview() throws Exception {
+    when(endSprintReviewCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Sprint Review not found for sprint: 1001"));
+
+    MvcResult result = postCompletion("1001", VALID_BODY);
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("操作者がPO/SMでないとき、終了は403のProblem Detailsを返す（制約1）")
+  void shouldReturnForbiddenWhenEndingByNonPoOrSm() throws Exception {
+    when(endSprintReviewCommandService.execute(any()))
+        .thenThrow(new SprintReviewPermissionDeniedException("Only PO or SM can end"));
+
+    MvcResult result = postCompletion("1001", VALID_BODY);
+
+    assertProblem(result, 403);
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開催中でないとき、終了は409のProblem Detailsでその理由を返す（前置条件「実施中」）")
+  void shouldReturnConflictWhenEndingNotInProgress() throws Exception {
+    when(endSprintReviewCommandService.execute(any()))
+        .thenThrow(
+            new IllegalStateException(
+                "Sprint Review can only be ended while the Sprint Review is in progress"));
+
+    MvcResult result = postCompletion("1001", VALID_BODY);
+
+    assertProblem(result, 409);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Sprint Review can only be ended while the Sprint Review is in progress");
+  }
+
+  @Test
+  @DisplayName("同時の終了でversionが競合したとき、409のProblem Detailsを返す（楽観ロック）")
+  void shouldReturnConflictOnOptimisticLockFailureWhenEnding() throws Exception {
+    when(endSprintReviewCommandService.execute(any()))
+        .thenThrow(new ObjectOptimisticLockingFailureException(SprintReview.class, REVIEW_ID));
+
+    MvcResult result = postCompletion("1001", VALID_BODY);
+
+    assertProblem(result, 409);
   }
 }
