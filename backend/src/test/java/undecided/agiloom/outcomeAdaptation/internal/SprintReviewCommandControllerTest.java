@@ -35,6 +35,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
+import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidateType;
 import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
@@ -54,7 +56,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録、UC-SR-008 フィードバック分類、UC-SR-009 対応方針の決定）")
+@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録、UC-SR-008 フィードバック分類、UC-SR-009 対応方針の決定、UC-SR-010 バックログ候補の作成）")
 class SprintReviewCommandControllerTest {
 
   private static final String VALID_BODY =
@@ -73,6 +75,7 @@ class SprintReviewCommandControllerTest {
   @Mock
   private DecideReviewFeedbackDispositionCommandService decideReviewFeedbackDispositionCommandService;
 
+  @Mock private CreateBacklogCandidateCommandService createBacklogCandidateCommandService;
   @Mock private SprintReviewQueryService sprintReviewQueryService;
 
   private MockMvc mockMvc;
@@ -88,6 +91,7 @@ class SprintReviewCommandControllerTest {
             recordReviewFeedbackCommandService,
             classifyReviewFeedbackCommandService,
             decideReviewFeedbackDispositionCommandService,
+            createBacklogCandidateCommandService,
             demonstrateIncrementCommandService,
             sprintReviewQueryService);
     mockMvc =
@@ -2033,5 +2037,312 @@ class SprintReviewCommandControllerTest {
     assertProblem(result, 409);
     assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
         .isEqualTo("Sprint Review is already started for the sprint");
+  }
+
+  // ---- UC-SR-010 フィードバックからバックログ候補を作成する ----
+
+  private static final SnowflakeId CANDIDATE_ID = SnowflakeId.of(9801L);
+  private static final LocalDateTime CANDIDATE_CREATED_AT = LocalDateTime.of(2026, 12, 13, 15, 0);
+  private static final String CANDIDATE_TITLE = "検索結果を関連度順に並べ替える";
+  private static final String CANDIDATE_DESCRIPTION = "ステークホルダーの要望から作成した候補";
+
+  /** 候補リクエストの本文。null の項目は省略する（priority は JSON の数値で送る）。 */
+  private static String candidateBody(
+      @Nullable String actorEmployeeId,
+      @Nullable String type,
+      @Nullable String title,
+      @Nullable String description,
+      @Nullable String priority) {
+    StringBuilder json = new StringBuilder("{");
+    String separator = "";
+    if (actorEmployeeId != null) {
+      json.append("\"actorEmployeeId\":\"").append(actorEmployeeId).append('"');
+      separator = ",";
+    }
+    if (type != null) {
+      json.append(separator).append("\"type\":\"").append(type).append('"');
+      separator = ",";
+    }
+    if (title != null) {
+      json.append(separator).append("\"title\":\"").append(title).append('"');
+      separator = ",";
+    }
+    if (description != null) {
+      json.append(separator).append("\"description\":\"").append(description).append('"');
+      separator = ",";
+    }
+    if (priority != null) {
+      json.append(separator).append("\"priority\":").append(priority);
+    }
+    return json.append('}').toString();
+  }
+
+  private static String candidateBody(String type, String title) {
+    return candidateBody("8001", type, title, CANDIDATE_DESCRIPTION, "2");
+  }
+
+  private static final String VALID_CANDIDATE_BODY = candidateBody("STORY", CANDIDATE_TITLE);
+
+  private MvcResult postCandidate(String sprintId, String feedbackId, String body)
+      throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.post(
+                    "/api/v1/sprints/"
+                        + sprintId
+                        + "/sprint-review/feedbacks/"
+                        + feedbackId
+                        + "/backlog-candidates")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private static BacklogCandidate createdCandidate(
+      BacklogCandidateType type, @Nullable String description) {
+    return BacklogCandidate.create(
+        CANDIDATE_ID, FEEDBACK_ID, type, CANDIDATE_TITLE, description, 2, CANDIDATE_CREATED_AT);
+  }
+
+  private void givenCandidateCreated(BacklogCandidate candidate) {
+    when(createBacklogCandidateCommandService.execute(any())).thenReturn(CANDIDATE_ID);
+    when(sprintReviewQueryService.findBacklogCandidateById(CANDIDATE_ID))
+        .thenReturn(Optional.of(candidate));
+  }
+
+  private CreateBacklogCandidateCommand capturedCandidateCommand() {
+    ArgumentCaptor<CreateBacklogCandidateCommand> captor =
+        ArgumentCaptor.forClass(CreateBacklogCandidateCommand.class);
+    verify(createBacklogCandidateCommandService).execute(captor.capture());
+    return captor.getValue();
+  }
+
+  @Test
+  @DisplayName("候補を作成したとき、200で作成した候補を返す（ID・元のフィードバックIDは文字列、種類はコード値、基本フロー9）")
+  void shouldReturnCreatedCandidate() throws Exception {
+    givenCandidateCreated(createdCandidate(BacklogCandidateType.STORY, CANDIDATE_DESCRIPTION));
+
+    MvcResult result = postCandidate("1001", "9501", VALID_CANDIDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.id")).isEqualTo("9801");
+    assertThat(JsonPath.<String>read(json, "$.feedbackId")).isEqualTo("9501");
+    assertThat(JsonPath.<String>read(json, "$.type")).isEqualTo("STORY");
+    assertThat(JsonPath.<String>read(json, "$.title")).isEqualTo(CANDIDATE_TITLE);
+    assertThat(JsonPath.<String>read(json, "$.description")).isEqualTo(CANDIDATE_DESCRIPTION);
+    assertThat(JsonPath.<Integer>read(json, "$.priority")).isEqualTo(2);
+    assertThat(LocalDateTime.parse(JsonPath.<String>read(json, "$.createdAt")))
+        .isEqualTo(CANDIDATE_CREATED_AT);
+  }
+
+  @Test
+  @DisplayName("説明を省略した候補を作成したとき、応答の説明はnullになる（INF-SR-07 #5 任意）")
+  void shouldReturnCandidateWithoutDescription() throws Exception {
+    givenCandidateCreated(createdCandidate(BacklogCandidateType.EPIC, null));
+
+    MvcResult result =
+        postCandidate("1001", "9501", candidateBody("8001", "EPIC", CANDIDATE_TITLE, null, "2"));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    Map<String, Object> body = JsonPath.read(result.getResponse().getContentAsString(), "$");
+    assertThat(body.get("description")).isNull();
+  }
+
+  @Test
+  @DisplayName("候補を作成したとき、パスのSprint ID・フィードバックIDと本文の操作者・種類（enum定数）・タイトル・説明・優先順位をコマンドに渡す")
+  void shouldPassCandidateToCommand() throws Exception {
+    givenCandidateCreated(createdCandidate(BacklogCandidateType.FEATURE, CANDIDATE_DESCRIPTION));
+
+    postCandidate(
+        "1001",
+        "9501",
+        candidateBody("8001", "FEATURE", CANDIDATE_TITLE, CANDIDATE_DESCRIPTION, "3"));
+
+    CreateBacklogCandidateCommand command = capturedCandidateCommand();
+    assertThat(command.sprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(command.feedbackId()).isEqualTo(SnowflakeId.of(9501L));
+    assertThat(command.actorEmployeeId()).isEqualTo(SnowflakeId.of(8001L));
+    assertThat(command.type()).isEqualTo(BacklogCandidateType.FEATURE);
+    assertThat(command.title()).isEqualTo(CANDIDATE_TITLE);
+    assertThat(command.description()).isEqualTo(CANDIDATE_DESCRIPTION);
+    assertThat(command.priority()).isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("説明を省略したとき、コマンドの説明はnullになる（INF-SR-07 #5 任意）")
+  void shouldPassMissingDescriptionAsNull() throws Exception {
+    givenCandidateCreated(createdCandidate(BacklogCandidateType.STORY, null));
+
+    postCandidate("1001", "9501", candidateBody("8001", "STORY", CANDIDATE_TITLE, null, "2"));
+
+    assertThat(capturedCandidateCommand().description()).isNull();
+  }
+
+  @ParameterizedTest(name = "種類のコード値 {0} を受け付ける")
+  @EnumSource(BacklogCandidateType.class)
+  @DisplayName("Story・Feature・Epicのコード値はいずれも受け付け、同じenum定数でコマンドに渡す（INF-SR-07 #3、代替フロー3a・3b）")
+  void shouldAcceptEveryCandidateTypeCode(BacklogCandidateType type) throws Exception {
+    givenCandidateCreated(createdCandidate(type, CANDIDATE_DESCRIPTION));
+
+    MvcResult result = postCandidate("1001", "9501", candidateBody(type.name(), CANDIDATE_TITLE));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(capturedCandidateCommand().type()).isEqualTo(type);
+  }
+
+  /** 候補リクエストの項目を 1 つだけ欠いた、または不正にした本文（それ以外は受け付けられる内容）。 */
+  static Stream<Arguments> invalidCandidateBodies() {
+    return Stream.of(
+        Arguments.of(
+            "actorEmployeeIdを省略",
+            candidateBody(null, "STORY", CANDIDATE_TITLE, null, "2")),
+        Arguments.of(
+            "actorEmployeeIdが空白", candidateBody(" ", "STORY", CANDIDATE_TITLE, null, "2")),
+        Arguments.of(
+            "操作者IDが数値でない", candidateBody("abc", "STORY", CANDIDATE_TITLE, null, "2")),
+        Arguments.of("種類を省略", candidateBody("8001", null, CANDIDATE_TITLE, null, "2")),
+        Arguments.of("種類が空白", candidateBody("8001", " ", CANDIDATE_TITLE, null, "2")),
+        Arguments.of(
+            "種類が定義にないコード値（TASK）", candidateBody("8001", "TASK", CANDIDATE_TITLE, null, "2")),
+        Arguments.of(
+            "種類に表示上の名称（Story）を指定（ADR-003 コード値で受け取る）",
+            candidateBody("8001", "Story", CANDIDATE_TITLE, null, "2")),
+        Arguments.of(
+            "種類のコード値が小文字", candidateBody("8001", "epic", CANDIDATE_TITLE, null, "2")),
+        Arguments.of("タイトルを省略", candidateBody("8001", "STORY", null, null, "2")),
+        Arguments.of("タイトルが空文字", candidateBody("8001", "STORY", "", null, "2")),
+        Arguments.of("タイトルが空白", candidateBody("8001", "STORY", " ", null, "2")),
+        Arguments.of(
+            "タイトルが最大文字数を超える",
+            candidateBody(
+                "8001", "STORY", "a".repeat(BacklogCandidate.TITLE_MAX_LENGTH + 1), null, "2")),
+        Arguments.of(
+            "優先順位を省略（UC-SR-010 基本フロー7・制約2 必須）",
+            candidateBody("8001", "STORY", CANDIDATE_TITLE, null, null)),
+        Arguments.of(
+            "優先順位がnull", candidateBody("8001", "STORY", CANDIDATE_TITLE, null, "null")),
+        Arguments.of(
+            "優先順位が下限を下回る",
+            candidateBody(
+                "8001",
+                "STORY",
+                CANDIDATE_TITLE,
+                null,
+                String.valueOf(BacklogCandidate.PRIORITY_MIN - 1))));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidCandidateBodies")
+  @DisplayName("候補リクエストが不正なとき、400のProblem Detailsとなりコマンドは実行されない（不正な入力は400）")
+  void shouldRejectInvalidCandidateRequest(String caseName, String body) throws Exception {
+    MvcResult result = postCandidate("1001", "9501", body);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(createBacklogCandidateCommandService);
+  }
+
+  @Test
+  @DisplayName("タイトルが最大文字数ちょうどのとき、受け付けてコマンドを実行する（ADR-002）")
+  void shouldAcceptCandidateTitleAtMaxLength() throws Exception {
+    givenCandidateCreated(createdCandidate(BacklogCandidateType.STORY, null));
+
+    MvcResult result =
+        postCandidate(
+            "1001",
+            "9501",
+            candidateBody(
+                "8001", "STORY", "a".repeat(BacklogCandidate.TITLE_MAX_LENGTH), null, "2"));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    verify(createBacklogCandidateCommandService).execute(any());
+  }
+
+  @Test
+  @DisplayName("優先順位が下限ちょうどのとき、受け付けてコマンドを実行する（設計判断D7）")
+  void shouldAcceptPriorityAtMin() throws Exception {
+    givenCandidateCreated(createdCandidate(BacklogCandidateType.STORY, null));
+
+    MvcResult result =
+        postCandidate(
+            "1001",
+            "9501",
+            candidateBody(
+                "8001",
+                "STORY",
+                CANDIDATE_TITLE,
+                null,
+                String.valueOf(BacklogCandidate.PRIORITY_MIN)));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(capturedCandidateCommand().priority()).isEqualTo(BacklogCandidate.PRIORITY_MIN);
+  }
+
+  @Test
+  @DisplayName("候補のSprint IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectCandidateWithNonNumericSprintId() throws Exception {
+    MvcResult result = postCandidate("abc", "9501", VALID_CANDIDATE_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(createBacklogCandidateCommandService);
+  }
+
+  @Test
+  @DisplayName("候補のフィードバックIDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectCandidateWithNonNumericFeedbackId() throws Exception {
+    MvcResult result = postCandidate("1001", "abc", VALID_CANDIDATE_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(createBacklogCandidateCommandService);
+  }
+
+  @Test
+  @DisplayName("Sprint Review・Sprint・フィードバックが存在しないとき、候補の作成は404のProblem Detailsを返す")
+  void shouldReturnNotFoundWhenCreatingCandidateOfMissingFeedback() throws Exception {
+    when(createBacklogCandidateCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Review feedback not found: 9501"));
+
+    MvcResult result = postCandidate("1001", "9501", VALID_CANDIDATE_BODY);
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("操作者がPOでないとき、候補の作成は403のProblem Detailsを返す（制約3）")
+  void shouldReturnForbiddenWhenCreatingCandidateByNonProductOwner() throws Exception {
+    when(createBacklogCandidateCommandService.execute(any()))
+        .thenThrow(new SprintReviewPermissionDeniedException("Only the Product Owner can create"));
+
+    MvcResult result = postCandidate("1001", "9501", VALID_CANDIDATE_BODY);
+
+    assertProblem(result, 403);
+  }
+
+  @Test
+  @DisplayName("対応方針がADD_BACKLOGでないとき（サービスが状態の不整合を返す）、409のProblem Detailsでその理由を返す（前置条件2）")
+  void shouldReturnConflictWhenDispositionIsNotAddBacklog() throws Exception {
+    when(createBacklogCandidateCommandService.execute(any()))
+        .thenThrow(
+            new IllegalStateException(
+                "Backlog candidate can be created only from feedback decided as ADD_BACKLOG"));
+
+    MvcResult result = postCandidate("1001", "9501", VALID_CANDIDATE_BODY);
+
+    assertProblem(result, 409);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Backlog candidate can be created only from feedback decided as ADD_BACKLOG");
+  }
+
+  @Test
+  @DisplayName("サービスが入力を拒否したとき、400のProblem Detailsで理由を返す")
+  void shouldReturnBadRequestWhenCandidateInputRejected() throws Exception {
+    when(createBacklogCandidateCommandService.execute(any()))
+        .thenThrow(new IllegalArgumentException("Backlog candidate title is required"));
+
+    MvcResult result = postCandidate("1001", "9501", VALID_CANDIDATE_BODY);
+
+    assertProblem(result, 400);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Backlog candidate title is required");
   }
 }
