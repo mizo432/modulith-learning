@@ -15,4 +15,7 @@ public interface SprintBacklogItemRepository extends CrudRepository<SprintBacklo
 
     /** スプリントの未削除の項目を登録日時・IDの昇順で返す（UC-SP-014）。 */
     List<SprintBacklogItem> findBySprintIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(SnowflakeId sprintId);
+
+    /** スプリントの未削除の項目に、指定した User Story（バックログ項目）があるかを返す（UC-SP-023）。 */
+    boolean existsBySprintIdAndBacklogItemIdAndDeletedAtIsNull(SnowflakeId sprintId, SnowflakeId backlogItemId);
 }
