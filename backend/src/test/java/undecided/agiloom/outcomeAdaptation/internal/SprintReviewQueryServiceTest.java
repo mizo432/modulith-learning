@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewAction;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewDecision;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDispositionType;
@@ -45,6 +47,7 @@ class SprintReviewQueryServiceTest {
   @Mock private ReviewFeedbackRepository reviewFeedbackRepository;
   @Mock private ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository;
   @Mock private BacklogCandidateRepository backlogCandidateRepository;
+  @Mock private ReviewDecisionRepository reviewDecisionRepository;
 
   private SprintReviewQueryService service;
 
@@ -57,7 +60,8 @@ class SprintReviewQueryServiceTest {
             reviewSprintBacklogQuery,
             reviewFeedbackRepository,
             reviewFeedbackDispositionRepository,
-            backlogCandidateRepository);
+            backlogCandidateRepository,
+            reviewDecisionRepository);
   }
 
   private static SprintReview startedReview() {
@@ -240,5 +244,59 @@ class SprintReviewQueryServiceTest {
 
     assertThat(service.findUndecidedFeedbacksBySprintId(SPRINT_ID)).isEmpty();
     verifyNoInteractions(reviewFeedbackRepository, reviewFeedbackDispositionRepository);
+  }
+
+  // ---- UC-SR-012 記録した決定事項の読み直し ----
+
+  private static final SnowflakeId DECISION_ID = SnowflakeId.of(9901L);
+
+  @Test
+  @DisplayName("記録済みの決定事項のIDを指定したとき、継続確認事項を記録した順で含む決定事項を返す（UC-SR-012）")
+  void shouldFindDecisionById() {
+    LocalDateTime recordedAt = LocalDateTime.of(2026, 12, 12, 11, 0);
+    ReviewDecision decision =
+        ReviewDecision.record(
+            DECISION_ID,
+            SnowflakeId.of(7001L),
+            "検索結果の並び順は関連度順を既定にする",
+            "ステークホルダー3名が同じ要望を挙げたため",
+            null,
+            List.of(
+                ReviewAction.create(
+                    SnowflakeId.of(9911L),
+                    SnowflakeId.of(7001L),
+                    "関連度の算出方法を確認する",
+                    "鈴木 開発者",
+                    LocalDate.of(2026, 12, 20),
+                    recordedAt),
+                ReviewAction.create(
+                    SnowflakeId.of(9912L),
+                    SnowflakeId.of(7001L),
+                    "顧客へ結果を共有する",
+                    null,
+                    null,
+                    recordedAt)),
+            SnowflakeId.of(8001L),
+            recordedAt);
+    when(reviewDecisionRepository.findById(DECISION_ID)).thenReturn(Optional.of(decision));
+
+    Optional<ReviewDecision> result = service.findDecisionById(DECISION_ID);
+
+    assertThat(result)
+        .hasValueSatisfying(
+            found -> {
+              assertThat(found.getId()).isEqualTo(DECISION_ID);
+              assertThat(found.getActions())
+                  .extracting(ReviewAction::getId)
+                  .containsExactly(SnowflakeId.of(9911L), SnowflakeId.of(9912L));
+            });
+  }
+
+  @Test
+  @DisplayName("存在しない決定事項のIDを指定したとき、空を返す（UC-SR-012）")
+  void shouldReturnEmptyWhenDecisionMissing() {
+    when(reviewDecisionRepository.findById(DECISION_ID)).thenReturn(Optional.empty());
+
+    assertThat(service.findDecisionById(DECISION_ID)).isEmpty();
   }
 }
