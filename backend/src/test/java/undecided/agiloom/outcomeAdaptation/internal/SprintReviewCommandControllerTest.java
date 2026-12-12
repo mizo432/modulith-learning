@@ -41,7 +41,9 @@ import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidateType;
 import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
 import undecided.agiloom.outcomeAdaptation.spi.ExistingStoryChange;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewAction;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewDecision;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackCategory;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
@@ -58,7 +60,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録、UC-SR-008 フィードバック分類、UC-SR-009 対応方針の決定、UC-SR-010 バックログ候補の作成、UC-SR-011 既存Storyの更新）")
+@DisplayName("SprintReviewCommandControllerのテスト（UC-SR-001 開始、UC-SR-002 準備、UC-SR-003 参加者登録、UC-SR-004 議題設定、UC-SR-006 インクリメントのデモ、UC-SR-007 フィードバック記録、UC-SR-008 フィードバック分類、UC-SR-009 対応方針の決定、UC-SR-010 バックログ候補の作成、UC-SR-011 既存Storyの更新、UC-SR-012 決定事項の記録）")
 class SprintReviewCommandControllerTest {
 
   private static final String VALID_BODY =
@@ -79,6 +81,7 @@ class SprintReviewCommandControllerTest {
   @Mock private UpdateExistingStoriesCommandService updateExistingStoriesCommandService;
 
   @Mock private CreateBacklogCandidateCommandService createBacklogCandidateCommandService;
+  @Mock private RecordReviewDecisionCommandService recordReviewDecisionCommandService;
   @Mock private SprintReviewQueryService sprintReviewQueryService;
 
   private MockMvc mockMvc;
@@ -96,6 +99,7 @@ class SprintReviewCommandControllerTest {
             decideReviewFeedbackDispositionCommandService,
             updateExistingStoriesCommandService,
             createBacklogCandidateCommandService,
+            recordReviewDecisionCommandService,
             demonstrateIncrementCommandService,
             sprintReviewQueryService);
     mockMvc =
@@ -2610,5 +2614,278 @@ class SprintReviewCommandControllerTest {
     assertProblem(result, 409);
     assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
         .isEqualTo("Review feedback disposition is not MODIFY_STORY: 9501");
+  }
+  // ---- UC-SR-012 Reviewの決定事項を記録する ----
+
+  private static final SnowflakeId DECISION_ID = SnowflakeId.of(9901L);
+  private static final SnowflakeId ACTION_ID_1 = SnowflakeId.of(9911L);
+  private static final SnowflakeId ACTION_ID_2 = SnowflakeId.of(9912L);
+  private static final LocalDateTime DECISION_RECORDED_AT = LocalDateTime.of(2026, 12, 12, 11, 0);
+  private static final String DECISION = "検索結果の並び順は関連度順を既定にする";
+  private static final String DECISION_REASON = "ステークホルダー3名が同じ要望を挙げたため";
+  private static final String DISCUSSION = "更新日順を残すかを議論し、切り替えで残すことにした";
+
+  /** 必須項目（操作者・決定事項・決定理由）と任意項目（議論内容・継続確認事項）をすべて指定した本文。担当者と期限は差し替えられる。 */
+  private static String decisionBody(String assignee, String dueDate) {
+    return """
+        {"actorEmployeeId":"8001",
+         "decision":"%s",
+         "reason":"%s",
+         "discussion":"%s",
+         "actions":[
+           {"content":"関連度の算出方法を確認する","assignee":"%s","dueDate":"%s"},
+           {"content":"顧客へ結果を共有する"}]}
+        """
+        .formatted(DECISION, DECISION_REASON, DISCUSSION, assignee, dueDate);
+  }
+
+  private static final String VALID_DECISION_BODY = decisionBody("鈴木 開発者", "2026-12-20");
+
+  /** 必須項目だけの本文（議論内容・継続確認事項を省略、代替フロー4a）。 */
+  private static final String REQUIRED_ONLY_DECISION_BODY =
+      """
+      {"actorEmployeeId":"8001","decision":"%s","reason":"%s"}
+      """
+          .formatted(DECISION, DECISION_REASON);
+
+  private MvcResult postDecision(String sprintId, String body) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.post("/api/v1/sprints/" + sprintId + "/sprint-review/decisions")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private static ReviewDecision recordedDecision() {
+    return ReviewDecision.record(
+        DECISION_ID,
+        REVIEW_ID,
+        DECISION,
+        DECISION_REASON,
+        DISCUSSION,
+        List.of(
+            ReviewAction.create(
+                ACTION_ID_1,
+                REVIEW_ID,
+                "関連度の算出方法を確認する",
+                "鈴木 開発者",
+                LocalDate.of(2026, 12, 20),
+                DECISION_RECORDED_AT),
+            ReviewAction.create(
+                ACTION_ID_2, REVIEW_ID, "顧客へ結果を共有する", null, null, DECISION_RECORDED_AT)),
+        SnowflakeId.of(8001L),
+        DECISION_RECORDED_AT);
+  }
+
+  private void givenDecisionRecorded() {
+    when(recordReviewDecisionCommandService.execute(any())).thenReturn(DECISION_ID);
+    when(sprintReviewQueryService.findDecisionById(DECISION_ID))
+        .thenReturn(Optional.of(recordedDecision()));
+  }
+
+  private RecordReviewDecisionCommand capturedDecisionCommand() {
+    ArgumentCaptor<RecordReviewDecisionCommand> captor =
+        ArgumentCaptor.forClass(RecordReviewDecisionCommand.class);
+    verify(recordReviewDecisionCommandService).execute(captor.capture());
+    return captor.getValue();
+  }
+
+  @Test
+  @DisplayName("決定事項を記録したとき、200で記録した決定事項と継続確認事項を返す（IDは文字列、期限はISO日付、基本フロー7）")
+  void shouldRecordDecision() throws Exception {
+    givenDecisionRecorded();
+
+    MvcResult result = postDecision("1001", VALID_DECISION_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.id")).isEqualTo("9901");
+    assertThat(JsonPath.<String>read(json, "$.sprintReviewId")).isEqualTo("7001");
+    assertThat(JsonPath.<String>read(json, "$.decision")).isEqualTo(DECISION);
+    assertThat(JsonPath.<String>read(json, "$.reason")).isEqualTo(DECISION_REASON);
+    assertThat(JsonPath.<String>read(json, "$.discussion")).isEqualTo(DISCUSSION);
+    assertThat(JsonPath.<List<String>>read(json, "$.actions[*].id"))
+        .containsExactly("9911", "9912");
+    assertThat(JsonPath.<List<String>>read(json, "$.actions[*].content"))
+        .containsExactly("関連度の算出方法を確認する", "顧客へ結果を共有する");
+    assertThat(JsonPath.<String>read(json, "$.actions[0].assignee")).isEqualTo("鈴木 開発者");
+    assertThat(JsonPath.<String>read(json, "$.actions[0].dueDate")).isEqualTo("2026-12-20");
+    Map<String, Object> secondAction = JsonPath.read(json, "$.actions[1]");
+    assertThat(secondAction.get("assignee")).isNull();
+    assertThat(secondAction.get("dueDate")).isNull();
+    assertThat(JsonPath.<String>read(json, "$.recordedBy")).isEqualTo("8001");
+    assertThat(LocalDateTime.parse(JsonPath.<String>read(json, "$.recordedAt")))
+        .isEqualTo(DECISION_RECORDED_AT);
+  }
+
+  @Test
+  @DisplayName("決定事項を記録したとき、パスのSprint ID・操作者・決定事項・決定理由・議論内容・継続確認事項（並び順どおり、担当者・期限の省略はnull）をコマンドに渡す")
+  void shouldPassDecisionToCommand() throws Exception {
+    givenDecisionRecorded();
+
+    postDecision("1001", VALID_DECISION_BODY);
+
+    RecordReviewDecisionCommand command = capturedDecisionCommand();
+    assertThat(command.sprintId()).isEqualTo(SnowflakeId.of(1001L));
+    assertThat(command.actorEmployeeId()).isEqualTo(SnowflakeId.of(8001L));
+    assertThat(command.decision()).isEqualTo(DECISION);
+    assertThat(command.reason()).isEqualTo(DECISION_REASON);
+    assertThat(command.discussion()).isEqualTo(DISCUSSION);
+    assertThat(command.actions())
+        .containsExactly(
+            new RecordReviewDecisionCommand.Action(
+                "関連度の算出方法を確認する", "鈴木 開発者", LocalDate.of(2026, 12, 20)),
+            new RecordReviewDecisionCommand.Action("顧客へ結果を共有する", null, null));
+  }
+
+  @Test
+  @DisplayName("議論内容・継続確認事項を省略したとき、受け付けて継続確認事項は空、議論内容はnullでコマンドに渡す（代替フロー4a）")
+  void shouldAcceptDecisionWithRequiredFieldsOnly() throws Exception {
+    givenDecisionRecorded();
+
+    MvcResult result = postDecision("1001", REQUIRED_ONLY_DECISION_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    RecordReviewDecisionCommand command = capturedDecisionCommand();
+    assertThat(command.actions()).isEmpty();
+    assertThat(command.discussion()).isNull();
+  }
+
+  @Test
+  @DisplayName("継続確認事項に空の一覧を送ったとき、受け付けて継続確認事項なしでコマンドに渡す（代替フロー4a）")
+  void shouldAcceptEmptyActions() throws Exception {
+    givenDecisionRecorded();
+
+    MvcResult result =
+        postDecision(
+            "1001",
+            """
+            {"actorEmployeeId":"8001","decision":"%s","reason":"%s","actions":[]}
+            """
+                .formatted(DECISION, DECISION_REASON));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(capturedDecisionCommand().actions()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("担当者が最大文字数（ReviewAction.ASSIGNEE_MAX_LENGTH）ちょうどのとき、受け付けてコマンドを実行する（ADR-002）")
+  void shouldAcceptAssigneeAtMaxLength() throws Exception {
+    givenDecisionRecorded();
+
+    MvcResult result =
+        postDecision(
+            "1001", decisionBody("a".repeat(ReviewAction.ASSIGNEE_MAX_LENGTH), "2026-12-20"));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    verify(recordReviewDecisionCommandService).execute(any());
+  }
+
+  /** 決定事項記録リクエストの項目を 1 つだけ欠いた、または不正にした本文（それ以外は受け付けられる内容）。 */
+  static Stream<Arguments> invalidDecisionBodies() {
+    return Stream.of(
+        Arguments.of(
+            "actorEmployeeIdを省略", "{\"decision\":\"決定\",\"reason\":\"理由\"}"),
+        Arguments.of(
+            "actorEmployeeIdが空白",
+            "{\"actorEmployeeId\":\" \",\"decision\":\"決定\",\"reason\":\"理由\"}"),
+        Arguments.of(
+            "操作者IDが数値でない",
+            VALID_DECISION_BODY.replace(
+                "\"actorEmployeeId\":\"8001\"", "\"actorEmployeeId\":\"abc\"")),
+        Arguments.of("決定事項を省略", "{\"actorEmployeeId\":\"8001\",\"reason\":\"理由\"}"),
+        Arguments.of(
+            "決定事項が空白",
+            "{\"actorEmployeeId\":\"8001\",\"decision\":\" \",\"reason\":\"理由\"}"),
+        Arguments.of(
+            "決定理由を省略（制約1）", "{\"actorEmployeeId\":\"8001\",\"decision\":\"決定\"}"),
+        Arguments.of(
+            "決定理由が空白（制約1）",
+            "{\"actorEmployeeId\":\"8001\",\"decision\":\"決定\",\"reason\":\" \"}"),
+        Arguments.of(
+            "継続確認事項の要素がnull",
+            "{\"actorEmployeeId\":\"8001\",\"decision\":\"決定\",\"reason\":\"理由\","
+                + "\"actions\":[null]}"),
+        Arguments.of(
+            "継続確認事項の確認事項を省略",
+            "{\"actorEmployeeId\":\"8001\",\"decision\":\"決定\",\"reason\":\"理由\","
+                + "\"actions\":[{\"assignee\":\"鈴木 開発者\"}]}"),
+        Arguments.of(
+            "継続確認事項の確認事項が空白",
+            "{\"actorEmployeeId\":\"8001\",\"decision\":\"決定\",\"reason\":\"理由\","
+                + "\"actions\":[{\"content\":\" \"}]}"),
+        Arguments.of(
+            "担当者が最大文字数を超える",
+            decisionBody("a".repeat(ReviewAction.ASSIGNEE_MAX_LENGTH + 1), "2026-12-20")),
+        Arguments.of("期限が日付の形式でない", decisionBody("鈴木 開発者", "来週金曜")),
+        Arguments.of("期限が存在しない日付", decisionBody("鈴木 開発者", "2026-13-45")));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidDecisionBodies")
+  @DisplayName("決定事項記録リクエストが不正なとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectInvalidDecisionRequest(String caseName, String body) throws Exception {
+    MvcResult result = postDecision("1001", body);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(recordReviewDecisionCommandService);
+  }
+
+  @Test
+  @DisplayName("決定事項記録のSprint IDが数値でないとき、400のProblem Detailsとなりコマンドは実行されない")
+  void shouldRejectDecisionWithNonNumericSprintId() throws Exception {
+    MvcResult result = postDecision("abc", VALID_DECISION_BODY);
+
+    assertProblem(result, 400);
+    verifyNoInteractions(recordReviewDecisionCommandService);
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開始されていない・Sprintが存在しないとき、決定事項記録は404のProblem Detailsを返す")
+  void shouldReturnNotFoundWhenRecordingDecisionOfUnstartedReview() throws Exception {
+    when(recordReviewDecisionCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException("Sprint Review not found for sprint: 1001"));
+
+    MvcResult result = postDecision("1001", VALID_DECISION_BODY);
+
+    assertProblem(result, 404);
+  }
+
+  @Test
+  @DisplayName("操作者がPO・SMでないとき、決定事項記録は403のProblem Detailsを返す")
+  void shouldReturnForbiddenWhenRecordingDecisionByNonPoOrSm() throws Exception {
+    when(recordReviewDecisionCommandService.execute(any()))
+        .thenThrow(
+            new SprintReviewPermissionDeniedException(
+                "Only the Product Owner or Scrum Master of the team can record Review decisions"));
+
+    MvcResult result = postDecision("1001", VALID_DECISION_BODY);
+
+    assertProblem(result, 403);
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開催中でないとき、決定事項記録は409のProblem Detailsを返す（前置条件「実施中」）")
+  void shouldReturnConflictWhenRecordingDecisionNotInProgress() throws Exception {
+    when(recordReviewDecisionCommandService.execute(any()))
+        .thenThrow(new IllegalStateException("Sprint Review is not in progress"));
+
+    MvcResult result = postDecision("1001", VALID_DECISION_BODY);
+
+    assertProblem(result, 409);
+  }
+
+  @Test
+  @DisplayName("サービスが入力を拒否したとき、決定事項記録は400のProblem Detailsで理由を返す")
+  void shouldReturnBadRequestWhenDecisionInputRejected() throws Exception {
+    when(recordReviewDecisionCommandService.execute(any()))
+        .thenThrow(new IllegalArgumentException("Review decision reason is required"));
+
+    MvcResult result = postDecision("1001", VALID_DECISION_BODY);
+
+    assertProblem(result, 400);
+    assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail"))
+        .isEqualTo("Review decision reason is required");
   }
 }
