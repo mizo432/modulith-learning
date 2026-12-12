@@ -3,7 +3,6 @@ package undecided.agiloom.outcomeAdaptation.internal;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.Objects;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -84,7 +83,9 @@ class DecideReviewFeedbackDispositionCommandService {
         SprintReviewCommandSupport.requireTargetSprint(reviewTargetSprintQuery, sprintId);
     SprintReviewCommandSupport.requireProductOwner(
         scrumTeamRoleCheck, target.scrumTeamId(), actorEmployeeId, "decide feedback disposition");
-    ReviewFeedback feedback = requireFeedbackOf(review, command.feedbackId());
+    ReviewFeedback feedback =
+        SprintReviewCommandSupport.requireFeedbackOf(
+            reviewFeedbackRepository, review, command.feedbackId());
 
     LocalDateTime now = LocalDateTime.now(clock);
     Optional<ReviewFeedbackDisposition> existing =
@@ -124,22 +125,6 @@ class DecideReviewFeedbackDispositionCommandService {
             actorEmployeeId,
             now));
     return saved.getId();
-  }
-
-  /**
-   * 対応方針のフィードバックを返す。
-   *
-   * @throws EntityNotFoundException フィードバックが存在しない、または対象の Sprint Review に属さない場合
-   */
-  private ReviewFeedback requireFeedbackOf(SprintReview review, SnowflakeId feedbackId) {
-    return reviewFeedbackRepository
-        .findById(feedbackId)
-        // 別の Sprint Review のフィードバックは、存在を明かさず見つからないものとして扱う
-        .filter(feedback -> Objects.equals(feedback.getSprintReviewId(), review.getId()))
-        .orElseThrow(
-            () ->
-                new EntityNotFoundException(
-                    "Review feedback not found in the Sprint Review: " + feedbackId.value()));
   }
 
   /**

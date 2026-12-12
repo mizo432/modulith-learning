@@ -49,7 +49,9 @@ class SprintReviewExceptionHandler {
    * 制約1）、デモで DoD を満たしていない項目（UC-SR-006 制約1）・成否と失敗の理由の矛盾（UC-SR-006 代替フロー4a）、
    * フィードバック記録で定義にない関連の種別・関連の重複・空白の内容や発言者（UC-SR-007）、フィードバック分類で定義にない
    * 分類（表示ラベルを含む）・フィードバックの指定なし・重複（UC-SR-008 制約1）、対応方針の決定で定義にない方針（表示ラベルを
-   * 含む）・空白の判断理由・方針と確認項目の矛盾（UC-SR-009 基本フロー6・7、代替フロー6a・6b）も該当する。
+   * 含む）・空白の判断理由・方針と確認項目の矛盾（UC-SR-009 基本フロー6・7、代替フロー6a・6b）、既存Storyの更新で定義に
+   * ない対象の種別（表示ラベルを含む）・変更の指定なし・同じ項目の重複・空白の変更内容（UC-SR-011 基本フロー3・4、代替フロー
+   * 3a）も該当する。
    */
   @ExceptionHandler(IllegalArgumentException.class)
   ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
@@ -65,7 +67,7 @@ class SprintReviewExceptionHandler {
    * 権限のない従業員による開始・準備・参加者登録・議題設定・デモの記録・フィードバック記録は 403 とする（UC-SR-001 制約3、
    * UC-SR-002 SR-02 制約1、UC-SR-003・UC-SR-004 の関連アクターは PO・SM、UC-SR-006 の関連アクターは開発者、UC-SR-007 の
    * 関連アクターは PO・SM・ステークホルダー）。PO 以外の従業員によるフィードバック分類・対応方針の決定も 403 とする
-   * （UC-SR-008 制約2、UC-SR-009 制約3）。
+   * （UC-SR-008 制約2、UC-SR-009 制約3）。PO 以外の従業員による既存Storyの更新も 403 とする（UC-SR-011 制約3）。
    */
   @ExceptionHandler(SprintReviewPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(SprintReviewPermissionDeniedException ex) {
@@ -77,7 +79,8 @@ class SprintReviewExceptionHandler {
    * 準備中でない Sprint Review の準備（UC-SR-002、TR-SR-02）、準備中・準備完了でない Sprint Review への参加者登録
    * （UC-SR-003）・議題設定（UC-SR-004）、準備されていない Sprint Review の成果確認（UC-SR-005 前置条件）、開催中でない
    * Sprint Review でのデモの記録（UC-SR-006 前置条件）・フィードバック記録（UC-SR-007 前置条件）、同じフィードバックへの同時の
-   * 対応方針の初回決定（UC-SR-009、一意制約違反をサービスが変換する）が該当する。
+   * 対応方針の初回決定（UC-SR-009、一意制約違反をサービスが変換する）、対応方針が未決定または MODIFY_STORY でない
+   * フィードバックに基づく既存Storyの更新（UC-SR-011 前置条件2）が該当する。
    */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {

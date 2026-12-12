@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import undecided.agiloom.outcomeAdaptation.spi.ExistingStoryChange;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintBacklogQuery;
@@ -29,18 +30,21 @@ class SprintReviewQueryService {
   private final ReviewSprintBacklogQuery reviewSprintBacklogQuery;
   private final ReviewFeedbackRepository reviewFeedbackRepository;
   private final ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository;
+  private final ExistingStoryChangeRepository existingStoryChangeRepository;
 
   SprintReviewQueryService(
       SprintReviewRepository sprintReviewRepository,
       ReviewSprintGoalQuery reviewSprintGoalQuery,
       ReviewSprintBacklogQuery reviewSprintBacklogQuery,
       ReviewFeedbackRepository reviewFeedbackRepository,
-      ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository) {
+      ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository,
+      ExistingStoryChangeRepository existingStoryChangeRepository) {
     this.sprintReviewRepository = sprintReviewRepository;
     this.reviewSprintGoalQuery = reviewSprintGoalQuery;
     this.reviewSprintBacklogQuery = reviewSprintBacklogQuery;
     this.reviewFeedbackRepository = reviewFeedbackRepository;
     this.reviewFeedbackDispositionRepository = reviewFeedbackDispositionRepository;
+    this.existingStoryChangeRepository = existingStoryChangeRepository;
   }
 
   public Optional<SprintReview> findById(SnowflakeId id) {
@@ -167,6 +171,26 @@ class SprintReviewQueryService {
    */
   public Optional<ReviewFeedbackDisposition> findDispositionById(SnowflakeId id) {
     return reviewFeedbackDispositionRepository.findById(id);
+  }
+
+  /**
+   * 記録した既存の Epic・Feature・Story の変更を、指定した順で返す（UC-SR-011 基本フロー8・9）。
+   *
+   * @param ids 変更記録の ID
+   * @return 変更記録（指定した順）
+   * @throws EntityNotFoundException 存在しない変更記録がある場合
+   */
+  public List<ExistingStoryChange> findStoryChangesByIds(List<SnowflakeId> ids) {
+    return ids.stream()
+        .map(
+            id ->
+                existingStoryChangeRepository
+                    .findById(id)
+                    .orElseThrow(
+                        () ->
+                            new EntityNotFoundException(
+                                "Existing story change not found: " + id.value())))
+        .toList();
   }
 
   /** Reviewフィードバックの遅延読み込みのコレクション（関連・添付資料）を初期化する。 */
