@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import undecided.ModulithDemoApplication;
 import undecided.TestcontainersConfiguration;
+import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
 import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidateCreated;
 import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidateType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
@@ -281,9 +282,14 @@ class CreateBacklogCandidateMediumTest {
     List<Map<String, Object>> rows = candidateRows(feedbackId);
     assertThat(rows).hasSize(1);
     Map<String, Object> row = rows.get(0);
-    // 応答の ID は文字列で、保存した行の ID と一致する
-    assertThat(JsonPath.<String>read(json, "$.id"))
-        .isEqualTo(String.valueOf(((Number) row.get("id")).longValue()));
+    // 応答の ID は文字列で、保存した候補の ID と一致する。テストのスキーマ（ddl-auto）では @Id の SnowflakeId 列が
+    // 数値にならないため、JDBC の行ではなく JPA で応答の ID から保存した候補を取得して確かめる
+    BacklogCandidate saved =
+        entityManager.find(
+            BacklogCandidate.class,
+            SnowflakeId.of(Long.parseLong(JsonPath.<String>read(json, "$.id"))));
+    assertThat(saved).isNotNull();
+    assertThat(saved.getFeedbackId()).isEqualTo(feedbackId);
     assertThat(row.get("type")).isEqualTo("STORY");
     assertThat(row.get("title")).isEqualTo(TITLE);
     assertThat(row.get("description")).isEqualTo(DESCRIPTION);
