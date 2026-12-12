@@ -3,9 +3,12 @@ package undecided.agiloom.outcomeAdaptation.internal;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintBacklogQuery;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintGoalQuery;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
@@ -25,16 +28,19 @@ class SprintReviewQueryService {
   private final ReviewSprintGoalQuery reviewSprintGoalQuery;
   private final ReviewSprintBacklogQuery reviewSprintBacklogQuery;
   private final ReviewFeedbackRepository reviewFeedbackRepository;
+  private final ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository;
 
   SprintReviewQueryService(
       SprintReviewRepository sprintReviewRepository,
       ReviewSprintGoalQuery reviewSprintGoalQuery,
       ReviewSprintBacklogQuery reviewSprintBacklogQuery,
-      ReviewFeedbackRepository reviewFeedbackRepository) {
+      ReviewFeedbackRepository reviewFeedbackRepository,
+      ReviewFeedbackDispositionRepository reviewFeedbackDispositionRepository) {
     this.sprintReviewRepository = sprintReviewRepository;
     this.reviewSprintGoalQuery = reviewSprintGoalQuery;
     this.reviewSprintBacklogQuery = reviewSprintBacklogQuery;
     this.reviewFeedbackRepository = reviewFeedbackRepository;
+    this.reviewFeedbackDispositionRepository = reviewFeedbackDispositionRepository;
   }
 
   public Optional<SprintReview> findById(SnowflakeId id) {
@@ -118,6 +124,49 @@ class SprintReviewQueryService {
                     .stream()
                     .map(SprintReviewQueryService::loadFeedbackCollections)
                     .toList());
+  }
+
+  /**
+   * 対象 Sprint の Sprint Review の未評価（対応方針が未決定）のフィードバックを、記録日時の順で返す（UC-SR-009 基本フロー2）。
+   * 追加情報を確認（NEED_INFO）の保留状態も、対応方針が決定済みのため含めない。関連と添付資料の遅延読み込みのコレクションを
+   * このトランザクションの中で読み込んでから返す。
+   *
+   * <p>フィードバックの ID（{@code @Id}）と対応方針のフィードバック ID を SQL で突き合わせず、決定済みのフィードバック ID を
+   * 取得して除外する。{@code @Id} の SnowflakeId には変換器が適用されず、Hibernate が生成するスキーマ（テストの create-drop）では
+   * 両者の列の型が一致しないためである。
+   *
+   * @param sprintId Sprint の ID
+   * @return 未評価のフィードバック。Sprint Review が開始されていない場合は空
+   */
+  public Optional<List<ReviewFeedback>> findUndecidedFeedbacksBySprintId(SnowflakeId sprintId) {
+    return sprintReviewRepository
+        .findBySprintId(sprintId)
+        .map(
+            review -> {
+              List<ReviewFeedback> feedbacks =
+                  reviewFeedbackRepository.findBySprintReviewIdOrderByRecordedAtAscIdAsc(
+                      review.getId());
+              Set<SnowflakeId> decided =
+                  reviewFeedbackDispositionRepository
+                      .findByFeedbackIdIn(feedbacks.stream().map(ReviewFeedback::getId).toList())
+                      .stream()
+                      .map(ReviewFeedbackDisposition::getFeedbackId)
+                      .collect(Collectors.toSet());
+              return feedbacks.stream()
+                  .filter(feedback -> !decided.contains(feedback.getId()))
+                  .map(SprintReviewQueryService::loadFeedbackCollections)
+                  .toList();
+            });
+  }
+
+  /**
+   * 決定したフィードバック対応方針を返す（UC-SR-009 基本フロー9・10）。
+   *
+   * @param id 対応方針の ID
+   * @return 対応方針。存在しない場合は空
+   */
+  public Optional<ReviewFeedbackDisposition> findDispositionById(SnowflakeId id) {
+    return reviewFeedbackDispositionRepository.findById(id);
   }
 
   /** Reviewフィードバックの遅延読み込みのコレクション（関連・添付資料）を初期化する。 */

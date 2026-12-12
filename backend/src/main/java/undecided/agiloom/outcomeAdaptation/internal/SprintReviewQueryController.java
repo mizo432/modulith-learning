@@ -11,7 +11,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 /**
  * Sprint Review の参照系API（UC-SR-001 代替フロー2a 現在の状態を表示する、UC-SR-005 Sprint成果を確認する、UC-SR-008
- * 未分類のフィードバック一覧）。
+ * 未分類のフィードバック一覧、UC-SR-009 未評価のフィードバック一覧）。
  */
 @RestController
 class SprintReviewQueryController {
@@ -51,6 +51,21 @@ class SprintReviewQueryController {
     SnowflakeId id = RequestIds.of(sprintId);
     return ResponseEntity.ok(
         requireSprintReview(sprintReviewQueryService.findUnclassifiedFeedbacksBySprintId(id), id)
+            .stream()
+            .map(ReviewFeedbackResponse::from)
+            .toList());
+  }
+
+  /**
+   * 対象 Sprint の Sprint Review の未評価（対応方針が未決定）のフィードバックを、記録日時の順に返す（UC-SR-009 基本フロー2・3）。
+   * 未開始なら 404。
+   */
+  @GetMapping("/api/v1/sprints/{sprintId}/sprint-review/feedbacks/undecided")
+  public ResponseEntity<List<ReviewFeedbackResponse>> getUndecidedFeedbacks(
+      @PathVariable String sprintId) {
+    SnowflakeId id = RequestIds.of(sprintId);
+    return ResponseEntity.ok(
+        requireSprintReview(sprintReviewQueryService.findUndecidedFeedbacksBySprintId(id), id)
             .stream()
             .map(ReviewFeedbackResponse::from)
             .toList());

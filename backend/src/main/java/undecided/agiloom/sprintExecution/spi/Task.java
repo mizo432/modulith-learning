@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -81,6 +82,15 @@ public class Task {
   @Column(name = "completed_at")
   protected @Nullable LocalDateTime completedAt;
 
+  /**
+   * 関連する User Story の ID（任意、UC-SP-023）。User Story は他モジュールの概念のため ID だけで参照する。
+   *
+   * <p>DB の NULL は {@link SnowflakeId.SnowflakeIdConverter} により {@link SnowflakeId#EMPTY} に復元されるため、値は
+   * {@link #getBacklogItemId()} で読む。
+   */
+  @Column(name = "backlog_item_id")
+  protected @Nullable SnowflakeId backlogItemId;
+
   /** 楽観ロック用のバージョン。新規作成時は null（保存時に 0 が設定される）。 */
   @Version
   @Column(nullable = false)
@@ -152,6 +162,43 @@ public class Task {
     this.updatedAt = now;
   }
 
+  /**
+   * 関連する User Story の ID を返す。関連がない場合は null（DB から復元した未設定値 {@link SnowflakeId#EMPTY} も null とする）。
+   */
+  public @Nullable SnowflakeId getBacklogItemId() {
+    return backlogItemId == null || backlogItemId.isEmpty() ? null : backlogItemId;
+  }
+
+  /**
+   * User Story と関連付ける（UC-SP-023）。別の User Story に関連済みの場合は置き換える。
+   *
+   * @param backlogItemId 関連付ける User Story の ID
+   * @param now 更新日時
+   * @throws IllegalStateException 同じ User Story に関連済みの場合
+   */
+  public void linkUserStory(@NonNull SnowflakeId backlogItemId, @NonNull LocalDateTime now) {
+    if (Objects.equals(backlogItemId, getBacklogItemId())) {
+      throw new IllegalStateException(
+          "Task is already linked to the user story: " + backlogItemId.value());
+    }
+    this.backlogItemId = backlogItemId;
+    this.updatedAt = now;
+  }
+
+  /**
+   * User Story との関連を解除する（UC-SP-023）。
+   *
+   * @param now 更新日時
+   * @throws IllegalStateException User Story と関連していない場合
+   */
+  public void unlinkUserStory(@NonNull LocalDateTime now) {
+    if (getBacklogItemId() == null) {
+      throw new IllegalStateException("Task is not linked to any user story");
+    }
+    this.backlogItemId = null;
+    this.updatedAt = now;
+  }
+
   /** 種類が Urgent タスクかを返す。 */
   public boolean isUrgent() {
     return taskType == TaskType.URGENT;
@@ -166,6 +213,18 @@ public class Task {
    * @return 未削除で、指定したスプリントに所属し、種類が URGENT の場合 true
    */
   public boolean isActiveUrgentOf(@NonNull SnowflakeId sprintId) {
-    return deletedAt == null && this.sprintId.equals(sprintId) && isUrgent();
+    return isActiveOf(sprintId) && isUrgent();
+  }
+
+  /**
+   * 指定したスプリントに所属する、論理削除されていないタスクかを返す（種類は問わない）。
+   *
+   * <p>User Story との関連の設定・解除（UC-SP-023）は、これを満たさないタスクを「存在しない」として扱う。
+   *
+   * @param sprintId 対象スプリントのID
+   * @return 未削除で、指定したスプリントに所属する場合 true
+   */
+  public boolean isActiveOf(@NonNull SnowflakeId sprintId) {
+    return deletedAt == null && this.sprintId.equals(sprintId);
   }
 }

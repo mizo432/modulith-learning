@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import undecided.agiloom.sprintExecution.internal.query.CiCdPipelineException;
 
-/** Sprint Board API（ボード更新・インクリメント完成確認・スプリント進捗・スプリントバックログ参照・ビルド・デプロイ状況確認・Urgentタスク登録・Urgentタスク更新・Urgentタスク参照・Sprint Scope Change記録）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+/** Sprint Board API（ボード更新・インクリメント完成確認・スプリント進捗・スプリントバックログ参照・ビルド・デプロイ状況確認・Urgentタスク登録・Urgentタスク更新・Urgentタスク参照・タスクとUser Storyの関連の設定・解除・Sprint Scope Change記録）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
 @RestControllerAdvice(
     assignableTypes = {
       SprintBoardCommandController.class,
@@ -24,6 +24,7 @@ import undecided.agiloom.sprintExecution.internal.query.CiCdPipelineException;
       BuildDeployStatusQueryController.class,
       UrgentTaskCommandController.class,
       UrgentTaskQueryController.class,
+      TaskUserStoryLinkCommandController.class,
       SprintScopeChangeCommandController.class
     })
 public class SprintBoardExceptionHandler {
