@@ -54,6 +54,16 @@ oauth2:
     secret: ${OAUTH2_CLIENT_SECRET:}
     redirect-uris: ${OAUTH2_CLIENT_REDIRECT_URIS:https://localhost:3000/callback,https://localhost:3000/login/oauth2/code}
     post-logout-redirect-uris: ${OAUTH2_CLIENT_POST_LOGOUT_REDIRECT_URIS:https://localhost:3000/}
+  # Issue #1252: backend からのサービス間呼び出し用の内部クライアント（client credentials、スコープ auth.internal）
+  # シークレットが未設定なら内部クライアントは登録されない
+  internal-client:
+    id: ${OAUTH2_INTERNAL_CLIENT_ID:backend}
+    secret: ${OAUTH2_INTERNAL_CLIENT_SECRET:}
+
+# Issue #1252: 管理者（admin）の初期パスワード。未設定なら admin ユーザーは作成されない
+auth:
+  admin:
+    initial-password: ${AUTH_ADMIN_INITIAL_PASSWORD:}
 
 logging:
   level:

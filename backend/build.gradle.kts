@@ -151,6 +151,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-cache")
     implementation("com.github.ben-manes.caffeine:caffeine")
     implementation("org.springframework.security:spring-security-crypto")
+    // Issue #1252: authorization サービスの内部向けAPIを client credentials トークン付きで呼ぶ（Boot の自動設定は使わない）
+    implementation("org.springframework.security:spring-security-oauth2-client")
     implementation("org.jasypt:jasypt:1.9.3")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-mail")
