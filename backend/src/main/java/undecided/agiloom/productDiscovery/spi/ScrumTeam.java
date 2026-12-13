@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -217,5 +218,35 @@ public class ScrumTeam {
     }
     this.stakeholderEmployeeIds = new ArrayList<>(stakeholderEmployeeIds);
     this.updatedAt = now;
+  }
+
+  /**
+   * 従業員がこのチームの PO であるかを返します。
+   *
+   * @param employeeId 従業員の ID
+   * @return PO であれば true。PO が未設定の場合は false
+   */
+  public boolean isProductOwner(SnowflakeId employeeId) {
+    return Objects.equals(poEmployeeId, employeeId);
+  }
+
+  /**
+   * 従業員がこのチームの SM であるかを返します。
+   *
+   * @param employeeId 従業員の ID
+   * @return SM であれば true。SM が未設定の場合は false
+   */
+  public boolean isScrumMaster(SnowflakeId employeeId) {
+    return Objects.equals(smEmployeeId, employeeId);
+  }
+
+  /**
+   * 従業員がメンバーリストに含まれるかを返します。メンバーリストだけで判定し、PO・SM の設定は見ません。
+   *
+   * @param employeeId 従業員の ID
+   * @return メンバーリストに含まれていれば true
+   */
+  public boolean hasMember(SnowflakeId employeeId) {
+    return memberEmployeeIds.contains(employeeId);
   }
 }

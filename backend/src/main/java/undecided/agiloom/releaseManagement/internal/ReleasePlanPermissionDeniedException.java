@@ -1,0 +1,15 @@
+package undecided.agiloom.releaseManagement.internal;
+
+/**
+ * リリース計画を操作する権限がない場合にスローされる例外。プレゼンテーション層で HTTP 403 に変換する。
+ *
+ * <ul>
+ *   <li>計画（UC-AD-001 関連アクター ACT-02・ACT-04）: 対象プロダクトのいずれかのチームの PO または開発者のみ
+ * </ul>
+ */
+class ReleasePlanPermissionDeniedException extends RuntimeException {
+
+  ReleasePlanPermissionDeniedException(String message) {
+    super(message);
+  }
+}
