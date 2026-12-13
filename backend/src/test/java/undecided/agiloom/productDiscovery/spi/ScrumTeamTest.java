@@ -402,4 +402,81 @@ class ScrumTeamTest {
           .containsExactly(SnowflakeId.of(1001L), SnowflakeId.of(1002L), SnowflakeId.of(1003L));
     }
   }
+
+  /**
+   * 役割の判定（Tidy First T1。ScrumTeamRoleCheckImpl と ReleasePlanningRoleCheckImpl が同じ判定を使う）。
+   *
+   * <p>PO（従業員ID 100）・SM（従業員ID 200）は createScrumTeam で設定し、メンバーリストは各テストで指定する。
+   */
+  @Nested
+  @DisplayName("役割判定のテスト")
+  class RoleTest {
+
+    private static final SnowflakeId PO_ID = SnowflakeId.of(100L);
+    private static final SnowflakeId SM_ID = SnowflakeId.of(200L);
+    private static final SnowflakeId MEMBER_ID = SnowflakeId.of(300L);
+    private static final SnowflakeId OUTSIDER_ID = SnowflakeId.of(999L);
+
+    private ScrumTeam teamWithMembers(List<SnowflakeId> memberIds) {
+      ScrumTeam scrumTeam = createScrumTeam();
+      scrumTeam.setMemberEmployeeIds(memberIds, LocalDateTime.now());
+      return scrumTeam;
+    }
+
+    @Test
+    @DisplayName("isProductOwnerはPOの従業員IDだけでtrueを返す")
+    void isProductOwnerShouldMatchOnlyProductOwner() {
+      ScrumTeam scrumTeam = teamWithMembers(List.of(PO_ID, SM_ID, MEMBER_ID));
+
+      assertThat(scrumTeam.isProductOwner(PO_ID)).isTrue();
+      assertThat(scrumTeam.isProductOwner(SM_ID)).isFalse();
+      assertThat(scrumTeam.isProductOwner(MEMBER_ID)).isFalse();
+    }
+
+    @Test
+    @DisplayName("POが未設定のとき、isProductOwnerは元のPOの従業員IDでもfalseを返す")
+    void isProductOwnerShouldBeFalseWhenUnassigned() {
+      ScrumTeam scrumTeam = teamWithMembers(List.of(PO_ID));
+      scrumTeam.unassignPo(LocalDateTime.now());
+
+      assertThat(scrumTeam.isProductOwner(PO_ID)).isFalse();
+    }
+
+    @Test
+    @DisplayName("isScrumMasterはSMの従業員IDだけでtrueを返す")
+    void isScrumMasterShouldMatchOnlyScrumMaster() {
+      ScrumTeam scrumTeam = teamWithMembers(List.of(PO_ID, SM_ID, MEMBER_ID));
+
+      assertThat(scrumTeam.isScrumMaster(SM_ID)).isTrue();
+      assertThat(scrumTeam.isScrumMaster(PO_ID)).isFalse();
+      assertThat(scrumTeam.isScrumMaster(MEMBER_ID)).isFalse();
+    }
+
+    @Test
+    @DisplayName("SMが未設定のとき、isScrumMasterは元のSMの従業員IDでもfalseを返す")
+    void isScrumMasterShouldBeFalseWhenUnassigned() {
+      ScrumTeam scrumTeam = teamWithMembers(List.of(SM_ID));
+      scrumTeam.unassignSm(LocalDateTime.now());
+
+      assertThat(scrumTeam.isScrumMaster(SM_ID)).isFalse();
+    }
+
+    @Test
+    @DisplayName("hasMemberはメンバーリストに含まれる従業員だけでtrueを返す")
+    void hasMemberShouldMatchMemberList() {
+      ScrumTeam scrumTeam = teamWithMembers(List.of(MEMBER_ID));
+
+      assertThat(scrumTeam.hasMember(MEMBER_ID)).isTrue();
+      assertThat(scrumTeam.hasMember(OUTSIDER_ID)).isFalse();
+    }
+
+    @Test
+    @DisplayName("hasMemberはメンバーリストだけで判定し、リストにないPO・SMはfalseを返す（PO・SMの判定は別メソッド）")
+    void hasMemberShouldNotIncludeProductOwnerOrScrumMasterOutsideList() {
+      ScrumTeam scrumTeam = teamWithMembers(List.of(MEMBER_ID));
+
+      assertThat(scrumTeam.hasMember(PO_ID)).isFalse();
+      assertThat(scrumTeam.hasMember(SM_ID)).isFalse();
+    }
+  }
 }
