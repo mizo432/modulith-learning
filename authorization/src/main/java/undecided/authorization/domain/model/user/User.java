@@ -65,8 +65,10 @@ public class User {
   @Column(nullable = false, unique = true)
   private String username;
 
+  // Issue #1253: User を応答に直接返す経路（作成・更新など）でもパスワードハッシュを出さない
   @Column(nullable = false)
   @lombok.ToString.Exclude
+  @JsonIgnore
   private String password;
 
   @Column(nullable = false, unique = true)

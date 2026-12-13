@@ -30,25 +30,28 @@ public class UserController {
   private final UserService userService;
 
   /**
-   * すべてのユーザーを取得します。
+   * すべてのユーザーを取得します。 管理者権限を持つユーザーのみがこの操作を実行できます。
    *
-   * @return ユーザーのリスト
+   * @return ユーザーのリスト（パスワードを含まない）
    */
   @GetMapping
-  public ResponseEntity<List<User>> getAllUsers() {
-    return ResponseEntity.ok(userService.findAllUsers());
+  @PreAuthorize("hasRole('ADMIN')")
+  public ResponseEntity<List<UserResponse>> getAllUsers() {
+    return ResponseEntity.ok(userService.findAllUsers().stream().map(UserResponse::from).toList());
   }
 
   /**
-   * IDでユーザーを検索します。
+   * IDでユーザーを検索します。 管理者権限を持つユーザーのみがこの操作を実行できます。
    *
    * @param id ユーザーID
-   * @return ユーザー
+   * @return ユーザー（パスワードを含まない）
    */
   @GetMapping("/{id}")
-  public ResponseEntity<User> getUserById(@PathVariable Long id) {
+  @PreAuthorize("hasRole('ADMIN')")
+  public ResponseEntity<UserResponse> getUserById(@PathVariable Long id) {
     return userService
         .findUserById(id)
+        .map(UserResponse::from)
         .map(ResponseEntity::ok)
         .orElse(ResponseEntity.notFound().build());
   }

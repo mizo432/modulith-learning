@@ -6,6 +6,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import undecided.authorization.domain.model.role.Role;
 import undecided.authorization.domain.model.user.User;
 import undecided.authorization.domain.model.user.UserRepository;
 
@@ -36,7 +37,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         .username(user.getUsername())
         .password(user.getPassword())
         .disabled(!user.isEnabled())
-        .roles(user.getRoles().stream().map(role -> role.getName()).toArray(String[]::new))
+        // ロール名は "ROLE_ADMIN" のように接頭辞付きで保存されているため、roles() ではなく authorities() にそのまま渡す
+        .authorities(user.getRoles().stream().map(Role::getName).toArray(String[]::new))
         .build();
   }
 }

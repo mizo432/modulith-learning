@@ -2,10 +2,14 @@ package undecided.authorization.domain.model.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Locale;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import undecided.authorization.support.JsonTestSupport;
 
 /** {@code UserTest} は、Userエンティティの単体テストクラスです。 */
 @Tag("small")
@@ -245,6 +249,66 @@ class UserTest {
       // Assert
       assertThat(result).as("toStringがnullでないこと").isNotNull();
       assertThat(result).as("空文字のemailがそのまま出力されること").contains("email=''");
+    }
+  }
+
+  /**
+   * Issue #1253: User エンティティを JSON にしても、パスワード（ハッシュ）が出ないこと（DTO 化に加えた二重の防御）。
+   *
+   * <p>作成・更新・ロール付与・プロフィール更新の応答は User をそのまま返すため、エンティティ側でも秘匿する。
+   */
+  @Nested
+  @DisplayName("JSONシリアライズのテスト（Issue #1253）")
+  class JsonSerializationTest {
+
+    private static final String PASSWORD_HASH =
+        "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
+
+    private User userWithPasswordHash() {
+      return User.builder()
+          .username("json_user")
+          .password(PASSWORD_HASH)
+          .email("json_user@example.com")
+          .enabled(true)
+          .employeeId(12345678901234567L)
+          .build();
+    }
+
+    @Test
+    @DisplayName("JSONにパスワードの項目が含まれないこと")
+    void shouldNotSerializePasswordProperty() {
+      // Given
+      User user = userWithPasswordHash();
+
+      // When
+      JsonNode json = jsonMapper.readTree(jsonMapper.writeValueAsString(user));
+
+      // Then
+      assertThat(JsonTestSupport.allPropertyNames(json))
+          .as("password を名前に含むプロパティが出ないこと（大小文字を問わない）")
+          .noneMatch(name -> name.toLowerCase(Locale.ROOT).contains("password"));
+      assertThat(JsonTestSupport.allScalarValues(json))
+          .as("パスワードハッシュがどの値にも含まれないこと")
+          .noneMatch(value -> value.contains(PASSWORD_HASH));
+      assertThat(json.path("username").asString())
+          .as("パスワード以外の項目は従来どおり出ること")
+          .isEqualTo("json_user");
+    }
+
+    @Test
+    @DisplayName("employeeIdは従来どおり文字列で出ること")
+    void shouldKeepEmployeeIdAsString() {
+      // Given
+      User user = userWithPasswordHash();
+
+      // When
+      JsonNode json = jsonMapper.readTree(jsonMapper.writeValueAsString(user));
+
+      // Then
+      assertThat(json.path("employeeId").isString()).as("employeeId が文字列であること").isTrue();
+      assertThat(json.path("employeeId").asString()).isEqualTo("12345678901234567");
     }
   }
 }
