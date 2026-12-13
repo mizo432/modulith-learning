@@ -1,0 +1,80 @@
+package undecided.agiloom.releaseManagement.internal;
+
+import jakarta.persistence.EntityNotFoundException;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/** リリース計画APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+@RestControllerAdvice(
+    assignableTypes = {ReleasePlanCommandController.class, ReleasePlanQueryController.class})
+class ReleasePlanExceptionHandler {
+
+  /** 必須項目の未入力・空白（UC-AD-001 代替フロー3a・制約1）と最大文字数の超過は 400 とし、detail に項目名を含める。 */
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
+    String detail =
+        ex.getBindingResult().getFieldErrors().stream()
+            .map(error -> error.getField() + ": " + error.getDefaultMessage())
+            .collect(Collectors.joining(", "));
+    return problem(HttpStatus.BAD_REQUEST, "Bad Request", detail);
+  }
+
+  /** 本文を読めない入力（JSON の構文誤り、日付として読めない計画日付）は 400 とする。パーサーのメッセージは応答に含めない。 */
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  ResponseEntity<ProblemDetail> handleNotReadable(HttpMessageNotReadableException ex) {
+    return problem(HttpStatus.BAD_REQUEST, "Bad Request", "Malformed request body");
+  }
+
+  /** 数値でない ID（NumberFormatException を含む）と、ドメインが拒否した入力（空白・最大文字数の超過）は 400 とする。 */
+  @ExceptionHandler(IllegalArgumentException.class)
+  ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
+    return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
+  }
+
+  @ExceptionHandler(EntityNotFoundException.class)
+  ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
+    return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
+  }
+
+  /** 対象プロダクトの PO・開発者でない従業員による計画は 403 とする（UC-AD-001 関連アクター ACT-02・ACT-04）。 */
+  @ExceptionHandler(ReleasePlanPermissionDeniedException.class)
+  ResponseEntity<ProblemDetail> handlePermissionDenied(ReleasePlanPermissionDeniedException ex) {
+    return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
+  }
+
+  /** 同じプロダクトにリリース名と対象バージョンが同じ計画がある場合は 409 とする（INF-AD-01 の同一性・単一性）。 */
+  @ExceptionHandler(IllegalStateException.class)
+  ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
+    return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+  }
+
+  /**
+   * 同時の計画で一意制約（uk_releases_product_name_version）に違反した場合も重複として 409 とする。DB のメッセージは応答に
+   * 含めない。
+   */
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  ResponseEntity<ProblemDetail> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+    return problem(
+        HttpStatus.CONFLICT,
+        "Conflict",
+        "Release plan already exists for the same name and target version");
+  }
+
+  private static ResponseEntity<ProblemDetail> problem(
+      HttpStatus status, String title, @Nullable String detail) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setTitle(title);
+    return ResponseEntity.status(status)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
+}
