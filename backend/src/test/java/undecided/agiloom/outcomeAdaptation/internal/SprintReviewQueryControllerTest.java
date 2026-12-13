@@ -5,6 +5,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.jayway.jsonpath.JsonPath;
+import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -18,13 +19,22 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
+import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidateType;
+import undecided.agiloom.outcomeAdaptation.spi.DemoOutcome;
+import undecided.agiloom.outcomeAdaptation.spi.ExistingStoryChange;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewAction;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgenda;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAgendaType;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewDecision;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
+import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDispositionType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItem;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackRelatedItemType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewParticipant;
@@ -34,11 +44,12 @@ import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintGoal;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewDemoTarget;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewIncompleteItem;
+import undecided.agiloom.outcomeAdaptation.spi.SprintReviewStatus;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewQueryControllerのテスト（UC-SR-001 代替フロー2a 現在の状態を表示する）")
+@DisplayName("SprintReviewQueryControllerのテスト（UC-SR-001 代替フロー2a 現在の状態を表示する、UC-SR-014 Sprint Review結果を確認する）")
 class SprintReviewQueryControllerTest {
 
   private static final SnowflakeId SPRINT_ID = SnowflakeId.of(1001L);
@@ -561,6 +572,302 @@ class SprintReviewQueryControllerTest {
   @DisplayName("未評価のフィードバック一覧でSprint IDが数値でないとき、400のProblem Detailsを返し、サービスを呼ばない")
   void undecidedFeedbacksShouldReturnBadRequestWhenSprintIdNotNumeric() throws Exception {
     assertProblem(getUndecidedFeedbacks("abc"), 400);
+    verifyNoInteractions(sprintReviewQueryService);
+  }
+
+  // ---- UC-SR-014 Sprint Review結果を確認する ----
+
+  private static final SnowflakeId OTHER_SPRINT_ID = SnowflakeId.of(1002L);
+  private static final LocalDateTime DEMONSTRATED_AT = LocalDateTime.of(2026, 12, 12, 10, 0);
+  private static final LocalDateTime ENDED_AT = LocalDateTime.of(2026, 12, 12, 17, 0);
+
+  private MvcResult getResult(String sprintId) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.get("/api/v1/sprints/" + sprintId + "/sprint-review/result"))
+        .andReturn();
+  }
+
+  private MvcResult getResults(String... sprintIds) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.get("/api/v1/sprint-reviews/results").param("sprintIds", sprintIds))
+        .andReturn();
+  }
+
+  /**
+   * 準備（デモ対象・未完了項目とその理由）・参加者の登録・デモの記録を経て、終了（UC-SR-013）で完了した Sprint Review。
+   */
+  private static SprintReview completedReview() {
+    SprintReview review =
+        preparedReview(
+            List.of(
+                SprintReviewDemoTarget.create(
+                    SnowflakeId.of(9001L), "検索機能", "全文検索のデモ", DONE_DEMO_ITEM_ID)),
+            List.of(
+                SprintReviewIncompleteItem.create(
+                    SnowflakeId.of(9002L), INCOMPLETE_ITEM_ID, "外部APIの仕様確定待ち")));
+    LocalDateTime registeredAt = LocalDateTime.of(2026, 12, 11, 16, 0);
+    review.registerParticipants(
+        List.of(
+            ReviewParticipant.create(
+                SnowflakeId.of(9101L),
+                SnowflakeId.of(8003L),
+                "鈴木 開発者",
+                ReviewParticipantRole.DEVELOPER,
+                registeredAt)),
+        registeredAt);
+    // 現在の公開操作では開催中へ遷移できないため、状態だけを直接設定する
+    ReflectionTestUtils.setField(review, "status", SprintReviewStatus.IN_PROGRESS);
+    review.demonstrate(
+        SnowflakeId.of(9001L), null, DemoOutcome.SUCCEEDED, "関連度順で検索できた", null, DEMONSTRATED_AT);
+    review.end(ENDED_AT);
+    return review;
+  }
+
+  private static ReviewFeedbackDisposition dispositionOf(SnowflakeId feedbackId) {
+    return ReviewFeedbackDisposition.decide(
+        SnowflakeId.of(9601L),
+        feedbackId,
+        ReviewFeedbackDispositionType.ADD_BACKLOG,
+        "複数の顧客が同じ要望を挙げたため",
+        null,
+        null,
+        SnowflakeId.of(8001L),
+        LocalDateTime.of(2026, 12, 12, 14, 0));
+  }
+
+  /**
+   * 完了した Sprint Review の結果。フィードバックは 2 件で、1 件目（9501）だけ対応方針が決定済み。
+   */
+  private static SprintReviewResult completedResult() {
+    SprintReview review = completedReview();
+    ReviewFeedback first = unclassifiedFeedback(9501L, "要望A");
+    ReviewFeedback second = unclassifiedFeedback(9502L, "要望B");
+    LocalDateTime recordedAt = LocalDateTime.of(2026, 12, 12, 11, 0);
+    return new SprintReviewResult(
+        new SprintOutcome(
+            review,
+            new ReviewSprintGoal(SnowflakeId.of(4001L), "検索機能をリリースできる状態にする"),
+            List.of(
+                new ReviewSprintBacklogItem(DONE_DEMO_ITEM_ID, true),
+                new ReviewSprintBacklogItem(INCOMPLETE_ITEM_ID, false))),
+        List.of(first, second),
+        Map.of(first.getId(), dispositionOf(first.getId())),
+        List.of(
+            BacklogCandidate.create(
+                SnowflakeId.of(9701L),
+                first.getId(),
+                BacklogCandidateType.STORY,
+                "関連度順の検索",
+                null,
+                1,
+                LocalDateTime.of(2026, 12, 12, 15, 0))),
+        List.of(
+            ReviewDecision.record(
+                SnowflakeId.of(9901L),
+                review.getId(),
+                "検索結果の並び順は関連度順を既定にする",
+                "ステークホルダー3名が同じ要望を挙げたため",
+                null,
+                List.of(
+                    ReviewAction.create(
+                        SnowflakeId.of(9911L),
+                        review.getId(),
+                        "関連度の算出方法を確認する",
+                        "鈴木 開発者",
+                        LocalDate.of(2026, 12, 20),
+                        recordedAt)),
+                SnowflakeId.of(8001L),
+                recordedAt)),
+        List.of(
+            ExistingStoryChange.record(
+                SnowflakeId.of(9801L),
+                second.getId(),
+                new ReviewFeedbackRelatedItem(
+                    ReviewFeedbackRelatedItemType.STORY, SnowflakeId.of(3001L)),
+                "受入条件に並び順を追加する",
+                SnowflakeId.of(8001L),
+                LocalDateTime.of(2026, 12, 12, 16, 0))));
+  }
+
+  /** 記録のない、完了した Sprint Review の結果。 */
+  private static SprintReviewResult emptyCompletedResult(SnowflakeId reviewId, SnowflakeId sprintId) {
+    SprintReview review =
+        SprintReview.start(
+            reviewId, sprintId, LocalDate.of(2026, 12, 10), LocalDateTime.of(2026, 12, 10, 9, 30));
+    ReflectionTestUtils.setField(review, "status", SprintReviewStatus.COMPLETED);
+    return new SprintReviewResult(
+        new SprintOutcome(review, null, List.of()),
+        List.of(),
+        Map.of(),
+        List.of(),
+        List.of(),
+        List.of());
+  }
+
+  @Test
+  @DisplayName("完了したとき、200で完了したSprint Review（IDは文字列）・参加者・デモ対象とデモの成果を返す（基本フロー6・7）")
+  void resultShouldReturnReviewWithParticipantsAndDemo() throws Exception {
+    when(sprintReviewQueryService.findResultBySprintId(SPRINT_ID))
+        .thenReturn(Optional.of(completedResult()));
+
+    MvcResult result = getResult("1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<String>read(json, "$.sprintReview.id")).isEqualTo("7001");
+    assertThat(JsonPath.<String>read(json, "$.sprintReview.sprintId")).isEqualTo("1001");
+    assertThat(JsonPath.<String>read(json, "$.sprintReview.status")).isEqualTo("COMPLETED");
+    assertThat(JsonPath.<List<String>>read(json, "$.sprintReview.participants[*].name"))
+        .containsExactly("鈴木 開発者");
+    assertThat(JsonPath.<String>read(json, "$.sprintReview.participants[0].role"))
+        .isEqualTo("DEVELOPER");
+    assertThat(JsonPath.<String>read(json, "$.sprintReview.demoTargets[0].incrementName"))
+        .isEqualTo("検索機能");
+    assertThat(JsonPath.<String>read(json, "$.sprintReview.demoTargets[0].outcome"))
+        .isEqualTo("SUCCEEDED");
+    assertThat(JsonPath.<String>read(json, "$.sprintReview.demoTargets[0].result"))
+        .isEqualTo("関連度順で検索できた");
+    assertThat(JsonPath.<Object>read(json, "$.sprintReview.demoTargets[0].demonstratedAt"))
+        .isNotNull();
+  }
+
+  @Test
+  @DisplayName("完了したとき、Sprint Goal・達成状況（計画と実績）・完了Story・未完了Storyとその理由を返す（基本フロー3〜5）")
+  void resultShouldReturnOutcome() throws Exception {
+    when(sprintReviewQueryService.findResultBySprintId(SPRINT_ID))
+        .thenReturn(Optional.of(completedResult()));
+
+    String json = getResult("1001").getResponse().getContentAsString();
+
+    assertThat(JsonPath.<String>read(json, "$.outcome.sprintGoal"))
+        .isEqualTo("検索機能をリリースできる状態にする");
+    assertThat(JsonPath.<Integer>read(json, "$.outcome.achievement.plannedCount")).isEqualTo(2);
+    assertThat(JsonPath.<Integer>read(json, "$.outcome.achievement.completedCount")).isEqualTo(1);
+    assertThat(JsonPath.<Integer>read(json, "$.outcome.achievement.incompleteCount")).isEqualTo(1);
+    assertThat(
+            JsonPath.<List<String>>read(json, "$.outcome.completedStories[*].sprintBacklogItemId"))
+        .containsExactly("3001");
+    assertThat(
+            JsonPath.<List<String>>read(json, "$.outcome.incompleteStories[*].sprintBacklogItemId"))
+        .containsExactly("3002");
+    assertThat(JsonPath.<String>read(json, "$.outcome.incompleteStories[0].reason"))
+        .isEqualTo("外部APIの仕様確定待ち");
+  }
+
+  @Test
+  @DisplayName("完了したとき、フィードバックをサービスが返した順で返し、各フィードバックにその対応方針を付ける。未決定のフィードバックの対応方針はnull（基本フロー8・9）")
+  void resultShouldReturnFeedbacksWithTheirDispositions() throws Exception {
+    when(sprintReviewQueryService.findResultBySprintId(SPRINT_ID))
+        .thenReturn(Optional.of(completedResult()));
+
+    String json = getResult("1001").getResponse().getContentAsString();
+
+    assertThat(JsonPath.<List<String>>read(json, "$.feedbacks[*].feedback.id"))
+        .containsExactly("9501", "9502");
+    assertThat(JsonPath.<List<String>>read(json, "$.feedbacks[*].feedback.content"))
+        .containsExactly("要望A", "要望B");
+    assertThat(JsonPath.<String>read(json, "$.feedbacks[0].disposition.feedbackId"))
+        .isEqualTo("9501");
+    assertThat(JsonPath.<String>read(json, "$.feedbacks[0].disposition.disposition"))
+        .isEqualTo("ADD_BACKLOG");
+    assertThat(JsonPath.<Object>read(json, "$.feedbacks[1].disposition")).isNull();
+  }
+
+  @Test
+  @DisplayName("完了したとき、作成されたバックログ候補・決定事項と継続確認事項・既存Storyの変更記録を返す（基本フロー10〜12）")
+  void resultShouldReturnCandidatesDecisionsAndStoryChanges() throws Exception {
+    when(sprintReviewQueryService.findResultBySprintId(SPRINT_ID))
+        .thenReturn(Optional.of(completedResult()));
+
+    String json = getResult("1001").getResponse().getContentAsString();
+
+    assertThat(JsonPath.<List<String>>read(json, "$.backlogCandidates[*].id"))
+        .containsExactly("9701");
+    assertThat(JsonPath.<String>read(json, "$.backlogCandidates[0].feedbackId")).isEqualTo("9501");
+    assertThat(JsonPath.<List<String>>read(json, "$.decisions[*].id")).containsExactly("9901");
+    assertThat(JsonPath.<List<String>>read(json, "$.decisions[0].actions[*].id"))
+        .containsExactly("9911");
+    assertThat(JsonPath.<List<String>>read(json, "$.decisions[0].actions[*].content"))
+        .containsExactly("関連度の算出方法を確認する");
+    assertThat(JsonPath.<List<String>>read(json, "$.storyChanges[*].id")).containsExactly("9801");
+    assertThat(JsonPath.<String>read(json, "$.storyChanges[0].changeContent"))
+        .isEqualTo("受入条件に並び順を追加する");
+  }
+
+  @Test
+  @DisplayName("結果確認でSprint Reviewが存在しないとき、404のProblem Detailsを返す")
+  void resultShouldReturnNotFoundWhenNotStarted() throws Exception {
+    when(sprintReviewQueryService.findResultBySprintId(SPRINT_ID)).thenReturn(Optional.empty());
+
+    assertProblem(getResult("1001"), 404);
+  }
+
+  @Test
+  @DisplayName("結果確認でSprint Reviewが完了していないとき、409のProblem Detailsを返す（前置条件「Sprint Reviewが完了していること」）")
+  void resultShouldReturnConflictWhenNotCompleted() throws Exception {
+    when(sprintReviewQueryService.findResultBySprintId(SPRINT_ID))
+        .thenThrow(new IllegalStateException("Sprint Review is not completed"));
+
+    assertProblem(getResult("1001"), 409);
+  }
+
+  @Test
+  @DisplayName("結果確認でSprint IDが数値でないとき、400のProblem Detailsを返し、サービスを呼ばない")
+  void resultShouldReturnBadRequestWhenSprintIdNotNumeric() throws Exception {
+    assertProblem(getResult("abc"), 400);
+    verifyNoInteractions(sprintReviewQueryService);
+  }
+
+  // ---- UC-SR-014 代替フロー2a 複数のSprint Reviewの比較 ----
+
+  @Test
+  @DisplayName("複数のSprintを指定したとき、200で、指定した順の各Sprintの結果を単一の結果と同じ形の一覧で返す（代替フロー2a）")
+  void resultsShouldReturnResultsInGivenOrder() throws Exception {
+    when(sprintReviewQueryService.findResultsBySprintIds(List.of(OTHER_SPRINT_ID, SPRINT_ID)))
+        .thenReturn(
+            List.of(emptyCompletedResult(SnowflakeId.of(7002L), OTHER_SPRINT_ID), completedResult()));
+
+    MvcResult result = getResults("1002", "1001");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    String json = result.getResponse().getContentAsString();
+    assertThat(JsonPath.<List<String>>read(json, "$[*].sprintReview.sprintId"))
+        .containsExactly("1002", "1001");
+    assertThat(JsonPath.<List<String>>read(json, "$[*].outcome.sprintId"))
+        .containsExactly("1002", "1001");
+    assertThat(JsonPath.<List<Object>>read(json, "$[0].feedbacks")).isEmpty();
+    assertThat(JsonPath.<List<String>>read(json, "$[1].feedbacks[*].feedback.id"))
+        .containsExactly("9501", "9502");
+    assertThat(JsonPath.<String>read(json, "$[1].feedbacks[0].disposition.disposition"))
+        .isEqualTo("ADD_BACKLOG");
+    assertThat(JsonPath.<List<String>>read(json, "$[1].decisions[0].actions[*].id"))
+        .containsExactly("9911");
+  }
+
+  @Test
+  @DisplayName("複数の結果確認で、Sprint Reviewが存在しないSprintを含むとき、404のProblem Detailsを返す")
+  void resultsShouldReturnNotFoundWhenAnyReviewMissing() throws Exception {
+    when(sprintReviewQueryService.findResultsBySprintIds(List.of(SPRINT_ID, OTHER_SPRINT_ID)))
+        .thenThrow(new EntityNotFoundException("Sprint Review not found for sprint: 1002"));
+
+    assertProblem(getResults("1001", "1002"), 404);
+  }
+
+  @Test
+  @DisplayName("複数の結果確認で、完了していないSprint Reviewを含むとき、409のProblem Detailsを返す")
+  void resultsShouldReturnConflictWhenAnyReviewNotCompleted() throws Exception {
+    when(sprintReviewQueryService.findResultsBySprintIds(List.of(SPRINT_ID, OTHER_SPRINT_ID)))
+        .thenThrow(new IllegalStateException("Sprint Review is not completed"));
+
+    assertProblem(getResults("1001", "1002"), 409);
+  }
+
+  @Test
+  @DisplayName("複数の結果確認で、数値でないSprint IDを含むとき、400のProblem Detailsを返し、サービスを呼ばない")
+  void resultsShouldReturnBadRequestWhenAnySprintIdNotNumeric() throws Exception {
+    assertProblem(getResults("1001", "abc"), 400);
     verifyNoInteractions(sprintReviewQueryService);
   }
 }
