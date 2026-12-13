@@ -3,7 +3,7 @@ package undecided.agiloom.releaseManagement.spi;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * 従業員がリリースを計画できるかを判定するポート（UC-AD-001 関連アクター ACT-02 PO・ACT-04 開発チーム）。
+ * 従業員がリリースを計画・更新できるかを判定するポート（UC-AD-001・UC-AD-002 関連アクター ACT-02 PO・ACT-04 開発チーム）。
  *
  * <p>プロダクトとスクラムチームの正は productDiscovery モジュールにある。本モジュールから直接参照せず、
  * 依存を逆転させて実装は productDiscovery 側に置く。

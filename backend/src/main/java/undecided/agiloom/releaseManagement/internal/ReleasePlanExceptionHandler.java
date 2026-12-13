@@ -4,6 +4,7 @@ import jakarta.persistence.EntityNotFoundException;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -18,7 +19,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
     assignableTypes = {ReleasePlanCommandController.class, ReleasePlanQueryController.class})
 class ReleasePlanExceptionHandler {
 
-  /** 必須項目の未入力・空白（UC-AD-001 代替フロー3a・制約1）と最大文字数の超過は 400 とし、detail に項目名を含める。 */
+  /** 必須項目の未入力・空白（UC-AD-001 代替フロー3a・UC-AD-002 代替フロー4a・制約1）と最大文字数の超過は 400 とし、detail に項目名を含める。 */
   @ExceptionHandler(MethodArgumentNotValidException.class)
   ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
     String detail =
@@ -45,7 +46,7 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
   }
 
-  /** 対象プロダクトの PO・開発者でない従業員による計画は 403 とする（UC-AD-001 関連アクター ACT-02・ACT-04）。 */
+  /** 対象プロダクトの PO・開発者でない従業員による計画・更新は 403 とする（UC-AD-001・UC-AD-002 関連アクター ACT-02・ACT-04）。 */
   @ExceptionHandler(ReleasePlanPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(ReleasePlanPermissionDeniedException ex) {
     return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
@@ -58,7 +59,7 @@ class ReleasePlanExceptionHandler {
   }
 
   /**
-   * 同時の計画で一意制約（uk_releases_product_name_version）に違反した場合も重複として 409 とする。DB のメッセージは応答に
+   * 同時の計画・更新で一意制約（uk_releases_product_name_version）に違反した場合も重複として 409 とする。DB のメッセージは応答に
    * 含めない。
    */
   @ExceptionHandler(DataIntegrityViolationException.class)
@@ -67,6 +68,14 @@ class ReleasePlanExceptionHandler {
         HttpStatus.CONFLICT,
         "Conflict",
         "Release plan already exists for the same name and target version");
+  }
+
+  /** 同時の更新で version が競合した（楽観ロックに失敗した）場合は 409 とする（UC-AD-002）。DB・ORM のメッセージは応答に含めない。 */
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  ResponseEntity<ProblemDetail> handleOptimisticLockingFailure(
+      OptimisticLockingFailureException ex) {
+    return problem(
+        HttpStatus.CONFLICT, "Conflict", "Release plan was updated by another request");
   }
 
   private static ResponseEntity<ProblemDetail> problem(

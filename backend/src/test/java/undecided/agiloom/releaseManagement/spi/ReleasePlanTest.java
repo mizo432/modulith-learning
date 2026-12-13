@@ -15,13 +15,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * リリース計画（INF-AD-01）の集約の単体テスト（UC-AD-001）。
+ * リリース計画（INF-AD-01）の集約の単体テスト（UC-AD-001・UC-AD-002）。
  *
  * <p>最大文字数は ReleasePlan の定数を基準に組み立て、数値を直書きしない（ADR-002）。文字数は 1 文字が複数バイトになる
  * 全角文字で数え、バイト数で数える誤りを検出する（項目辞書 1.3 最大長は文字数）。
  */
 @Tag("small")
-@DisplayName("リリース計画（INF-AD-01）の単体テスト（UC-AD-001）")
+@DisplayName("リリース計画（INF-AD-01）の単体テスト（UC-AD-001・UC-AD-002）")
 class ReleasePlanTest {
 
   private static final SnowflakeId ID = SnowflakeId.of(9001L);
@@ -183,6 +183,174 @@ class ReleasePlanTest {
       String dependencies = "あ".repeat(ReleasePlan.DEPENDENCIES_MAX_LENGTH + 1);
 
       assertThatThrownBy(() -> plan(NAME, TARGET_VERSION, dependencies))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Nested
+  @DisplayName("更新する（UC-AD-002 基本フロー4〜6）")
+  class Update {
+
+    // 更新前の値と取り違えを検出できるよう、すべて計画時と別の値にする
+    private static final String NEW_NAME = "2027年2月リリース";
+    private static final String NEW_TARGET_VERSION = "1.3.0";
+    private static final LocalDate NEW_PLANNED_DATE = LocalDate.of(2027, 2, 20);
+    private static final String NEW_DEPENDENCIES = "決済基盤 3.1 のリリース後に実施する";
+    private static final LocalDateTime LATER = LocalDateTime.of(2026, 12, 20, 15, 45);
+
+    private ReleasePlan planned() {
+      return plan(NAME, TARGET_VERSION, DEPENDENCIES);
+    }
+
+    @Test
+    @DisplayName("リリース名・対象バージョン・計画日付・依存関係を新しい値にし、更新日時を更新する（基本フロー4・6、INF-AD-01 更新日時）")
+    void shouldReplaceEditableFieldsAndUpdatedAt() {
+      ReleasePlan plan = planned();
+
+      plan.update(NEW_NAME, NEW_TARGET_VERSION, NEW_PLANNED_DATE, NEW_DEPENDENCIES, LATER);
+
+      assertThat(plan.getName()).isEqualTo(NEW_NAME);
+      assertThat(plan.getTargetVersion()).isEqualTo(NEW_TARGET_VERSION);
+      assertThat(plan.getPlannedDate()).isEqualTo(NEW_PLANNED_DATE);
+      assertThat(plan.getDependencies()).isEqualTo(NEW_DEPENDENCIES);
+      assertThat(plan.getUpdatedAt()).isEqualTo(LATER);
+    }
+
+    @Test
+    @DisplayName("更新しても、ID・プロダクトID・状態・作成者・作成日時は変わらない（更新可能項目はリリース対象・日付・依存関係のみ）")
+    void shouldKeepNonEditableFields() {
+      ReleasePlan plan = planned();
+
+      plan.update(NEW_NAME, NEW_TARGET_VERSION, NEW_PLANNED_DATE, NEW_DEPENDENCIES, LATER);
+
+      assertThat(plan.getId()).isEqualTo(ID);
+      assertThat(plan.getProductId()).isEqualTo(PRODUCT_ID);
+      assertThat(plan.getStatus()).isEqualTo(ReleasePlanStatus.PLANNED);
+      assertThat(plan.getCreatedBy()).isEqualTo(CREATED_BY);
+      assertThat(plan.getCreatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    @DisplayName("依存関係をnullで更新すると、既存の依存関係は消えてnullになる（依存関係は任意、全置換）")
+    void shouldClearDependenciesWhenNull() {
+      ReleasePlan plan = planned();
+
+      plan.update(NEW_NAME, NEW_TARGET_VERSION, NEW_PLANNED_DATE, null, LATER);
+
+      assertThat(plan.getDependencies()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "　\t"})
+    @DisplayName("空白だけの依存関係で更新すると、未入力としてnullになる（計画時と同じ正規化）")
+    void shouldNormalizeBlankDependenciesToNull(String blank) {
+      ReleasePlan plan = planned();
+
+      plan.update(NEW_NAME, NEW_TARGET_VERSION, NEW_PLANNED_DATE, blank, LATER);
+
+      assertThat(plan.getDependencies()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "　"})
+    @DisplayName("リリース名が空白のとき、IllegalArgumentExceptionになる（代替フロー4a・制約1）")
+    void shouldRejectBlankName(String blank) {
+      ReleasePlan plan = planned();
+
+      assertThatThrownBy(
+              () ->
+                  plan.update(blank, NEW_TARGET_VERSION, NEW_PLANNED_DATE, NEW_DEPENDENCIES, LATER))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "　"})
+    @DisplayName("対象バージョンが空白のとき、IllegalArgumentExceptionになる（代替フロー4a・制約1）")
+    void shouldRejectBlankTargetVersion(String blank) {
+      ReleasePlan plan = planned();
+
+      assertThatThrownBy(
+              () -> plan.update(NEW_NAME, blank, NEW_PLANNED_DATE, NEW_DEPENDENCIES, LATER))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("リリース名がnullのとき、更新できない（代替フロー4a・制約1）")
+    void shouldRejectMissingName() {
+      ReleasePlan plan = planned();
+
+      assertThatThrownBy(
+              () ->
+                  plan.update(null, NEW_TARGET_VERSION, NEW_PLANNED_DATE, NEW_DEPENDENCIES, LATER))
+          .isInstanceOfAny(NullPointerException.class, IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("対象バージョンがnullのとき、更新できない（代替フロー4a・制約1）")
+    void shouldRejectMissingTargetVersion() {
+      ReleasePlan plan = planned();
+
+      assertThatThrownBy(
+              () -> plan.update(NEW_NAME, null, NEW_PLANNED_DATE, NEW_DEPENDENCIES, LATER))
+          .isInstanceOfAny(NullPointerException.class, IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("計画日付がnullのとき、更新できない（代替フロー4a・制約1）")
+    void shouldRejectMissingPlannedDate() {
+      ReleasePlan plan = planned();
+
+      assertThatThrownBy(
+              () -> plan.update(NEW_NAME, NEW_TARGET_VERSION, null, NEW_DEPENDENCIES, LATER))
+          .isInstanceOfAny(NullPointerException.class, IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("リリース名・対象バージョン・依存関係が最大文字数ちょうどの全角文字のとき、更新できる（ADR-002）")
+    void shouldAcceptMaxLength() {
+      ReleasePlan plan = planned();
+      String name = "あ".repeat(ReleasePlan.NAME_MAX_LENGTH);
+      String targetVersion = "い".repeat(ReleasePlan.TARGET_VERSION_MAX_LENGTH);
+      String dependencies = "う".repeat(ReleasePlan.DEPENDENCIES_MAX_LENGTH);
+
+      plan.update(name, targetVersion, NEW_PLANNED_DATE, dependencies, LATER);
+
+      assertThat(plan.getName()).isEqualTo(name);
+      assertThat(plan.getTargetVersion()).isEqualTo(targetVersion);
+      assertThat(plan.getDependencies()).isEqualTo(dependencies);
+    }
+
+    @Test
+    @DisplayName("リリース名が最大文字数を1文字超えるとき、IllegalArgumentExceptionになる（ADR-002）")
+    void shouldRejectTooLongName() {
+      ReleasePlan plan = planned();
+      String name = "あ".repeat(ReleasePlan.NAME_MAX_LENGTH + 1);
+
+      assertThatThrownBy(
+              () ->
+                  plan.update(name, NEW_TARGET_VERSION, NEW_PLANNED_DATE, NEW_DEPENDENCIES, LATER))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("対象バージョンが最大文字数を1文字超えるとき、IllegalArgumentExceptionになる（ADR-002）")
+    void shouldRejectTooLongTargetVersion() {
+      ReleasePlan plan = planned();
+      String targetVersion = "あ".repeat(ReleasePlan.TARGET_VERSION_MAX_LENGTH + 1);
+
+      assertThatThrownBy(
+              () -> plan.update(NEW_NAME, targetVersion, NEW_PLANNED_DATE, NEW_DEPENDENCIES, LATER))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("依存関係が最大文字数を1文字超えるとき、IllegalArgumentExceptionになる（ADR-002）")
+    void shouldRejectTooLongDependencies() {
+      ReleasePlan plan = planned();
+      String dependencies = "あ".repeat(ReleasePlan.DEPENDENCIES_MAX_LENGTH + 1);
+
+      assertThatThrownBy(
+              () -> plan.update(NEW_NAME, NEW_TARGET_VERSION, NEW_PLANNED_DATE, dependencies, LATER))
           .isInstanceOf(IllegalArgumentException.class);
     }
   }
