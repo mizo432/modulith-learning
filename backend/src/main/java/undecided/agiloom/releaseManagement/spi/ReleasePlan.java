@@ -144,24 +144,62 @@ public class ReleasePlan {
     Objects.requireNonNull(plannedDate, "plannedDate");
     Objects.requireNonNull(createdBy, "createdBy");
     Objects.requireNonNull(now, "now");
-    requireText(name, "Release name", NAME_MAX_LENGTH);
-    requireText(targetVersion, "Target version", TARGET_VERSION_MAX_LENGTH);
-    String normalizedDependencies =
-        dependencies == null || dependencies.isBlank() ? null : dependencies;
-    if (normalizedDependencies != null
-        && normalizedDependencies.length() > DEPENDENCIES_MAX_LENGTH) {
-      throw new IllegalArgumentException(
-          "Dependencies must be at most " + DEPENDENCIES_MAX_LENGTH + " characters");
-    }
+    requireReleaseTarget(name, targetVersion);
     return new ReleasePlan(
         id,
         productId,
         name,
         targetVersion,
         plannedDate,
-        normalizedDependencies,
+        normalizeDependencies(dependencies),
         createdBy,
         now);
+  }
+
+  /**
+   * リリース対象・計画日付・依存関係を更新する（UC-AD-002 基本フロー4〜6）。すべての項目を入力値で置き換え、依存関係の正規化と検証は計画時と
+   * 同じ規則で行う。ID・プロダクト ID・状態・作成者・作成日時は変えない。操作者の権限と重複の検証は呼び出し側で行う。
+   *
+   * @param name リリース名
+   * @param targetVersion 対象バージョン
+   * @param plannedDate 計画日付
+   * @param dependencies 依存関係（任意）。null または空白だけの場合は未入力として null にする
+   * @param now 更新日時
+   * @throws NullPointerException リリース名・対象バージョン・計画日付・更新日時のいずれかが null の場合
+   * @throws IllegalArgumentException リリース名・対象バージョンが空白の場合、または最大文字数を超える項目がある場合
+   */
+  public void update(
+      String name,
+      String targetVersion,
+      LocalDate plannedDate,
+      @Nullable String dependencies,
+      LocalDateTime now) {
+    Objects.requireNonNull(name, "name");
+    Objects.requireNonNull(targetVersion, "targetVersion");
+    Objects.requireNonNull(plannedDate, "plannedDate");
+    Objects.requireNonNull(now, "now");
+    requireReleaseTarget(name, targetVersion);
+    String normalizedDependencies = normalizeDependencies(dependencies);
+    this.name = name;
+    this.targetVersion = targetVersion;
+    this.plannedDate = plannedDate;
+    this.dependencies = normalizedDependencies;
+    this.updatedAt = now;
+  }
+
+  private static void requireReleaseTarget(String name, String targetVersion) {
+    requireText(name, "Release name", NAME_MAX_LENGTH);
+    requireText(targetVersion, "Target version", TARGET_VERSION_MAX_LENGTH);
+  }
+
+  /** 空白だけの依存関係は未入力として null にし、最大文字数を超える場合は拒否する。 */
+  private static @Nullable String normalizeDependencies(@Nullable String dependencies) {
+    String normalized = dependencies == null || dependencies.isBlank() ? null : dependencies;
+    if (normalized != null && normalized.length() > DEPENDENCIES_MAX_LENGTH) {
+      throw new IllegalArgumentException(
+          "Dependencies must be at most " + DEPENDENCIES_MAX_LENGTH + " characters");
+    }
+    return normalized;
   }
 
   private static void requireText(String value, String label, int maxLength) {
