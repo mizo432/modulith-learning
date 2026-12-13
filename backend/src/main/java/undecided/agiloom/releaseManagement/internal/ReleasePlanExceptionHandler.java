@@ -41,6 +41,7 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
   }
 
+  /** 存在しないリリース計画の更新・参照は 404 とする（UC-AD-002・UC-AD-003 の前置条件「リリース計画が存在すること」）。 */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
