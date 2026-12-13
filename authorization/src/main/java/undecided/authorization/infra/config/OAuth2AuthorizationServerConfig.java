@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,8 +21,10 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.oidc.OidcScopes;
@@ -51,7 +54,11 @@ import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
  * OAuth 2.0認可サーバーは、ユーザーの同意画面を表示しない。
  */
 @Configuration
+@Slf4j
 public class OAuth2AuthorizationServerConfig {
+
+  /** Issue #1252: 内部向けAPI（backend からのサービス間呼び出し）専用のスコープです。 */
+  static final String INTERNAL_SCOPE = "auth.internal";
 
   private static final Duration ACCESS_TOKEN_TIME_TO_LIVE = Duration.ofMinutes(15);
   private static final Duration REFRESH_TOKEN_TIME_TO_LIVE = Duration.ofDays(7);
@@ -76,6 +83,18 @@ public class OAuth2AuthorizationServerConfig {
   @SuppressWarnings("NullAway")
   @Value("${oauth2.client.post-logout-redirect-uris:https://localhost:3000/}")
   private List<String> postLogoutRedirectUris;
+
+  // Issue #1252: サービス間呼び出し用の内部クライアント。IDとシークレットは環境変数から読み込む
+  // @Value で Spring がリフレクション経由で設定するため、生成直後の未初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  @Value("${oauth2.internal-client.id:backend}")
+  private String internalClientId;
+
+  // シークレットが未設定（空・空白）の場合、内部クライアントは登録しない
+  // @Value で Spring がリフレクション経由で設定するため、生成直後の未初期化を静的には検証できない
+  @SuppressWarnings("NullAway")
+  @Value("${oauth2.internal-client.secret:}")
+  private String internalClientSecret;
 
   /**
    * RSAキーペアを生成します。
@@ -129,10 +148,14 @@ public class OAuth2AuthorizationServerConfig {
    * client）として設定し、クライアントシークレットを不要とします。 PKCE（Proof Key for Code
    * Exchange）により、クライアントシークレットなしでも安全な認証フローを実現します。
    *
+   * <p>Issue #1252: backend からのサービス間呼び出し用に、client credentials の内部クライアントも登録します。
+   * シークレットが未設定の場合、誰でも使える資格情報を作らないよう、内部クライアントは登録しません。
+   *
+   * @param passwordEncoder 内部クライアントのシークレットをハッシュ化するエンコーダー
    * @return RegisteredClientRepository
    */
   @Bean
-  public RegisteredClientRepository registeredClientRepository() {
+  public RegisteredClientRepository registeredClientRepository(PasswordEncoder passwordEncoder) {
     // REQ-00019: クライアントIDとクライアントシークレットは環境変数から読み込み、平文でコードに記述しない
     RegisteredClient frontendClient =
         RegisteredClient.withId(UUID.randomUUID().toString())
@@ -161,7 +184,26 @@ public class OAuth2AuthorizationServerConfig {
                     .build())
             .build();
 
-    return new InMemoryRegisteredClientRepository(frontendClient);
+    if (internalClientSecret.isBlank()) {
+      log.warn(
+          "oauth2.internal-client.secret が未設定のため、内部クライアント {} を登録しません。"
+              + " backend からの内部向けAPI呼び出しは拒否されます。",
+          internalClientId);
+      return new InMemoryRegisteredClientRepository(frontendClient);
+    }
+
+    RegisteredClient internalClient =
+        RegisteredClient.withId(UUID.randomUUID().toString())
+            .clientId(internalClientId)
+            .clientSecret(passwordEncoder.encode(internalClientSecret))
+            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+            .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+            .scope(INTERNAL_SCOPE)
+            .tokenSettings(
+                TokenSettings.builder().accessTokenTimeToLive(ACCESS_TOKEN_TIME_TO_LIVE).build())
+            .build();
+
+    return new InMemoryRegisteredClientRepository(frontendClient, internalClient);
   }
 
   /**
@@ -190,13 +232,15 @@ public class OAuth2AuthorizationServerConfig {
   /**
    * JWTデコーダーを設定します。
    *
+   * <p>Issue #1252: 内部向けAPIは、この認可サーバー自身が発行したアクセストークンを検証します。 署名鍵と同じ JWK
+   * ソースで検証し、自分自身の JWKS エンドポイントへの HTTP 取得には依存しません。
+   *
+   * @param jwkSource 署名に使う JWK ソース
    * @return JwtDecoder
    */
   @Bean
-  public JwtDecoder jwtDecoder() {
-    return org.springframework.security.oauth2.jwt.NimbusJwtDecoder.withJwkSetUri(
-            "https://localhost:8443/oauth2/jwks")
-        .build();
+  public JwtDecoder jwtDecoder(JWKSource<SecurityContext> jwkSource) {
+    return OAuth2AuthorizationServerConfiguration.jwtDecoder(jwkSource);
   }
 
   /**

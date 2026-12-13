@@ -117,6 +117,14 @@ hikari:
     fallback-pool-size: 30
 
 eureka.client.serviceUrl.defaultZone: http://localhost:8761/eureka
+# Issue #1252: authorization サービスの内部向けAPIを呼ぶためのサービス間認証（client credentials）
+# client-id / client-secret は authorization 側の OAUTH2_INTERNAL_CLIENT_ID / _SECRET と同じ値を設定する
+account-management:
+  authorization-client:
+    token-uri: ${ACCOUNT_MANAGEMENT_AUTHORIZATION_TOKEN_URI:https://localhost:8443/oauth2/token}
+    client-id: ${ACCOUNT_MANAGEMENT_AUTHORIZATION_CLIENT_ID:backend}
+    client-secret: ${ACCOUNT_MANAGEMENT_AUTHORIZATION_CLIENT_SECRET:}
+    scope: auth.internal
 # 帳票ストレージ（MinIO / S3互換）
 document-storage:
   endpoint: ${DOCUMENT_STORAGE_ENDPOINT:http://localhost:9000}
