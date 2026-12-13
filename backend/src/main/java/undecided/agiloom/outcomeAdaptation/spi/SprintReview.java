@@ -371,6 +371,22 @@ public class SprintReview {
   }
 
   /**
+   * Sprint Review の結果を確認できる状態か（完了 COMPLETED か）を検証する（UC-SR-014 前置条件「Sprint Reviewが完了していること」）。
+   * 状態は enum 定数で判定する（ADR-003）。
+   *
+   * @throws IllegalStateException 完了していない場合
+   */
+  public void requireResultConfirmable() {
+    if (status != SprintReviewStatus.COMPLETED) {
+      throw new IllegalStateException(
+          "Sprint Review result can only be confirmed after the Sprint Review is completed: sprint "
+              + sprintId.value()
+              + " is "
+              + status);
+    }
+  }
+
+  /**
    * フィードバックを記録できる状態か（開催中 IN_PROGRESS か）を検証する（UC-SR-007 前置条件「Sprint Reviewが実施中であること」）。
    *
    * @throws IllegalStateException 開催中でない場合

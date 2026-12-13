@@ -13,6 +13,7 @@ import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -25,6 +26,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
+import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidateType;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewAction;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewDecision;
 import undecided.agiloom.outcomeAdaptation.spi.ExistingStoryChange;
@@ -39,11 +43,12 @@ import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintGoal;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewSprintGoalQuery;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReview;
 import undecided.agiloom.outcomeAdaptation.spi.SprintReviewIncompleteItem;
+import undecided.agiloom.outcomeAdaptation.spi.SprintReviewStatus;
 import undecided.supporting.snowflake.SnowflakeId;
 
 @Tag("small")
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SprintReviewQueryServiceの単体テスト（UC-SR-005 Sprint成果を確認する、UC-SR-007 記録したフィードバックの読み直し、UC-SR-011 記録した既存Storyの変更の読み直し）")
+@DisplayName("SprintReviewQueryServiceの単体テスト（UC-SR-005 Sprint成果を確認する、UC-SR-007 記録したフィードバックの読み直し、UC-SR-011 記録した既存Storyの変更の読み直し、UC-SR-014 Sprint Review結果を確認する）")
 class SprintReviewQueryServiceTest {
 
   private static final SnowflakeId SPRINT_ID = SnowflakeId.of(1001L);
@@ -367,5 +372,300 @@ class SprintReviewQueryServiceTest {
     when(reviewDecisionRepository.findById(DECISION_ID)).thenReturn(Optional.empty());
 
     assertThat(service.findDecisionById(DECISION_ID)).isEmpty();
+  }
+
+  // ---- UC-SR-014 Sprint Review結果を確認する ----
+
+  private static final SnowflakeId OTHER_SPRINT_ID = SnowflakeId.of(1002L);
+  private static final SnowflakeId OTHER_REVIEW_FEEDBACK_ID = SnowflakeId.of(9599L);
+
+  private static SprintReview reviewIn(
+      SnowflakeId reviewId, SnowflakeId sprintId, SprintReviewStatus status) {
+    SprintReview review =
+        SprintReview.start(
+            reviewId, sprintId, LocalDate.of(2026, 12, 10), LocalDateTime.of(2026, 12, 10, 9, 30));
+    // 現在の公開操作では開催中・完了へ遷移できないため、状態だけを直接設定する
+    ReflectionTestUtils.setField(review, "status", status);
+    return review;
+  }
+
+  /** 準備（未完了項目とその理由）を済ませ、終了（UC-SR-013）で完了した Sprint Review。 */
+  private static SprintReview completedReview() {
+    SprintReview review = preparedReview();
+    ReflectionTestUtils.setField(review, "status", SprintReviewStatus.IN_PROGRESS);
+    review.end(LocalDateTime.of(2026, 12, 12, 17, 0));
+    return review;
+  }
+
+  private static BacklogCandidate candidate(long id, SnowflakeId feedbackId) {
+    return BacklogCandidate.create(
+        SnowflakeId.of(id),
+        feedbackId,
+        BacklogCandidateType.STORY,
+        "候補" + id,
+        null,
+        1,
+        LocalDateTime.of(2026, 12, 13, 16, 0));
+  }
+
+  private static ExistingStoryChange storyChangeOf(long id, SnowflakeId feedbackId) {
+    return ExistingStoryChange.record(
+        SnowflakeId.of(id),
+        feedbackId,
+        new ReviewFeedbackRelatedItem(ReviewFeedbackRelatedItemType.STORY, SnowflakeId.of(3001L)),
+        "変更内容" + id,
+        SnowflakeId.of(8001L),
+        LocalDateTime.of(2026, 12, 13, 15, 0));
+  }
+
+  private static ReviewDecision decisionWithActions(long id, SnowflakeId sprintReviewId) {
+    LocalDateTime recordedAt = LocalDateTime.of(2026, 12, 12, 11, 0);
+    return ReviewDecision.record(
+        SnowflakeId.of(id),
+        sprintReviewId,
+        "検索結果の並び順は関連度順を既定にする",
+        "ステークホルダー3名が同じ要望を挙げたため",
+        null,
+        List.of(
+            ReviewAction.create(
+                SnowflakeId.of(id + 10L),
+                sprintReviewId,
+                "関連度の算出方法を確認する",
+                "鈴木 開発者",
+                LocalDate.of(2026, 12, 20),
+                recordedAt)),
+        SnowflakeId.of(8001L),
+        recordedAt);
+  }
+
+  /**
+   * 結果の照会元を用意する。フィードバック ID で検索するリポジトリは、DB と同じく、渡されたフィードバック ID に紐づく記録だけを
+   * 保存済みの順で返すテストダブルにする（別の Review のフィードバックの記録を混ぜて保存し、検索条件の誤りを区別する）。
+   */
+  private void givenResultSources(
+      SprintReview review,
+      List<ReviewFeedback> feedbacks,
+      List<ReviewFeedbackDisposition> dispositions,
+      List<BacklogCandidate> candidates,
+      List<ExistingStoryChange> changes,
+      List<ReviewDecision> decisions) {
+    lenient()
+        .when(sprintReviewRepository.findBySprintId(review.getSprintId()))
+        .thenReturn(Optional.of(review));
+    lenient()
+        .when(reviewSprintGoalQuery.findBySprintId(review.getSprintId()))
+        .thenReturn(Optional.empty());
+    lenient()
+        .when(reviewSprintBacklogQuery.findBySprintId(review.getSprintId()))
+        .thenReturn(List.of());
+    lenient()
+        .when(reviewFeedbackRepository.findBySprintReviewIdOrderByRecordedAtAscIdAsc(review.getId()))
+        .thenReturn(feedbacks);
+    lenient()
+        .when(reviewFeedbackDispositionRepository.findByFeedbackIdIn(anyCollection()))
+        .thenAnswer(
+            i -> {
+              Collection<SnowflakeId> ids = i.getArgument(0);
+              return dispositions.stream().filter(d -> ids.contains(d.getFeedbackId())).toList();
+            });
+    lenient()
+        .when(backlogCandidateRepository.findByFeedbackIdInOrderByCreatedAtAscIdAsc(anyCollection()))
+        .thenAnswer(
+            i -> {
+              Collection<SnowflakeId> ids = i.getArgument(0);
+              return candidates.stream().filter(c -> ids.contains(c.getFeedbackId())).toList();
+            });
+    lenient()
+        .when(
+            existingStoryChangeRepository.findByFeedbackIdInOrderByChangedAtAscIdAsc(
+                anyCollection()))
+        .thenAnswer(
+            i -> {
+              Collection<SnowflakeId> ids = i.getArgument(0);
+              return changes.stream().filter(c -> ids.contains(c.getFeedbackId())).toList();
+            });
+    lenient()
+        .when(reviewDecisionRepository.findBySprintReviewIdOrderByRecordedAtAscIdAsc(review.getId()))
+        .thenReturn(decisions);
+  }
+
+  private void givenEmptyResultSources(SprintReview review) {
+    givenResultSources(review, List.of(), List.of(), List.of(), List.of(), List.of());
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが開始されていないとき、結果は空を返し、成果やフィードバックなどの記録を照会しない（コントローラで404）")
+  void resultShouldReturnEmptyWhenNotStarted() {
+    when(sprintReviewRepository.findBySprintId(SPRINT_ID)).thenReturn(Optional.empty());
+
+    assertThat(service.findResultBySprintId(SPRINT_ID)).isEmpty();
+    verifyNoInteractions(
+        reviewSprintGoalQuery,
+        reviewSprintBacklogQuery,
+        reviewFeedbackRepository,
+        reviewFeedbackDispositionRepository,
+        backlogCandidateRepository,
+        existingStoryChangeRepository,
+        reviewDecisionRepository);
+  }
+
+  @Test
+  @DisplayName("開催中（完了前）のとき、IllegalStateExceptionとなり、成果やフィードバックなどの記録を照会しない（前置条件「Sprint Reviewが完了していること」）")
+  void resultShouldRejectWhenNotCompleted() {
+    when(sprintReviewRepository.findBySprintId(SPRINT_ID))
+        .thenReturn(
+            Optional.of(reviewIn(SnowflakeId.of(7001L), SPRINT_ID, SprintReviewStatus.IN_PROGRESS)));
+
+    assertThatThrownBy(() -> service.findResultBySprintId(SPRINT_ID))
+        .isInstanceOf(IllegalStateException.class);
+    verifyNoInteractions(
+        reviewSprintGoalQuery,
+        reviewSprintBacklogQuery,
+        reviewFeedbackRepository,
+        reviewFeedbackDispositionRepository,
+        backlogCandidateRepository,
+        existingStoryChangeRepository,
+        reviewDecisionRepository);
+  }
+
+  @Test
+  @DisplayName("完了したとき、結果の成果にSprint Review・照会したSprint Goal・Sprint Backlog項目を含める（基本フロー3〜5）")
+  void resultShouldContainOutcome() {
+    SprintReview review = completedReview();
+    givenEmptyResultSources(review);
+    ReviewSprintGoal goal = new ReviewSprintGoal(SnowflakeId.of(4001L), "検索機能をリリースする");
+    List<ReviewSprintBacklogItem> items =
+        List.of(
+            new ReviewSprintBacklogItem(DONE_ITEM_ID, true),
+            new ReviewSprintBacklogItem(TODO_ITEM_ID, false));
+    when(reviewSprintGoalQuery.findBySprintId(SPRINT_ID)).thenReturn(Optional.of(goal));
+    when(reviewSprintBacklogQuery.findBySprintId(SPRINT_ID)).thenReturn(items);
+
+    Optional<SprintReviewResult> result = service.findResultBySprintId(SPRINT_ID);
+
+    assertThat(result)
+        .hasValueSatisfying(
+            found -> {
+              assertThat(found.outcome().review()).isSameAs(review);
+              assertThat(found.outcome().sprintGoal()).isEqualTo(goal);
+              assertThat(found.outcome().backlogItems()).containsExactlyElementsOf(items);
+            });
+  }
+
+  @Test
+  @DisplayName("完了したとき、Reviewのフィードバックをリポジトリが返した記録日時の順のまま含め、対応方針をフィードバックごとに引ける。未決定のフィードバックには対応方針がない（基本フロー8・9）")
+  void resultShouldContainFeedbacksWithDispositions() {
+    SprintReview review = completedReview();
+    ReviewFeedback first = feedback(9502L, 0);
+    ReviewFeedback second = feedback(9501L, 5);
+    ReviewFeedbackDisposition dispositionOfFirst =
+        dispositionOf(9502L, ReviewFeedbackDispositionType.ADD_BACKLOG);
+    givenResultSources(
+        review,
+        List.of(first, second),
+        List.of(
+            dispositionOfFirst,
+            dispositionOf(9599L, ReviewFeedbackDispositionType.HOLD)),
+        List.of(),
+        List.of(),
+        List.of());
+
+    Optional<SprintReviewResult> result = service.findResultBySprintId(SPRINT_ID);
+
+    assertThat(result)
+        .hasValueSatisfying(
+            found -> {
+              assertThat(found.feedbacks()).containsExactly(first, second);
+              assertThat(found.dispositionsByFeedbackId())
+                  .containsOnlyKeys(first.getId())
+                  .containsEntry(first.getId(), dispositionOfFirst);
+            });
+  }
+
+  @Test
+  @DisplayName("完了したとき、Reviewのフィードバックから作成したバックログ候補と既存Storyの変更記録だけを、リポジトリが返した順で含める（基本フロー10、別のReviewの記録を混ぜない）")
+  void resultShouldContainCandidatesAndStoryChangesOfReviewFeedbacks() {
+    SprintReview review = completedReview();
+    ReviewFeedback feedback = feedback(9501L, 0);
+    BacklogCandidate firstCandidate = candidate(9701L, feedback.getId());
+    BacklogCandidate secondCandidate = candidate(9702L, feedback.getId());
+    ExistingStoryChange change = storyChangeOf(9801L, feedback.getId());
+    givenResultSources(
+        review,
+        List.of(feedback),
+        List.of(),
+        List.of(firstCandidate, candidate(9799L, OTHER_REVIEW_FEEDBACK_ID), secondCandidate),
+        List.of(storyChangeOf(9899L, OTHER_REVIEW_FEEDBACK_ID), change),
+        List.of());
+
+    Optional<SprintReviewResult> result = service.findResultBySprintId(SPRINT_ID);
+
+    assertThat(result)
+        .hasValueSatisfying(
+            found -> {
+              assertThat(found.backlogCandidates()).containsExactly(firstCandidate, secondCandidate);
+              assertThat(found.storyChanges()).containsExactly(change);
+            });
+  }
+
+  @Test
+  @DisplayName("完了したとき、Reviewの決定事項を継続確認事項（アクション）とともに含める（基本フロー11・12）")
+  void resultShouldContainDecisionsWithActions() {
+    SprintReview review = completedReview();
+    ReviewDecision decision = decisionWithActions(9901L, review.getId());
+    givenResultSources(review, List.of(), List.of(), List.of(), List.of(), List.of(decision));
+
+    Optional<SprintReviewResult> result = service.findResultBySprintId(SPRINT_ID);
+
+    assertThat(result)
+        .hasValueSatisfying(
+            found -> {
+              assertThat(found.decisions()).containsExactly(decision);
+              assertThat(found.decisions().get(0).getActions())
+                  .extracting(ReviewAction::getId)
+                  .containsExactly(SnowflakeId.of(9911L));
+            });
+  }
+
+  // ---- UC-SR-014 代替フロー2a 複数のSprint Reviewの比較 ----
+
+  @Test
+  @DisplayName("完了した複数のSprintを指定したとき、指定した順で各Sprintの結果を返す（代替フロー2a）")
+  void resultsShouldReturnInGivenOrder() {
+    SprintReview review = completedReview();
+    SprintReview otherReview =
+        reviewIn(SnowflakeId.of(7002L), OTHER_SPRINT_ID, SprintReviewStatus.COMPLETED);
+    givenEmptyResultSources(review);
+    givenEmptyResultSources(otherReview);
+
+    List<SprintReviewResult> results =
+        service.findResultsBySprintIds(List.of(OTHER_SPRINT_ID, SPRINT_ID));
+
+    assertThat(results)
+        .extracting(found -> found.outcome().review().getSprintId())
+        .containsExactly(OTHER_SPRINT_ID, SPRINT_ID);
+  }
+
+  @Test
+  @DisplayName("Sprint Reviewが存在しないSprintを含むとき、EntityNotFoundExceptionとなり、一部の結果だけを返さない（コントローラで404）")
+  void resultsShouldRejectMissingReview() {
+    givenEmptyResultSources(completedReview());
+    when(sprintReviewRepository.findBySprintId(OTHER_SPRINT_ID)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.findResultsBySprintIds(List.of(SPRINT_ID, OTHER_SPRINT_ID)))
+        .isInstanceOf(EntityNotFoundException.class);
+  }
+
+  @Test
+  @DisplayName("完了していないSprint Reviewを含むとき、IllegalStateExceptionとなり、一部の結果だけを返さない（コントローラで409）")
+  void resultsShouldRejectNotCompletedReview() {
+    givenEmptyResultSources(completedReview());
+    when(sprintReviewRepository.findBySprintId(OTHER_SPRINT_ID))
+        .thenReturn(
+            Optional.of(
+                reviewIn(SnowflakeId.of(7002L), OTHER_SPRINT_ID, SprintReviewStatus.IN_PROGRESS)));
+
+    assertThatThrownBy(() -> service.findResultsBySprintIds(List.of(SPRINT_ID, OTHER_SPRINT_ID)))
+        .isInstanceOf(IllegalStateException.class);
   }
 }
