@@ -188,27 +188,13 @@ public class ReleasePlan {
   }
 
   private static void requireReleaseTarget(String name, String targetVersion) {
-    requireText(name, "Release name", NAME_MAX_LENGTH);
-    requireText(targetVersion, "Target version", TARGET_VERSION_MAX_LENGTH);
+    ReleaseTextRules.requireText(name, "Release name", NAME_MAX_LENGTH);
+    ReleaseTextRules.requireText(targetVersion, "Target version", TARGET_VERSION_MAX_LENGTH);
   }
 
   /** 空白だけの依存関係は未入力として null にし、最大文字数を超える場合は拒否する。 */
   private static @Nullable String normalizeDependencies(@Nullable String dependencies) {
-    String normalized = dependencies == null || dependencies.isBlank() ? null : dependencies;
-    if (normalized != null && normalized.length() > DEPENDENCIES_MAX_LENGTH) {
-      throw new IllegalArgumentException(
-          "Dependencies must be at most " + DEPENDENCIES_MAX_LENGTH + " characters");
-    }
-    return normalized;
-  }
-
-  private static void requireText(String value, String label, int maxLength) {
-    if (value.isBlank()) {
-      throw new IllegalArgumentException(label + " is required");
-    }
-    if (value.length() > maxLength) {
-      throw new IllegalArgumentException(
-          label + " must be at most " + maxLength + " characters");
-    }
+    return ReleaseTextRules.normalizeOptionalText(
+        dependencies, "Dependencies", DEPENDENCIES_MAX_LENGTH);
   }
 }

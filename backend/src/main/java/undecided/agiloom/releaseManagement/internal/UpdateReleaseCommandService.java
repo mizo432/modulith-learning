@@ -62,11 +62,8 @@ class UpdateReleaseCommandService {
                         "Release plan not found: " + releasePlanId.value()));
     SnowflakeId productId = plan.getProductId();
 
-    if (!releasePlanningRoleCheck.isProductOwnerOrDeveloper(productId, actorEmployeeId)) {
-      throw new ReleasePlanPermissionDeniedException(
-          "Only the product owner or a developer of the product can update a release: product "
-              + productId.value());
-    }
+    ReleasePlanningPermissions.requireProductOwnerOrDeveloper(
+        releasePlanningRoleCheck, productId, actorEmployeeId, "update a release");
     if (releasePlanRepository.existsByProductIdAndNameAndTargetVersionAndIdNot(
         productId, command.name(), command.targetVersion(), releasePlanId)) {
       throw new IllegalStateException(

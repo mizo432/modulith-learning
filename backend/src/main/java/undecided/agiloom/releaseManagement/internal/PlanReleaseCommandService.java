@@ -53,11 +53,8 @@ class PlanReleaseCommandService {
     SnowflakeId productId = command.productId();
     SnowflakeId actorEmployeeId = command.actorEmployeeId();
 
-    if (!releasePlanningRoleCheck.isProductOwnerOrDeveloper(productId, actorEmployeeId)) {
-      throw new ReleasePlanPermissionDeniedException(
-          "Only the product owner or a developer of the product can plan a release: product "
-              + productId.value());
-    }
+    ReleasePlanningPermissions.requireProductOwnerOrDeveloper(
+        releasePlanningRoleCheck, productId, actorEmployeeId, "plan a release");
     if (releasePlanRepository.existsByProductIdAndNameAndTargetVersion(
         productId, command.name(), command.targetVersion())) {
       throw new IllegalStateException(
