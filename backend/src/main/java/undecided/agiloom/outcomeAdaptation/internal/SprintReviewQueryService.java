@@ -2,13 +2,15 @@ package undecided.agiloom.outcomeAdaptation.internal;
 
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import undecided.agiloom.outcomeAdaptation.spi.ExistingStoryChange;
 import undecided.agiloom.outcomeAdaptation.spi.BacklogCandidate;
+import undecided.agiloom.outcomeAdaptation.spi.ExistingStoryChange;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewDecision;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedback;
 import undecided.agiloom.outcomeAdaptation.spi.ReviewFeedbackDisposition;
@@ -82,11 +84,76 @@ class SprintReviewQueryService {
         .map(
             review -> {
               review.requireOutcomeConfirmable();
-              return new SprintOutcome(
-                  loadCollections(review),
-                  reviewSprintGoalQuery.findBySprintId(sprintId).orElse(null),
-                  reviewSprintBacklogQuery.findBySprintId(sprintId));
+              return toOutcome(review);
             });
+  }
+
+  /**
+   * 対象 Sprint の完了した Sprint Review の結果を返す（UC-SR-014 Sprint Review結果を確認する）。参照だけで、状態の遷移や記録はしない。
+   *
+   * <p>成果と各記録は、状態を検証した後に取得する。フィードバックに紐づく対応方針・バックログ候補・変更記録は、この Review の
+   * フィードバック ID で取得する。
+   *
+   * @param sprintId Sprint の ID
+   * @return 結果。Sprint Review が開始されていない場合は空
+   * @throws IllegalStateException Sprint Review が完了していない場合（前置条件「Sprint Reviewが完了していること」）
+   */
+  public Optional<SprintReviewResult> findResultBySprintId(SnowflakeId sprintId) {
+    return sprintReviewRepository
+        .findBySprintId(sprintId)
+        .map(
+            review -> {
+              review.requireResultConfirmable();
+              return toResult(review);
+            });
+  }
+
+  /**
+   * 指定した Sprint の Sprint Review の結果を、指定した順で返す（UC-SR-014 代替フロー2a 複数の Sprint Review の比較）。
+   * 指定した順に照会し、最初に失敗した Sprint の例外で全体を失敗にする（一部の結果だけを返さない）。
+   *
+   * @param sprintIds Sprint の ID
+   * @return 結果（指定した順）
+   * @throws EntityNotFoundException Sprint Review が開始されていない Sprint がある場合
+   * @throws IllegalStateException Sprint Review が完了していない Sprint がある場合
+   */
+  public List<SprintReviewResult> findResultsBySprintIds(List<SnowflakeId> sprintIds) {
+    return sprintIds.stream()
+        .map(
+            sprintId ->
+                findResultBySprintId(sprintId)
+                    .orElseThrow(
+                        () ->
+                            new EntityNotFoundException(
+                                "Sprint Review not found for sprint: " + sprintId.value())))
+        .toList();
+  }
+
+  /** 完了した Sprint Review の結果を、成果と、フィードバック・対応方針・バックログ候補・変更記録・決定事項とともに組み立てる。 */
+  private SprintReviewResult toResult(SprintReview review) {
+    SprintOutcome outcome = toOutcome(review);
+    List<ReviewFeedback> feedbacks =
+        reviewFeedbackRepository
+            .findBySprintReviewIdOrderByRecordedAtAscIdAsc(review.getId())
+            .stream()
+            .map(SprintReviewQueryService::loadFeedbackCollections)
+            .toList();
+    List<SnowflakeId> feedbackIds = feedbacks.stream().map(ReviewFeedback::getId).toList();
+    Map<SnowflakeId, ReviewFeedbackDisposition> dispositionsByFeedbackId =
+        reviewFeedbackDispositionRepository.findByFeedbackIdIn(feedbackIds).stream()
+            .collect(
+                Collectors.toMap(ReviewFeedbackDisposition::getFeedbackId, Function.identity()));
+    return new SprintReviewResult(
+        outcome,
+        feedbacks,
+        dispositionsByFeedbackId,
+        backlogCandidateRepository.findByFeedbackIdInOrderByCreatedAtAscIdAsc(feedbackIds),
+        reviewDecisionRepository
+            .findBySprintReviewIdOrderByRecordedAtAscIdAsc(review.getId())
+            .stream()
+            .map(SprintReviewQueryService::loadDecisionCollections)
+            .toList(),
+        existingStoryChangeRepository.findByFeedbackIdInOrderByChangedAtAscIdAsc(feedbackIds));
   }
 
   /**
@@ -222,11 +289,22 @@ class SprintReviewQueryService {
   public Optional<ReviewDecision> findDecisionById(SnowflakeId id) {
     return reviewDecisionRepository
         .findById(id)
-        .map(
-            decision -> {
-              decision.getActions();
-              return decision;
-            });
+        .map(SprintReviewQueryService::loadDecisionCollections);
+  }
+
+  /** Review決定事項の遅延読み込みのコレクション（継続確認事項）を初期化する。 */
+  private static ReviewDecision loadDecisionCollections(ReviewDecision decision) {
+    decision.getActions();
+    return decision;
+  }
+
+  /** Sprint Review の成果を、照会ポートから取得した Sprint Goal と Sprint Backlog とともに組み立てる。 */
+  private SprintOutcome toOutcome(SprintReview review) {
+    SnowflakeId sprintId = review.getSprintId();
+    return new SprintOutcome(
+        loadCollections(review),
+        reviewSprintGoalQuery.findBySprintId(sprintId).orElse(null),
+        reviewSprintBacklogQuery.findBySprintId(sprintId));
   }
 
   /** Reviewフィードバックの遅延読み込みのコレクション（関連・添付資料）を初期化する。 */
