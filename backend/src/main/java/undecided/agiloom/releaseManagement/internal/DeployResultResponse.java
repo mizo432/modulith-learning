@@ -6,7 +6,8 @@ import undecided.agiloom.releaseManagement.spi.DeployResult;
 import undecided.agiloom.releaseManagement.spi.DeployResultStatus;
 
 /**
- * デプロイ結果のレスポンス。ID は JavaScript の Number 精度対策のため文字列で返す。
+ * デプロイ結果のレスポンス。デプロイ実行（UC-AD-007）の 201 の応答と、デプロイ結果の参照（UC-AD-008）の応答に使う。ID は
+ * JavaScript の Number 精度対策のため文字列で返す。
  *
  * @param id デプロイ結果の ID
  * @param releasePlanId 関連付けたリリース計画の ID
