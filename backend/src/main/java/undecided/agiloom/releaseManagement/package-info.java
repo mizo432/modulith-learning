@@ -1,5 +1,5 @@
 /**
- * リリース管理（AD-01〜03 リリース計画・リリースノート・デプロイ）のモジュール。
+ * リリース管理（AG-06 成果適応の AD 系ユースケース）のモジュール。
  *
  * <p>Sprint Review（outcomeAdaptation）とは別のサブドメインとして扱う。プロダクト・スクラムチームは productDiscovery の
  * 管理対象のため直接参照せず、spi のポート（{@link undecided.agiloom.releaseManagement.spi.ReleasePlanningRoleCheck}）を

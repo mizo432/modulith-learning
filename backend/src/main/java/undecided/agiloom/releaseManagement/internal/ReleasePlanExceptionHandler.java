@@ -14,7 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** リリース計画・リリースノート（UC-AD-004〜UC-AD-006）・デプロイ実行（UC-AD-007）・デプロイ結果の参照（UC-AD-008）APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+/** リリース管理の API（{@code assignableTypes} に挙げたコントローラー）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
 @RestControllerAdvice(
     assignableTypes = {
       ReleasePlanCommandController.class,
@@ -22,7 +22,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       ReleaseNoteCommandController.class,
       ReleaseNoteQueryController.class,
       DeployResultCommandController.class,
-      DeployResultQueryController.class
+      DeployResultQueryController.class,
+      UsageCommandController.class,
+      UsageQueryController.class
     })
 class ReleasePlanExceptionHandler {
 
@@ -48,7 +50,7 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
   }
 
-  /** 存在しないリリース計画の更新・参照、存在しないリリースノートの更新・参照、存在しないデプロイ結果の参照は 404 とする（UC-AD-002〜UC-AD-006・UC-AD-008 の前置条件）。 */
+  /** 存在しないリリース計画の更新・参照、存在しないリリースノートの更新・参照、存在しないデプロイ結果・利用状況の参照は 404 とする（UC-AD-002〜UC-AD-006・UC-AD-008 の前置条件、UC-AD-009）。 */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
@@ -60,7 +62,7 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
   }
 
-  /** 同じプロダクトにリリース名と対象バージョンが同じ計画がある場合と、計画にリリースノートがすでにある場合（INF-AD-01・INF-AD-02 の単一性）、終端状態（公開）のリリースノートの更新と、リリースノートの同時の更新（UC-AD-005）、終端状態（成功・ロールバック）のデプロイ結果の遷移（UC-AD-007）は 409 とする。 */
+  /** 同じプロダクトにリリース名と対象バージョンが同じ計画がある場合と、計画にリリースノートがすでにある場合（INF-AD-01・INF-AD-02 の単一性）、終端状態（公開）のリリースノートの更新と、リリースノートの同時の更新（UC-AD-005）、終端状態（成功・ロールバック）のデプロイ結果の遷移（UC-AD-007）、同じ機能名・測定期間の利用状況の確認（INF-AD-04 の単一性、UC-AD-009）は 409 とする。 */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
     return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
@@ -96,6 +98,18 @@ class ReleasePlanExceptionHandler {
         HttpStatus.BAD_GATEWAY,
         "Bad Gateway",
         "CI/CDパイプラインにデプロイを依頼できませんでした。時間をおいて再試行してください。");
+  }
+
+  /**
+   * ES-07（分析システム）に接続できない、またはその応答が不正な場合は 502 とし、利用者に再試行を促す（UC-AD-009 代替フロー3a）。
+   * detail には接続先や API キーを含みうる内部の例外メッセージを出さず、利用者向けの文言を返す。
+   */
+  @ExceptionHandler(UsageAnalyticsException.class)
+  ResponseEntity<ProblemDetail> handleUsageAnalytics(UsageAnalyticsException ex) {
+    return problem(
+        HttpStatus.BAD_GATEWAY,
+        "Bad Gateway",
+        "分析システムから利用状況を取得できませんでした。接続状況を確認して再試行してください。");
   }
 
   private static ResponseEntity<ProblemDetail> problem(
