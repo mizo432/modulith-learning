@@ -26,11 +26,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       UsageCommandController.class,
       UsageQueryController.class,
       ReleaseSuccessMetricCommandController.class,
-      ReleaseSuccessMetricQueryController.class
+      ReleaseSuccessMetricQueryController.class,
+      HypothesisVerificationCommandController.class
     })
 class ReleasePlanExceptionHandler {
 
-  /** 必須項目の未入力・空白（UC-AD-001 代替フロー3a・UC-AD-002 代替フロー4a・UC-AD-005 代替フロー4a・制約1）と最大文字数の超過は 400 とし、detail に項目名を含める。 */
+  /** リクエストの検証エラー（必須項目の未入力・空白、最大文字数の超過など）は 400 とし、detail に項目名を含める。 */
   @ExceptionHandler(MethodArgumentNotValidException.class)
   ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
     String detail =
@@ -52,19 +53,19 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
   }
 
-  /** 存在しないリリース計画の更新・参照、存在しないリリースノートの更新・参照、存在しないデプロイ結果・利用状況の参照、存在しない成功指標・別の計画に属する成功指標の更新・参照は 404 とする（UC-AD-002〜UC-AD-006・UC-AD-008 の前置条件、UC-AD-009、UC-AD-011・UC-AD-012 前置条件2）。 */
+  /** 操作・参照の対象（リリース計画と、計画に関連付く情報）が存在しない場合は 404 とする。別の計画に属する情報を計画の下のパスで指定した場合も、存在しないものとして扱う。どの対象を確かめるかは各サービスに書く。 */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
   }
 
-  /** 対象プロダクトの PO・開発者でない従業員による計画・更新・リリースノートの作成・更新は 403 とする（UC-AD-001・UC-AD-002・UC-AD-004・UC-AD-005 関連アクター ACT-02・ACT-04）。開発者でない従業員（PO を含む）によるデプロイの実行も 403 とする（UC-AD-007、BUC-AD-03 制約2）。PO でない従業員（開発者を含む）による成功指標の定義・更新も 403 とする（UC-AD-010・UC-AD-011、BUC-AD-05 制約2）。 */
+  /** 操作に必要なプロダクトでの役割を持たない従業員による操作は 403 とする。操作ごとに求める役割は ReleasePlanningPermissions の各メソッドと、それを呼ぶサービスに書く。 */
   @ExceptionHandler(ReleasePlanPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(ReleasePlanPermissionDeniedException ex) {
     return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
   }
 
-  /** 同じプロダクトにリリース名と対象バージョンが同じ計画がある場合と、計画にリリースノートがすでにある場合（INF-AD-01・INF-AD-02 の単一性）、終端状態（公開）のリリースノートの更新と、リリースノートの同時の更新（UC-AD-005）、終端状態（成功・ロールバック）のデプロイ結果の遷移（UC-AD-007）、同じ機能名・測定期間の利用状況の確認（INF-AD-04 の単一性、UC-AD-009）、同じ計画に同じ指標名の成功指標がある場合（UC-AD-010、INF-AD-05 同一性）、終端状態（達成）の成功指標の更新と、成功指標の同時の更新（UC-AD-011）は 409 とする。 */
+  /** 情報の同一性・単一性に反する登録（同時の登録による一意制約違反をサービスが変換したものを含む）、終端状態の情報の変更、同時の更新は 409 とし、サービスのメッセージを detail に返す。どの規則で拒否するかは各サービスとドメインに書く。 */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
     return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());

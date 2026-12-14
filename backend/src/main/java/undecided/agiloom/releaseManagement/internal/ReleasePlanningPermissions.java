@@ -4,8 +4,8 @@ import undecided.agiloom.releaseManagement.spi.ReleasePlanningRoleCheck;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * リリース管理の操作を、プロダクトの PO または開発者（ACT-02・ACT-04）、デプロイの実行では開発者（ACT-04）、成功指標の定義・更新
- * では PO（ACT-02）だけに許す。
+ * リリース管理の操作を、操作に必要なプロダクトでの役割を持つ従業員だけに許す。どの役割を求めるかは各メソッドに書き、どの操作に
+ * どのメソッドを使うかは呼び出し側のサービスに書く。
  */
 final class ReleasePlanningPermissions {
 
