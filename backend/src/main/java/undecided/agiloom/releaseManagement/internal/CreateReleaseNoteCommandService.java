@@ -63,10 +63,7 @@ class CreateReleaseNoteCommandService {
     SnowflakeId releasePlanId = command.releasePlanId();
     SnowflakeId actorEmployeeId = command.actorEmployeeId();
 
-    ReleasePlan plan =
-        releasePlanRepository
-            .findById(releasePlanId)
-            .orElseThrow(() -> NotFoundExceptions.releasePlan(releasePlanId));
+    ReleasePlan plan = ReleasePlanLookup.getExisting(releasePlanRepository, releasePlanId);
     ReleasePlanningPermissions.requireProductOwnerOrDeveloper(
         releasePlanningRoleCheck, plan.getProductId(), actorEmployeeId, "create a release note");
     if (releaseNoteRepository.existsByReleasePlanId(releasePlanId)) {
