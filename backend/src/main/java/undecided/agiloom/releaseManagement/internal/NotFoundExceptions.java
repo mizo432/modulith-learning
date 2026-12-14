@@ -23,4 +23,9 @@ final class NotFoundExceptions {
   static EntityNotFoundException deployResult(SnowflakeId deployResultId) {
     return new EntityNotFoundException("Deploy result not found: " + deployResultId.value());
   }
+
+  /** 利用状況が存在しない場合の例外。 */
+  static EntityNotFoundException usage(SnowflakeId usageId) {
+    return new EntityNotFoundException("Usage not found: " + usageId.value());
+  }
 }
