@@ -28,7 +28,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       ReleaseSuccessMetricCommandController.class,
       ReleaseSuccessMetricQueryController.class,
       HypothesisVerificationCommandController.class,
-      HypothesisVerificationQueryController.class
+      HypothesisVerificationQueryController.class,
+      ReleaseFeedbackCommandController.class
     })
 class ReleasePlanExceptionHandler {
 
@@ -48,7 +49,7 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", "Malformed request body");
   }
 
-  /** 数値でない ID（NumberFormatException を含む）と、ドメインが拒否した入力（空白・最大文字数の超過）は 400 とする。 */
+  /** 数値でない ID（NumberFormatException を含む）と、ドメインの入力規則に反する入力（空白、最大文字数の超過、コード値の形式など）は 400 とする。 */
   @ExceptionHandler(IllegalArgumentException.class)
   ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
