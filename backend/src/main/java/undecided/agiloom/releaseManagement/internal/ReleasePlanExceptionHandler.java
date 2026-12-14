@@ -27,7 +27,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       UsageQueryController.class,
       ReleaseSuccessMetricCommandController.class,
       ReleaseSuccessMetricQueryController.class,
-      HypothesisVerificationCommandController.class
+      HypothesisVerificationCommandController.class,
+      HypothesisVerificationQueryController.class
     })
 class ReleasePlanExceptionHandler {
 

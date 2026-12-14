@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * 仮説検証（INF-AD-06、UC-AD-013 記録）。
+ * 仮説検証（INF-AD-06）。記録の規則は {@link #record} に書く。
  *
  * <p>1 つのリリース計画（INF-AD-01）に複数の仮説検証が関連付く（多対1）。仮説名が同じなら同じ仮説検証とみなし（INF-AD-06 同一性）、
  * 同じ計画の中で仮説名を一意にする（docs/plans/issue-786-plan.md H5）。初期状態は検証中で、検証結果が入力されていれば同じ記録の
