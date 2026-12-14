@@ -14,7 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** リリース計画・リリースノート（UC-AD-004〜UC-AD-006）・デプロイ実行（UC-AD-007）・デプロイ結果の参照（UC-AD-008）APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+/** リリース管理 API（対象は {@code assignableTypes} に挙げたコントローラー）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
 @RestControllerAdvice(
     assignableTypes = {
       ReleasePlanCommandController.class,
@@ -22,7 +22,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       ReleaseNoteCommandController.class,
       ReleaseNoteQueryController.class,
       DeployResultCommandController.class,
-      DeployResultQueryController.class
+      DeployResultQueryController.class,
+      ReleaseSuccessMetricCommandController.class
     })
 class ReleasePlanExceptionHandler {
 
@@ -54,13 +55,13 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
   }
 
-  /** 対象プロダクトの PO・開発者でない従業員による計画・更新・リリースノートの作成・更新は 403 とする（UC-AD-001・UC-AD-002・UC-AD-004・UC-AD-005 関連アクター ACT-02・ACT-04）。開発者でない従業員（PO を含む）によるデプロイの実行も 403 とする（UC-AD-007、BUC-AD-03 制約2）。 */
+  /** 対象プロダクトの PO・開発者でない従業員による計画・更新・リリースノートの作成・更新は 403 とする（UC-AD-001・UC-AD-002・UC-AD-004・UC-AD-005 関連アクター ACT-02・ACT-04）。開発者でない従業員（PO を含む）によるデプロイの実行も 403 とする（UC-AD-007、BUC-AD-03 制約2）。PO でない従業員（開発者を含む）による成功指標の定義も 403 とする（UC-AD-010、BUC-AD-05 制約2）。 */
   @ExceptionHandler(ReleasePlanPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(ReleasePlanPermissionDeniedException ex) {
     return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
   }
 
-  /** 同じプロダクトにリリース名と対象バージョンが同じ計画がある場合と、計画にリリースノートがすでにある場合（INF-AD-01・INF-AD-02 の単一性）、終端状態（公開）のリリースノートの更新と、リリースノートの同時の更新（UC-AD-005）、終端状態（成功・ロールバック）のデプロイ結果の遷移（UC-AD-007）は 409 とする。 */
+  /** 同じプロダクトにリリース名と対象バージョンが同じ計画がある場合と、計画にリリースノートがすでにある場合（INF-AD-01・INF-AD-02 の単一性）、終端状態（公開）のリリースノートの更新と、リリースノートの同時の更新（UC-AD-005）、終端状態（成功・ロールバック）のデプロイ結果の遷移（UC-AD-007）、同じ計画に同じ指標名の成功指標がある場合（UC-AD-010、INF-AD-05 同一性）は 409 とする。 */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
     return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());

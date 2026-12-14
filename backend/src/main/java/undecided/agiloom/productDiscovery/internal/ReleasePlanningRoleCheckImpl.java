@@ -7,7 +7,7 @@ import undecided.agiloom.productDiscovery.spi.ScrumTeam;
 import undecided.agiloom.releaseManagement.spi.ReleasePlanningRoleCheck;
 import undecided.supporting.snowflake.SnowflakeId;
 
-/** {@link ReleasePlanningRoleCheck} の実装（UC-AD-001 関連アクター ACT-02 PO・ACT-04 開発チーム、UC-AD-007 ACT-04 開発者）。 */
+/** {@link ReleasePlanningRoleCheck} の実装。プロダクトのスクラムチームの PO・SM・メンバーから役割を判定する。 */
 @Service
 class ReleasePlanningRoleCheckImpl implements ReleasePlanningRoleCheck {
 
@@ -31,6 +31,12 @@ class ReleasePlanningRoleCheckImpl implements ReleasePlanningRoleCheck {
   @Transactional(readOnly = true)
   public boolean isDeveloper(SnowflakeId productId, SnowflakeId employeeId) {
     return anyTeamMatches(productId, team -> isTeamDeveloper(team, employeeId));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public boolean isProductOwner(SnowflakeId productId, SnowflakeId employeeId) {
+    return anyTeamMatches(productId, team -> team.isProductOwner(employeeId));
   }
 
   /**
