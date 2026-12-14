@@ -83,6 +83,7 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
       - name: Install Maven Central mirror init script
+        if: steps.changes.outputs.service-registry == 'true'
         run: |
           mkdir -p ~/.gradle/init.d
           cp .github/gradle/maven-central-mirror.init.gradle.kts ~/.gradle/init.d/
