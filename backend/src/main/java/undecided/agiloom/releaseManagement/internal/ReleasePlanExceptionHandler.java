@@ -25,7 +25,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       DeployResultQueryController.class,
       UsageCommandController.class,
       UsageQueryController.class,
-      ReleaseSuccessMetricCommandController.class
+      ReleaseSuccessMetricCommandController.class,
+      ReleaseSuccessMetricQueryController.class
     })
 class ReleasePlanExceptionHandler {
 
@@ -51,7 +52,7 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
   }
 
-  /** 存在しないリリース計画の更新・参照、存在しないリリースノートの更新・参照、存在しないデプロイ結果・利用状況の参照、存在しない成功指標・別の計画に属する成功指標の更新は 404 とする（UC-AD-002〜UC-AD-006・UC-AD-008 の前置条件、UC-AD-009、UC-AD-011 前置条件2）。 */
+  /** 存在しないリリース計画の更新・参照、存在しないリリースノートの更新・参照、存在しないデプロイ結果・利用状況の参照、存在しない成功指標・別の計画に属する成功指標の更新・参照は 404 とする（UC-AD-002〜UC-AD-006・UC-AD-008 の前置条件、UC-AD-009、UC-AD-011・UC-AD-012 前置条件2）。 */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
