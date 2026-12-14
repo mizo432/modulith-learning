@@ -1,6 +1,5 @@
 package undecided.agiloom.releaseManagement.internal;
 
-import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.http.ResponseEntity;
@@ -37,7 +36,6 @@ class ReleasePlanQueryController {
 
   /** 照会結果を返す。リリース計画が存在しない場合は 404 とする。 */
   private static ReleasePlan requireReleasePlan(Optional<ReleasePlan> found, SnowflakeId id) {
-    return found.orElseThrow(
-        () -> new EntityNotFoundException("Release plan not found: " + id.value()));
+    return found.orElseThrow(() -> NotFoundExceptions.releasePlan(id));
   }
 }

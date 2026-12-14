@@ -139,16 +139,78 @@ public class ReleaseNote {
     Objects.requireNonNull(changes, "changes");
     Objects.requireNonNull(createdBy, "createdBy");
     Objects.requireNonNull(now, "now");
-    ReleaseTextRules.requireText(changes, "Changes", CHANGES_MAX_LENGTH);
     return new ReleaseNote(
         id,
         releasePlanId,
-        changes,
-        ReleaseTextRules.normalizeOptionalText(
-            knownIssues, "Known issues", KNOWN_ISSUES_MAX_LENGTH),
-        ReleaseTextRules.normalizeOptionalText(
-            upgradeInstructions, "Upgrade instructions", UPGRADE_INSTRUCTIONS_MAX_LENGTH),
+        validChanges(changes),
+        normalizedKnownIssues(knownIssues),
+        normalizedUpgradeInstructions(upgradeInstructions),
         createdBy,
         now);
+  }
+
+  /**
+   * リリースノートの変更内容・既知の問題・アップグレード手順を置き換え、更新日時を記録する（UC-AD-005 基本フロー4〜6）。任意項目を
+   * 省略（null）または空白だけにした場合は未入力として null にする。ID・リリース計画・作成者・作成日時・状態・公開日時は変えない。
+   * 3 項目をすべて検証してから書き換えるため、拒否した場合はどの項目も変わらない。操作者の権限の検証は呼び出し側で行う。
+   *
+   * @param changes 変更内容
+   * @param knownIssues 既知の問題（任意）
+   * @param upgradeInstructions アップグレード手順（任意）
+   * @param now 更新日時
+   * @throws NullPointerException 変更内容・更新日時のいずれかが null の場合
+   * @throws IllegalStateException 終端状態（公開）のリリースノートの場合
+   * @throws IllegalArgumentException 変更内容が空白の場合、または最大文字数を超える項目がある場合
+   */
+  public void update(
+      String changes,
+      @Nullable String knownIssues,
+      @Nullable String upgradeInstructions,
+      LocalDateTime now) {
+    Objects.requireNonNull(changes, "changes");
+    Objects.requireNonNull(now, "now");
+    if (status.isTerminal()) {
+      throw new IllegalStateException(
+          "Release note cannot be updated in status " + status + ": release note " + id.value());
+    }
+    String validChanges = validChanges(changes);
+    String normalizedKnownIssues = normalizedKnownIssues(knownIssues);
+    String normalizedUpgradeInstructions = normalizedUpgradeInstructions(upgradeInstructions);
+
+    this.changes = validChanges;
+    this.knownIssues = normalizedKnownIssues;
+    this.upgradeInstructions = normalizedUpgradeInstructions;
+    this.updatedAt = now;
+  }
+
+  /**
+   * 変更内容を検証して返す（UC-AD-004・UC-AD-005 制約1・制約2）。
+   *
+   * @throws IllegalArgumentException 空白だけの場合、または最大文字数を超える場合
+   */
+  private static String validChanges(String changes) {
+    ReleaseTextRules.requireText(changes, "Changes", CHANGES_MAX_LENGTH);
+    return changes;
+  }
+
+  /**
+   * 既知の問題を正規化する。空白だけなら未入力として null にする。
+   *
+   * @throws IllegalArgumentException 最大文字数を超える場合
+   */
+  private static @Nullable String normalizedKnownIssues(@Nullable String knownIssues) {
+    return ReleaseTextRules.normalizeOptionalText(
+        knownIssues, "Known issues", KNOWN_ISSUES_MAX_LENGTH);
+  }
+
+  /**
+   * アップグレード手順を正規化する。空白だけなら未入力として null にする。
+   *
+   * @throws IllegalArgumentException 最大文字数を超える場合
+   */
+  private static @Nullable String normalizedUpgradeInstructions(
+      @Nullable String upgradeInstructions) {
+    return ReleaseTextRules.normalizeOptionalText(
+        upgradeInstructions, "Upgrade instructions", UPGRADE_INSTRUCTIONS_MAX_LENGTH);
   }
 }

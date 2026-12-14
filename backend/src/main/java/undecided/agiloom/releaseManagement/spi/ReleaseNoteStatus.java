@@ -16,6 +16,14 @@ public enum ReleaseNoteStatus {
     this.label = label;
   }
 
+  /**
+   * 終端状態かを返す。公開（PUBLISHED）はステートマシン図で {@code <<exit>>} であり、終端状態のリリースノートは変更できない
+   * （docs/plans/issue-778-plan.md C3）。
+   */
+  public boolean isTerminal() {
+    return this == PUBLISHED;
+  }
+
   /** 表示用ラベル（日本語）を返します。DBや分岐条件には使用しません。 */
   public String label() {
     return label;

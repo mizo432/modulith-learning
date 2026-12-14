@@ -14,7 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** リリース計画・リリースノート（UC-AD-004）APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+/** リリース計画・リリースノート（UC-AD-004・UC-AD-005）APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
 @RestControllerAdvice(
     assignableTypes = {
       ReleasePlanCommandController.class,
@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
     })
 class ReleasePlanExceptionHandler {
 
-  /** 必須項目の未入力・空白（UC-AD-001 代替フロー3a・UC-AD-002 代替フロー4a・制約1）と最大文字数の超過は 400 とし、detail に項目名を含める。 */
+  /** 必須項目の未入力・空白（UC-AD-001 代替フロー3a・UC-AD-002 代替フロー4a・UC-AD-005 代替フロー4a・制約1）と最大文字数の超過は 400 とし、detail に項目名を含める。 */
   @ExceptionHandler(MethodArgumentNotValidException.class)
   ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
     String detail =
@@ -45,19 +45,19 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
   }
 
-  /** 存在しないリリース計画の更新・参照は 404 とする（UC-AD-002・UC-AD-003・UC-AD-004 の前置条件「リリース計画が存在すること」）。 */
+  /** 存在しないリリース計画の更新・参照と、存在しないリリースノートの更新は 404 とする（UC-AD-002〜UC-AD-005 の前置条件）。 */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
   }
 
-  /** 対象プロダクトの PO・開発者でない従業員による計画・更新・リリースノートの作成は 403 とする（UC-AD-001・UC-AD-002・UC-AD-004 関連アクター ACT-02・ACT-04）。 */
+  /** 対象プロダクトの PO・開発者でない従業員による計画・更新・リリースノートの作成・更新は 403 とする（UC-AD-001・UC-AD-002・UC-AD-004・UC-AD-005 関連アクター ACT-02・ACT-04）。 */
   @ExceptionHandler(ReleasePlanPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(ReleasePlanPermissionDeniedException ex) {
     return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
   }
 
-  /** 同じプロダクトにリリース名と対象バージョンが同じ計画がある場合と、計画にリリースノートがすでにある場合は 409 とする（INF-AD-01・INF-AD-02 の単一性）。 */
+  /** 同じプロダクトにリリース名と対象バージョンが同じ計画がある場合と、計画にリリースノートがすでにある場合（INF-AD-01・INF-AD-02 の単一性）、終端状態（公開）のリリースノートの更新と、リリースノートの同時の更新（UC-AD-005）は 409 とする。 */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
     return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());

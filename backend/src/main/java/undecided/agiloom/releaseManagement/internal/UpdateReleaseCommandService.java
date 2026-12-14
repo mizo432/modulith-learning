@@ -56,10 +56,7 @@ class UpdateReleaseCommandService {
     ReleasePlan plan =
         releasePlanRepository
             .findById(releasePlanId)
-            .orElseThrow(
-                () ->
-                    new EntityNotFoundException(
-                        "Release plan not found: " + releasePlanId.value()));
+            .orElseThrow(() -> NotFoundExceptions.releasePlan(releasePlanId));
     SnowflakeId productId = plan.getProductId();
 
     ReleasePlanningPermissions.requireProductOwnerOrDeveloper(

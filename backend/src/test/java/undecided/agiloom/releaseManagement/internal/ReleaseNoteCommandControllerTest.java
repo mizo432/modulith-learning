@@ -51,6 +51,7 @@ class ReleaseNoteCommandControllerTest {
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 12, 14, 10, 30);
 
   @Mock private CreateReleaseNoteCommandService createReleaseNoteCommandService;
+  @Mock private UpdateReleaseNoteCommandService updateReleaseNoteCommandService;
   @Mock private ReleaseNoteQueryService releaseNoteQueryService;
 
   private MockMvc mockMvc;
@@ -60,7 +61,9 @@ class ReleaseNoteCommandControllerTest {
     mockMvc =
         MockMvcBuilders.standaloneSetup(
                 new ReleaseNoteCommandController(
-                    createReleaseNoteCommandService, releaseNoteQueryService))
+                    createReleaseNoteCommandService,
+                    updateReleaseNoteCommandService,
+                    releaseNoteQueryService))
             .setControllerAdvice(new ReleasePlanExceptionHandler())
             .build();
   }

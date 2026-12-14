@@ -66,10 +66,7 @@ class CreateReleaseNoteCommandService {
     ReleasePlan plan =
         releasePlanRepository
             .findById(releasePlanId)
-            .orElseThrow(
-                () ->
-                    new EntityNotFoundException(
-                        "Release plan not found: " + releasePlanId.value()));
+            .orElseThrow(() -> NotFoundExceptions.releasePlan(releasePlanId));
     ReleasePlanningPermissions.requireProductOwnerOrDeveloper(
         releasePlanningRoleCheck, plan.getProductId(), actorEmployeeId, "create a release note");
     if (releaseNoteRepository.existsByReleasePlanId(releasePlanId)) {
