@@ -18,4 +18,9 @@ final class NotFoundExceptions {
     return new EntityNotFoundException(
         "Release note not found: release plan " + releasePlanId.value());
   }
+
+  /** デプロイ結果が存在しない場合の例外。 */
+  static EntityNotFoundException deployResult(SnowflakeId deployResultId) {
+    return new EntityNotFoundException("Deploy result not found: " + deployResultId.value());
+  }
 }
