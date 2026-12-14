@@ -166,7 +166,7 @@ class ServiceRegistryWorkflowTest {
               .toList();
 
       assertThat(guardedSteps)
-          .hasSize(3)
+          .hasSize(4)
           .allSatisfy(
               step ->
                   assertThat(step.get("if"))
@@ -213,7 +213,13 @@ class ServiceRegistryWorkflowTest {
               .map(step -> step.get("run"))
               .toList();
 
-      assertThat(commands).isEqualTo(List.of("chmod +x gradlew", registryJob.command));
+      assertThat(commands)
+          .isEqualTo(
+              List.of(
+                  "mkdir -p ~/.gradle/init.d\n"
+                      + "cp .github/gradle/maven-central-mirror.init.gradle.kts ~/.gradle/init.d/\n",
+                  "chmod +x gradlew",
+                  registryJob.command));
     }
 
     @ParameterizedTest
