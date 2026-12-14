@@ -5,7 +5,7 @@ import undecided.agiloom.releaseManagement.spi.ReleaseSuccessMetric;
 import undecided.agiloom.releaseManagement.spi.ReleaseSuccessMetricStatus;
 
 /**
- * 成功指標のレスポンス（成功指標のコマンド API の応答）。ID は JavaScript の Number 精度対策のため文字列で返す。目標値は桁数の上限
+ * 成功指標（INF-AD-05）の API の応答。ID は JavaScript の Number 精度対策のため文字列で返す。目標値は桁数の上限
  * （{@link ReleaseSuccessMetric#TARGET_VALUE_MAX_DIGITS}）により JavaScript で正確に扱えるため、数値で返す。
  *
  * @param id 成功指標の ID
