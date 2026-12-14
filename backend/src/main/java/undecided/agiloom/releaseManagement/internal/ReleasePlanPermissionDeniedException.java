@@ -7,6 +7,7 @@ package undecided.agiloom.releaseManagement.internal;
  *   <li>計画（UC-AD-001 関連アクター ACT-02・ACT-04）: 対象プロダクトのいずれかのチームの PO または開発者のみ
  *   <li>更新（UC-AD-002 関連アクター ACT-02・ACT-04）: 計画が属するプロダクトのいずれかのチームの PO または開発者のみ
  *   <li>リリースノートの作成（UC-AD-004 関連アクター ACT-02・ACT-04、BUC-AD-02 制約2）: 計画が属するプロダクトのいずれかのチームの PO または開発者のみ
+ *   <li>デプロイの実行（UC-AD-007 関連アクター ACT-04、BUC-AD-03 制約2）: 計画が属するプロダクトのいずれかのチームの開発者のみ（PO は含まない）
  * </ul>
  */
 class ReleasePlanPermissionDeniedException extends RuntimeException {

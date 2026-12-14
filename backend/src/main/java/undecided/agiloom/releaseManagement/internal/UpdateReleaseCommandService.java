@@ -53,10 +53,7 @@ class UpdateReleaseCommandService {
     SnowflakeId releasePlanId = command.releasePlanId();
     SnowflakeId actorEmployeeId = command.actorEmployeeId();
 
-    ReleasePlan plan =
-        releasePlanRepository
-            .findById(releasePlanId)
-            .orElseThrow(() -> NotFoundExceptions.releasePlan(releasePlanId));
+    ReleasePlan plan = ReleasePlanLookup.getExisting(releasePlanRepository, releasePlanId);
     SnowflakeId productId = plan.getProductId();
 
     ReleasePlanningPermissions.requireProductOwnerOrDeveloper(

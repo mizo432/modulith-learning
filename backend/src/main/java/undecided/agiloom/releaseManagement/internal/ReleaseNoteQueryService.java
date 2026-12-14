@@ -59,10 +59,7 @@ class ReleaseNoteQueryService {
    * @throws jakarta.persistence.EntityNotFoundException リリース計画が存在しない場合、または計画にリリースノートがない場合
    */
   ReleaseNoteView getByReleasePlanId(SnowflakeId releasePlanId) {
-    ReleasePlan plan =
-        releasePlanRepository
-            .findById(releasePlanId)
-            .orElseThrow(() -> NotFoundExceptions.releasePlan(releasePlanId));
+    ReleasePlan plan = ReleasePlanLookup.getExisting(releasePlanRepository, releasePlanId);
     ReleaseNote note =
         releaseNoteRepository
             .findByReleasePlanId(releasePlanId)
