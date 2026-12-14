@@ -14,12 +14,13 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** リリース計画・リリースノート（UC-AD-004・UC-AD-005）APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
+/** リリース計画・リリースノート（UC-AD-004〜UC-AD-006）APIの例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。 */
 @RestControllerAdvice(
     assignableTypes = {
       ReleasePlanCommandController.class,
       ReleasePlanQueryController.class,
-      ReleaseNoteCommandController.class
+      ReleaseNoteCommandController.class,
+      ReleaseNoteQueryController.class
     })
 class ReleasePlanExceptionHandler {
 
@@ -45,7 +46,7 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
   }
 
-  /** 存在しないリリース計画の更新・参照と、存在しないリリースノートの更新は 404 とする（UC-AD-002〜UC-AD-005 の前置条件）。 */
+  /** 存在しないリリース計画の更新・参照と、存在しないリリースノートの更新・参照は 404 とする（UC-AD-002〜UC-AD-006 の前置条件）。 */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());

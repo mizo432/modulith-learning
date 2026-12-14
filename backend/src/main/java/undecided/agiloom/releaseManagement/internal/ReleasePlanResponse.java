@@ -2,11 +2,9 @@ package undecided.agiloom.releaseManagement.internal;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import undecided.agiloom.releaseManagement.spi.ReleasePlan;
 import undecided.agiloom.releaseManagement.spi.ReleasePlanStatus;
-import undecided.supporting.snowflake.SnowflakeId;
 
 /**
  * リリース計画のレスポンス。ID は JavaScript の Number 精度対策のため文字列で返す。
@@ -36,20 +34,15 @@ record ReleasePlanResponse(
 
   static ReleasePlanResponse from(ReleasePlan plan) {
     return new ReleasePlanResponse(
-        idString(plan.getId()),
-        idString(plan.getProductId()),
+        ResponseIds.of(plan.getId()),
+        ResponseIds.of(plan.getProductId()),
         plan.getName(),
         plan.getTargetVersion(),
         plan.getPlannedDate(),
         plan.getDependencies(),
         plan.getStatus(),
-        idString(plan.getCreatedBy()),
+        ResponseIds.of(plan.getCreatedBy()),
         plan.getCreatedAt(),
         plan.getUpdatedAt());
-  }
-
-  /** ID を応答用の文字列にする（JavaScript の Number 精度対策）。 */
-  private static String idString(SnowflakeId id) {
-    return Objects.requireNonNull(id.value()).toString();
   }
 }
