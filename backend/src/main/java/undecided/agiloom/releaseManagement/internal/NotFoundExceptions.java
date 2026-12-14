@@ -19,6 +19,16 @@ final class NotFoundExceptions {
         "Release note not found: release plan " + releasePlanId.value());
   }
 
+  /** リリース計画に成功指標が存在しない場合の例外。 */
+  static EntityNotFoundException successMetricOf(
+      SnowflakeId releasePlanId, SnowflakeId successMetricId) {
+    return new EntityNotFoundException(
+        "Success metric not found: release plan "
+            + releasePlanId.value()
+            + ", success metric "
+            + successMetricId.value());
+  }
+
   /** デプロイ結果が存在しない場合の例外。 */
   static EntityNotFoundException deployResult(SnowflakeId deployResultId) {
     return new EntityNotFoundException("Deploy result not found: " + deployResultId.value());
