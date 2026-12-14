@@ -264,4 +264,81 @@ class ReleasePlanningRoleCheckImplTest {
 
     assertThat(roleCheck.isDeveloper(PRODUCT_ID, DEVELOPER_ID)).isFalse();
   }
+
+  // ---- isProductOwner（UC-AD-010 成功指標を定義する、BUC-AD-05 制約2: 成功指標の定義・更新は PO のみ） ----
+
+  @Test
+  @DisplayName("isProductOwner: プロダクトのチームのPOはtrueを返す（ACT-02）")
+  void isProductOwnerShouldAllowProductOwner() {
+    givenActiveProduct(standardTeam());
+
+    assertThat(roleCheck.isProductOwner(PRODUCT_ID, PO_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("isProductOwner: メンバーリストに含まれていないPOも、チームのPOとしてtrueを返す")
+  void isProductOwnerShouldAllowProductOwnerNotInMemberList() {
+    givenActiveProduct(team(TEAM_A_ID, PO_ID, SM_ID, List.of(DEVELOPER_ID)));
+
+    assertThat(roleCheck.isProductOwner(PRODUCT_ID, PO_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("isProductOwner: 開発者（PO・SMでないメンバー）はfalseを返す（ACT-04 は成功指標を定義できない）")
+  void isProductOwnerShouldRejectDeveloper() {
+    givenActiveProduct(standardTeam());
+
+    assertThat(roleCheck.isProductOwner(PRODUCT_ID, DEVELOPER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("isProductOwner: SMはメンバーリストに含まれていてもfalseを返す")
+  void isProductOwnerShouldRejectScrumMaster() {
+    givenActiveProduct(standardTeam());
+
+    assertThat(roleCheck.isProductOwner(PRODUCT_ID, SM_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("isProductOwner: プロダクトのどのチームにも属さない従業員はfalseを返す")
+  void isProductOwnerShouldRejectOutsider() {
+    givenActiveProduct(standardTeam());
+
+    assertThat(roleCheck.isProductOwner(PRODUCT_ID, OUTSIDER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("isProductOwner: チームが複数あるとき、2つ目のチームのPOもtrueを返す（いずれかのチームで判定する）")
+  void isProductOwnerShouldAllowProductOwnerOfSecondTeam() {
+    givenActiveProduct(
+        standardTeam(), team(TEAM_B_ID, OUTSIDER_ID, null, List.of(OUTSIDER_ID)));
+
+    assertThat(roleCheck.isProductOwner(PRODUCT_ID, OUTSIDER_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("isProductOwner: チームのないプロダクトではfalseを返す")
+  void isProductOwnerShouldRejectWhenProductHasNoTeam() {
+    givenActiveProduct();
+
+    assertThat(roleCheck.isProductOwner(PRODUCT_ID, PO_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("isProductOwner: 論理削除済みのプロダクトでは、チームのPOでもfalseを返す")
+  void isProductOwnerShouldRejectWhenProductDeleted() {
+    givenProduct(true, List.of(standardTeam()));
+
+    assertThat(roleCheck.isProductOwner(PRODUCT_ID, PO_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("isProductOwner: 存在しないプロダクトではfalseを返す")
+  void isProductOwnerShouldRejectWhenProductMissing() {
+    when(productRepository.findById(PRODUCT_ID)).thenReturn(Optional.empty());
+    when(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).thenReturn(Optional.empty());
+    when(scrumTeamRepository.findByProductId(PRODUCT_ID)).thenReturn(List.of());
+
+    assertThat(roleCheck.isProductOwner(PRODUCT_ID, PO_ID)).isFalse();
+  }
 }
