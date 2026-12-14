@@ -55,6 +55,7 @@ class ReleaseSuccessMetricCommandControllerTest {
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 12, 14, 10, 30);
 
   @Mock private DefineReleaseSuccessMetricCommandService defineReleaseSuccessMetricCommandService;
+  @Mock private UpdateReleaseSuccessMetricCommandService updateReleaseSuccessMetricCommandService;
   @Mock private ReleaseSuccessMetricQueryService releaseSuccessMetricQueryService;
 
   private MockMvc mockMvc;
@@ -64,7 +65,9 @@ class ReleaseSuccessMetricCommandControllerTest {
     mockMvc =
         MockMvcBuilders.standaloneSetup(
                 new ReleaseSuccessMetricCommandController(
-                    defineReleaseSuccessMetricCommandService, releaseSuccessMetricQueryService))
+                    defineReleaseSuccessMetricCommandService,
+                    updateReleaseSuccessMetricCommandService,
+                    releaseSuccessMetricQueryService))
             .setControllerAdvice(new ReleasePlanExceptionHandler())
             .build();
   }
