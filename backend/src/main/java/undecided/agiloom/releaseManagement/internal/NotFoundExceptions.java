@@ -1,0 +1,21 @@
+package undecided.agiloom.releaseManagement.internal;
+
+import jakarta.persistence.EntityNotFoundException;
+import undecided.supporting.snowflake.SnowflakeId;
+
+/** リリース管理で対象が存在しない場合の例外（404、RFC 9457）を作る。メッセージの書式をこのクラスに集める。 */
+final class NotFoundExceptions {
+
+  private NotFoundExceptions() {}
+
+  /** リリース計画が存在しない場合の例外。 */
+  static EntityNotFoundException releasePlan(SnowflakeId releasePlanId) {
+    return new EntityNotFoundException("Release plan not found: " + releasePlanId.value());
+  }
+
+  /** リリース計画にリリースノートが存在しない場合の例外。 */
+  static EntityNotFoundException releaseNoteOf(SnowflakeId releasePlanId) {
+    return new EntityNotFoundException(
+        "Release note not found: release plan " + releasePlanId.value());
+  }
+}
