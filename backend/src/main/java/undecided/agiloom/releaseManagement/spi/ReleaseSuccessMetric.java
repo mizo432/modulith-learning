@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * リリースの成功指標（INF-AD-05、UC-AD-010）。
+ * リリースの成功指標（INF-AD-05、UC-AD-010 定義・UC-AD-011 更新）。
  *
  * <p>1 つのリリース計画（INF-AD-01）に複数の成功指標が関連付く（多対1）。指標名が同じなら同じ成功指標とみなし（INF-AD-05 同一性）、
  * 同じ計画の中で指標名を一意にする（docs/plans/issue-783-plan.md R6）。初期状態は定義済。目標値は正の整数（UC-AD-010 制約2、R1）。
@@ -72,23 +72,18 @@ public class ReleaseSuccessMetric {
   @Column(nullable = false, updatable = false, length = NAME_MAX_LENGTH)
   protected String name;
 
-  /** 目標値（必須、正の整数）。 */
-  @Column(name = "target_value", nullable = false, updatable = false)
+  /** 目標値（必須、正の整数。UC-AD-011 で更新できる）。 */
+  @Column(name = "target_value", nullable = false)
   protected long targetValue;
 
-  /** 測定方法（必須）。 */
-  @Column(
-      name = "measurement_method",
-      nullable = false,
-      updatable = false,
-      length = MEASUREMENT_METHOD_MAX_LENGTH)
+  /** 測定方法（必須。UC-AD-011 で更新できる）。 */
+  @Column(name = "measurement_method", nullable = false, length = MEASUREMENT_METHOD_MAX_LENGTH)
   protected String measurementMethod;
 
-  /** 測定頻度（必須。カテゴリーのコード値）。 */
+  /** 測定頻度（必須。カテゴリーのコード値。UC-AD-011 で更新できる）。 */
   @Column(
       name = "measurement_frequency",
       nullable = false,
-      updatable = false,
       length = MEASUREMENT_FREQUENCY_MAX_LENGTH)
   protected String measurementFrequency;
 
@@ -176,18 +171,10 @@ public class ReleaseSuccessMetric {
     Objects.requireNonNull(createdBy, "createdBy");
     Objects.requireNonNull(createdAt, "createdAt");
     ReleaseTextRules.requireText(name, "Name", NAME_MAX_LENGTH);
-    ReleaseTextRules.requireText(
-        measurementMethod, "Measurement method", MEASUREMENT_METHOD_MAX_LENGTH);
-    ReleaseTextRules.requireText(
-        measurementFrequency, "Measurement frequency", MEASUREMENT_FREQUENCY_MAX_LENGTH);
-    if (!measurementFrequency.matches(MEASUREMENT_FREQUENCY_PATTERN)) {
-      throw new IllegalArgumentException(
-          "Measurement frequency must consist of uppercase letters and underscores");
-    }
+    validateMeasurementMethod(measurementMethod);
+    validateMeasurementFrequency(measurementFrequency);
     ReleaseTextRules.requireText(unit, "Unit", UNIT_MAX_LENGTH);
-    if (targetValue < TARGET_VALUE_MIN) {
-      throw new IllegalArgumentException("Target value must be a positive integer");
-    }
+    validateTargetValue(targetValue);
     return new ReleaseSuccessMetric(
         id,
         releasePlanId,
@@ -198,5 +185,74 @@ public class ReleaseSuccessMetric {
         unit,
         createdBy,
         createdAt);
+  }
+
+  /**
+   * 目標値・測定方法・測定頻度を置き換え、更新日時を記録する（UC-AD-011 基本フロー4〜6）。ID・リリース計画・指標名・単位・状態・
+   * 作成者・作成日時は変えない（docs/plans/issue-784-plan.md U1・U4）。終端状態（達成）を入力の検証より先に拒否し、3 項目を
+   * すべて検証してから書き換えるため、拒否した場合はどの項目も変わらない。検証の規則は定義（UC-AD-010）と同じ。操作者の権限の
+   * 検証は呼び出し側で行う。
+   *
+   * @param targetValue 目標値（1 以上）
+   * @param measurementMethod 測定方法
+   * @param measurementFrequency 測定頻度（英大文字とアンダースコアのコード値）
+   * @param now 更新日時
+   * @throws NullPointerException 測定方法・測定頻度・更新日時のいずれかが null の場合
+   * @throws IllegalStateException 終端状態（達成）の成功指標の場合
+   * @throws IllegalArgumentException 測定方法・測定頻度が空白の場合、最大文字数を超える場合、測定頻度がコード値の形式でない場合、
+   *     目標値が 1 未満の場合
+   */
+  public void update(
+      long targetValue, String measurementMethod, String measurementFrequency, LocalDateTime now) {
+    Objects.requireNonNull(measurementMethod, "measurementMethod");
+    Objects.requireNonNull(measurementFrequency, "measurementFrequency");
+    Objects.requireNonNull(now, "now");
+    if (status.isTerminal()) {
+      throw new IllegalStateException(
+          "Success metric cannot be updated in status " + status + ": success metric " + id.value());
+    }
+    validateMeasurementMethod(measurementMethod);
+    validateMeasurementFrequency(measurementFrequency);
+    validateTargetValue(targetValue);
+
+    this.targetValue = targetValue;
+    this.measurementMethod = measurementMethod;
+    this.measurementFrequency = measurementFrequency;
+    this.updatedAt = now;
+  }
+
+  /**
+   * 測定方法を検証する（UC-AD-010・UC-AD-011 制約1）。
+   *
+   * @throws IllegalArgumentException 空白だけの場合、または最大文字数を超える場合
+   */
+  private static void validateMeasurementMethod(String measurementMethod) {
+    ReleaseTextRules.requireText(
+        measurementMethod, "Measurement method", MEASUREMENT_METHOD_MAX_LENGTH);
+  }
+
+  /**
+   * 測定頻度を検証する（BUC-AD-05 制約1、ADR-004 カテゴリーのコード値）。
+   *
+   * @throws IllegalArgumentException 空白だけの場合、最大文字数を超える場合、またはコード値の形式でない場合
+   */
+  private static void validateMeasurementFrequency(String measurementFrequency) {
+    ReleaseTextRules.requireText(
+        measurementFrequency, "Measurement frequency", MEASUREMENT_FREQUENCY_MAX_LENGTH);
+    if (!measurementFrequency.matches(MEASUREMENT_FREQUENCY_PATTERN)) {
+      throw new IllegalArgumentException(
+          "Measurement frequency must consist of uppercase letters and underscores");
+    }
+  }
+
+  /**
+   * 目標値を検証する（UC-AD-010・UC-AD-011 制約2）。
+   *
+   * @throws IllegalArgumentException 1 未満の場合
+   */
+  private static void validateTargetValue(long targetValue) {
+    if (targetValue < TARGET_VALUE_MIN) {
+      throw new IllegalArgumentException("Target value must be a positive integer");
+    }
   }
 }

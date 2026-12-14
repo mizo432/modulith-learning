@@ -4,8 +4,8 @@ import undecided.agiloom.releaseManagement.spi.ReleasePlanningRoleCheck;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * リリース管理の操作を、プロダクトの PO または開発者（ACT-02・ACT-04）、デプロイの実行では開発者（ACT-04）、成功指標の定義では
- * PO（ACT-02）だけに許す。
+ * リリース管理の操作を、プロダクトの PO または開発者（ACT-02・ACT-04）、デプロイの実行では開発者（ACT-04）、成功指標の定義・更新
+ * では PO（ACT-02）だけに許す。
  */
 final class ReleasePlanningPermissions {
 
@@ -44,7 +44,7 @@ final class ReleasePlanningPermissions {
   }
 
   /**
-   * 操作者がプロダクトの PO であることを確かめる。成功指標の定義（UC-AD-010、BUC-AD-05 制約2）は PO だけに許し、開発者は含めない。
+   * 操作者がプロダクトの PO であることを確かめる。成功指標の定義・更新（UC-AD-010・UC-AD-011、BUC-AD-05 制約2）は PO だけに許し、開発者は含めない。
    *
    * @param operation 拒否メッセージに含める操作名（例: "define a success metric"）
    * @throws ReleasePlanPermissionDeniedException PO でない場合
