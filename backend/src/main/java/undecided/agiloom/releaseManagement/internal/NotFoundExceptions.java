@@ -68,6 +68,16 @@ final class NotFoundExceptions {
     return new EntityNotFoundException("Retrospective not found: " + retrospectiveId.value());
   }
 
+  /** レトロスペクティブに改善アクションが存在しない場合の例外（UC-AD-020 前置条件）。 */
+  static EntityNotFoundException improvementActionOf(
+      SnowflakeId retrospectiveId, SnowflakeId improvementActionId) {
+    return new EntityNotFoundException(
+        "Improvement action not found: retrospective "
+            + retrospectiveId.value()
+            + ", improvement action "
+            + improvementActionId.value());
+  }
+
   /** 利用状況が存在しない場合の例外。 */
   static EntityNotFoundException usage(SnowflakeId usageId) {
     return new EntityNotFoundException("Usage not found: " + usageId.value());
