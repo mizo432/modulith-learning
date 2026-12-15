@@ -64,8 +64,8 @@ final class ReleasePlanningPermissions {
   }
 
   /**
-   * 操作者がプロダクトの SM または開発者であることを確かめる。レトロスペクティブの記録（UC-AD-017 関連アクター ACT-03・ACT-04、
-   * BUC-AD-08）は SM と開発者だけに許し、PO は含めない。
+   * 操作者がプロダクトの SM または開発者であることを確かめる。レトロスペクティブの管理（BUC-AD-08）での記録（レトロスペクティブ
+   * UC-AD-017・改善アクション UC-AD-019、関連アクター ACT-03・ACT-04）は SM と開発者だけに許し、PO は含めない。
    *
    * @param operation 拒否メッセージに含める操作名（例: "record a retrospective"）
    * @throws ReleasePlanPermissionDeniedException SM でも開発者でもない場合

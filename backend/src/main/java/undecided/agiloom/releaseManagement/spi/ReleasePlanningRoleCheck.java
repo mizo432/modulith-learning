@@ -42,7 +42,8 @@ public interface ReleasePlanningRoleCheck {
 
   /**
    * 従業員が、指定したプロダクトのいずれかのチームの SM または開発者（メンバーで PO でも SM でもない従業員）であるかを返します。
-   * レトロスペクティブの記録は SM と開発者だけに許す（UC-AD-017 関連アクター ACT-03・ACT-04、BUC-AD-08）ため、PO は含めません。
+   * レトロスペクティブの管理（BUC-AD-08）での記録（レトロスペクティブ UC-AD-017・改善アクション UC-AD-019）は SM と開発者だけに許す
+   * （関連アクター ACT-03・ACT-04）ため、PO は含めません。
    *
    * @param productId プロダクトの ID
    * @param employeeId 従業員の ID

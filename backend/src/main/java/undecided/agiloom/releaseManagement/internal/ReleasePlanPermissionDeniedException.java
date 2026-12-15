@@ -10,6 +10,7 @@ package undecided.agiloom.releaseManagement.internal;
  *   <li>デプロイの実行（UC-AD-007 関連アクター ACT-04、BUC-AD-03 制約2）: 計画が属するプロダクトのいずれかのチームの開発者のみ（PO は含まない）
  *   <li>成功指標の定義（UC-AD-010 関連アクター ACT-02、BUC-AD-05 制約2）: 計画が属するプロダクトのいずれかのチームの PO のみ（開発者は含まない）
  *   <li>レトロスペクティブの記録（UC-AD-017 関連アクター ACT-03・ACT-04、BUC-AD-08）: スプリントが属するプロダクトのいずれかのチームの SM または開発者のみ（PO は含まない）
+ *   <li>改善アクションの記録（UC-AD-019 関連アクター ACT-03・ACT-04、BUC-AD-08 制約2）: レトロスペクティブのスプリントが属するプロダクトのいずれかのチームの SM または開発者のみ（PO は含まない）
  * </ul>
  */
 class ReleasePlanPermissionDeniedException extends RuntimeException {
