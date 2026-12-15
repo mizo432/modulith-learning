@@ -56,6 +56,7 @@ class ImprovementActionCommandControllerTest {
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 12, 15, 10, 30);
 
   @Mock private RecordImprovementActionCommandService recordImprovementActionCommandService;
+  @Mock private UpdateImprovementActionCommandService updateImprovementActionCommandService;
   @Mock private ImprovementActionQueryService improvementActionQueryService;
 
   private MockMvc mockMvc;
@@ -65,7 +66,9 @@ class ImprovementActionCommandControllerTest {
     mockMvc =
         MockMvcBuilders.standaloneSetup(
                 new ImprovementActionCommandController(
-                    recordImprovementActionCommandService, improvementActionQueryService))
+                    recordImprovementActionCommandService,
+                    updateImprovementActionCommandService,
+                    improvementActionQueryService))
             .setControllerAdvice(new ReleasePlanExceptionHandler())
             .build();
   }
@@ -197,6 +200,7 @@ class ImprovementActionCommandControllerTest {
       assertThat(JsonPath.<Object>read(json, "$.status")).isEqualTo("NOT_STARTED");
       assertThat(JsonPath.<Object>read(json, "$.createdAt")).isEqualTo("2026-12-15T10:30:00");
       assertThat(JsonPath.<Object>read(json, "$.updatedAt")).isEqualTo("2026-12-15T10:30:00");
+      verifyNoInteractions(updateImprovementActionCommandService);
     }
 
     @Test
