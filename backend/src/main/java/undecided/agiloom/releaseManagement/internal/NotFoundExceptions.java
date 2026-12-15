@@ -39,6 +39,15 @@ final class NotFoundExceptions {
             + hypothesisVerificationId.value());
   }
 
+  /** リリース計画にフィードバックが存在しない場合の例外。 */
+  static EntityNotFoundException feedbackOf(SnowflakeId releasePlanId, SnowflakeId feedbackId) {
+    return new EntityNotFoundException(
+        "Feedback not found: release plan "
+            + releasePlanId.value()
+            + ", feedback "
+            + feedbackId.value());
+  }
+
   /** デプロイ結果が存在しない場合の例外。 */
   static EntityNotFoundException deployResult(SnowflakeId deployResultId) {
     return new EntityNotFoundException("Deploy result not found: " + deployResultId.value());
