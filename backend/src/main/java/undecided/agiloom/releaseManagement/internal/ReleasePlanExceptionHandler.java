@@ -71,7 +71,7 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
   }
 
-  /** 情報の同一性・単一性に反する登録（同時の登録による一意制約違反をサービスが変換したものを含む）、終端状態の情報の変更、同時の更新は 409 とし、サービスのメッセージを detail に返す。どの規則で拒否するかは各サービスとドメインに書く。 */
+  /** 情報の同一性・単一性に反する登録（同時の登録による一意制約違反をサービスが変換したものを含む）、終端状態の情報の変更、状態遷移ルールに反する状態の変更、同時の更新は 409 とし、サービスのメッセージを detail に返す。どの規則で拒否するかは各サービスとドメインに書く。 */
   @ExceptionHandler(IllegalStateException.class)
   ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
     return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());

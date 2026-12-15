@@ -2,6 +2,7 @@ package undecided.agiloom.releaseManagement.internal;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import org.jspecify.annotations.Nullable;
 import undecided.agiloom.releaseManagement.spi.ImprovementAction;
 import undecided.agiloom.releaseManagement.spi.ImprovementActionStatus;
 
@@ -15,6 +16,7 @@ import undecided.agiloom.releaseManagement.spi.ImprovementActionStatus;
  * @param assignee 担当者の名前
  * @param dueDate 期限
  * @param status 状態（コード値）
+ * @param progress 進捗（UC-AD-020 で更新するまでは null）
  * @param createdBy 作成者（従業員の ID）
  * @param createdAt 作成日時
  * @param updatedAt 更新日時
@@ -27,6 +29,7 @@ record ImprovementActionResponse(
     String assignee,
     LocalDate dueDate,
     ImprovementActionStatus status,
+    @Nullable String progress,
     String createdBy,
     LocalDateTime createdAt,
     LocalDateTime updatedAt) {
@@ -40,6 +43,7 @@ record ImprovementActionResponse(
         action.getAssignee(),
         action.getDueDate(),
         action.getStatus(),
+        action.getProgress(),
         ResponseIds.of(action.getCreatedBy()),
         action.getCreatedAt(),
         action.getUpdatedAt());

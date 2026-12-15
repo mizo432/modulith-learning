@@ -21,7 +21,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * <p>レトロスペクティブ（INF-AD-08）1 件に複数付く独立した集約で、レトロスペクティブは ID で参照する（docs/plans/issue-792-plan.md
  * R3・R11）。UC-AD-019 の「改善アクション」は内容（content）として持つ（R1）。アクション名・担当者・期限が同じなら同じ改善アクション
  * で、同一性はレトロスペクティブごとに一意とする（INF-AD-09 同一性、R7）。項目の最大文字数は定数を正とし、検証・列定義・テストはこの
- * 定数を参照する（ADR-002）。
+ * 定数を参照する（ADR-002）。更新の規則は {@link #update} に書く。
  */
 @Entity
 @Table(
@@ -50,6 +50,12 @@ public class ImprovementAction {
   /** 状態（status）コード値の最大文字数。 */
   public static final int STATUS_MAX_LENGTH = 20;
 
+  /**
+   * 進捗（UC-AD-020 の「進捗」）の最大文字数（項目辞書・INF・UC に定めがないため EVT-AD-013 の更新内容に合わせる、
+   * docs/plans/issue-793-plan.md P2）。
+   */
+  public static final int PROGRESS_MAX_LENGTH = 2000;
+
   /** 改善アクションの一意な識別子（Snowflake ID、アプリ側で採番）。 */
   @Id protected SnowflakeId id;
 
@@ -77,6 +83,12 @@ public class ImprovementAction {
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = STATUS_MAX_LENGTH)
   protected ImprovementActionStatus status;
+
+  /**
+   * 進捗（UC-AD-020 基本フロー4、docs/plans/issue-793-plan.md P1）。記録（UC-AD-019）では入力しないため、最初の更新までは null。
+   */
+  @Column(length = PROGRESS_MAX_LENGTH)
+  protected @Nullable String progress;
 
   /** 作成者（記録した従業員の ID、R6）。 */
   @Column(name = "created_by", nullable = false, updatable = false)
@@ -154,5 +166,45 @@ public class ImprovementAction {
 
     return new ImprovementAction(
         id, retrospectiveId, name, content, assignee, dueDate, createdBy, createdAt);
+  }
+
+  /**
+   * 改善アクションの進捗と状態を修正する（UC-AD-020 基本フロー4〜6）。修正できるのは進捗と状態だけで（P4）、状態は遷移ルールに
+   * 従う（制約2、{@link ImprovementActionStatus#canTransitionTo}）。終端状態（効果確認中）の改善アクションは、入力の検証より先に
+   * 拒否する。拒否した場合は何も変えない。更新者は INF-AD-09 に属性がないため保存しない（P6）。関連レトロスペクティブの存在、
+   * 所属、操作者の権限は呼び出し側で確かめる。
+   *
+   * @param progress 進捗
+   * @param status 更新後の状態
+   * @param now 更新日時
+   * @throws NullPointerException 引数のいずれかが null の場合
+   * @throws IllegalStateException 終端状態の改善アクションの場合、または状態遷移ルールに反する場合（制約2）
+   * @throws IllegalArgumentException 進捗が空白だけの場合（制約1）、または最大文字数を超える場合
+   */
+  public void update(String progress, ImprovementActionStatus status, LocalDateTime now) {
+    Objects.requireNonNull(progress, "progress");
+    Objects.requireNonNull(status, "status");
+    Objects.requireNonNull(now, "now");
+    if (this.status.isTerminal()) {
+      throw new IllegalStateException(
+          "Improvement action cannot be updated in status "
+              + this.status
+              + ": improvement action "
+              + id.value());
+    }
+    if (!this.status.canTransitionTo(status)) {
+      throw new IllegalStateException(
+          "Improvement action cannot change status from "
+              + this.status
+              + " to "
+              + status
+              + ": improvement action "
+              + id.value());
+    }
+    ReleaseTextRules.requireText(progress, "Progress", PROGRESS_MAX_LENGTH);
+
+    this.progress = progress;
+    this.status = status;
+    this.updatedAt = now;
   }
 }
