@@ -7,8 +7,8 @@ import undecided.agiloom.releaseManagement.spi.Retrospective;
 import undecided.agiloom.releaseManagement.spi.RetrospectiveStatus;
 
 /**
- * レトロスペクティブのレスポンス。ID は JavaScript の Number 精度対策のため文字列で返す。Try はリクエストと同じく JSON では try
- * とする。
+ * レトロスペクティブのレスポンス。記録のコマンド API と参照の API で共用する。ID は JavaScript の Number 精度対策のため文字列で
+ * 返す。Try はリクエストと同じく JSON では try とする。
  *
  * @param id レトロスペクティブの ID
  * @param sprintId 対象のスプリントの ID

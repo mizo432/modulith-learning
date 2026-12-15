@@ -58,6 +58,11 @@ final class NotFoundExceptions {
     return new EntityNotFoundException("Sprint not found: " + sprintId.value());
   }
 
+  /** スプリントにレトロスペクティブが存在しない場合の例外（UC-AD-018 前置条件）。 */
+  static EntityNotFoundException retrospectiveOf(SnowflakeId sprintId) {
+    return new EntityNotFoundException("Retrospective not found: sprint " + sprintId.value());
+  }
+
   /** 利用状況が存在しない場合の例外。 */
   static EntityNotFoundException usage(SnowflakeId usageId) {
     return new EntityNotFoundException("Usage not found: " + usageId.value());
