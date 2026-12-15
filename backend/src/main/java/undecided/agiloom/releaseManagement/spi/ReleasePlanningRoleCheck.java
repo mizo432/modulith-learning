@@ -3,7 +3,7 @@ package undecided.agiloom.releaseManagement.spi;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * 従業員が、リリース管理の操作をできるプロダクトでの役割（PO・開発者）を持つかを判定するポート。どの操作にどの役割を求めるかは、
+ * 従業員が、リリース管理の操作をできるプロダクトでの役割（PO・SM・開発者）を持つかを判定するポート。どの操作にどの役割を求めるかは、
  * 各メソッドの説明と呼び出し側（ReleasePlanningPermissions）に書く。
  *
  * <p>プロダクトとスクラムチームの正は productDiscovery モジュールにある。本モジュールから直接参照せず、
@@ -39,4 +39,14 @@ public interface ReleasePlanningRoleCheck {
    * @return PO であれば true。プロダクトが存在しない（論理削除済みを含む）、またはチームがない場合は false
    */
   boolean isProductOwner(SnowflakeId productId, SnowflakeId employeeId);
+
+  /**
+   * 従業員が、指定したプロダクトのいずれかのチームの SM または開発者（メンバーで PO でも SM でもない従業員）であるかを返します。
+   * レトロスペクティブの記録は SM と開発者だけに許す（UC-AD-017 関連アクター ACT-03・ACT-04、BUC-AD-08）ため、PO は含めません。
+   *
+   * @param productId プロダクトの ID
+   * @param employeeId 従業員の ID
+   * @return SM または開発者であれば true。プロダクトが存在しない（論理削除済みを含む）、またはチームがない場合は false
+   */
+  boolean isScrumMasterOrDeveloper(SnowflakeId productId, SnowflakeId employeeId);
 }

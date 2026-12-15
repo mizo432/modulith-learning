@@ -39,6 +39,13 @@ class ReleasePlanningRoleCheckImpl implements ReleasePlanningRoleCheck {
     return anyTeamMatches(productId, team -> team.isProductOwner(employeeId));
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public boolean isScrumMasterOrDeveloper(SnowflakeId productId, SnowflakeId employeeId) {
+    return anyTeamMatches(
+        productId, team -> team.isScrumMaster(employeeId) || isTeamDeveloper(team, employeeId));
+  }
+
   /**
    * 未削除のプロダクトのいずれかのチームが条件を満たすかを返す。プロダクトが存在しない（論理削除済みを含む）、またはチームがない場合は
    * false。

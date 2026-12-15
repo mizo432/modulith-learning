@@ -30,7 +30,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       HypothesisVerificationCommandController.class,
       HypothesisVerificationQueryController.class,
       ReleaseFeedbackCommandController.class,
-      ReleaseFeedbackQueryController.class
+      ReleaseFeedbackQueryController.class,
+      RetrospectiveCommandController.class
     })
 class ReleasePlanExceptionHandler {
 
@@ -56,7 +57,7 @@ class ReleasePlanExceptionHandler {
     return problem(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
   }
 
-  /** 操作・参照の対象（リリース計画と、計画に関連付く情報）が存在しない場合は 404 とする。別の計画に属する情報を計画の下のパスで指定した場合も、存在しないものとして扱う。どの対象を確かめるかは各サービスに書く。 */
+  /** 操作・参照の対象が存在しない場合は 404 とする。別の計画に属する情報を計画の下のパスで指定した場合も、存在しないものとして扱う。どの対象を確かめるかは各サービスに書く。 */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
     return problem(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
