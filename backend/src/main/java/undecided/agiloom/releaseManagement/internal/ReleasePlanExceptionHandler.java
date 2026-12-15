@@ -32,7 +32,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       ReleaseFeedbackCommandController.class,
       ReleaseFeedbackQueryController.class,
       RetrospectiveCommandController.class,
-      RetrospectiveQueryController.class
+      RetrospectiveQueryController.class,
+      ImprovementActionCommandController.class
     })
 class ReleasePlanExceptionHandler {
 
