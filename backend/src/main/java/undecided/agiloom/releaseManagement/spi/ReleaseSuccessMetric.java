@@ -50,7 +50,7 @@ public class ReleaseSuccessMetric {
   public static final int MEASUREMENT_FREQUENCY_MAX_LENGTH = 50;
 
   /** 測定頻度（カテゴリーのコード値）の形式。英大文字とアンダースコアだけ（ADR-004、R5）。 */
-  public static final String MEASUREMENT_FREQUENCY_PATTERN = "^[A-Z_]+$";
+  public static final String MEASUREMENT_FREQUENCY_PATTERN = ReleaseTextRules.CATEGORY_CODE_PATTERN;
 
   /** 状態（status）コード値の最大文字数。 */
   public static final int STATUS_MAX_LENGTH = 20;
@@ -239,10 +239,7 @@ public class ReleaseSuccessMetric {
   private static void validateMeasurementFrequency(String measurementFrequency) {
     ReleaseTextRules.requireText(
         measurementFrequency, "Measurement frequency", MEASUREMENT_FREQUENCY_MAX_LENGTH);
-    if (!measurementFrequency.matches(MEASUREMENT_FREQUENCY_PATTERN)) {
-      throw new IllegalArgumentException(
-          "Measurement frequency must consist of uppercase letters and underscores");
-    }
+    ReleaseTextRules.requireCategoryCode(measurementFrequency, "Measurement frequency");
   }
 
   /**

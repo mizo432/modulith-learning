@@ -29,6 +29,16 @@ final class NotFoundExceptions {
             + successMetricId.value());
   }
 
+  /** リリース計画に仮説検証が存在しない場合の例外。 */
+  static EntityNotFoundException hypothesisVerificationOf(
+      SnowflakeId releasePlanId, SnowflakeId hypothesisVerificationId) {
+    return new EntityNotFoundException(
+        "Hypothesis verification not found: release plan "
+            + releasePlanId.value()
+            + ", hypothesis verification "
+            + hypothesisVerificationId.value());
+  }
+
   /** デプロイ結果が存在しない場合の例外。 */
   static EntityNotFoundException deployResult(SnowflakeId deployResultId) {
     return new EntityNotFoundException("Deploy result not found: " + deployResultId.value());
