@@ -59,6 +59,23 @@ final class ReleasePlanningPermissions {
     }
   }
 
+  /**
+   * 操作者がプロダクトの SM または開発者であることを確かめる。レトロスペクティブの記録（UC-AD-017 関連アクター ACT-03・ACT-04、
+   * BUC-AD-08）は SM と開発者だけに許し、PO は含めない。
+   *
+   * @param operation 拒否メッセージに含める操作名（例: "record a retrospective"）
+   * @throws ReleasePlanPermissionDeniedException SM でも開発者でもない場合
+   */
+  static void requireScrumMasterOrDeveloper(
+      ReleasePlanningRoleCheck roleCheck,
+      SnowflakeId productId,
+      SnowflakeId actorEmployeeId,
+      String operation) {
+    if (!roleCheck.isScrumMasterOrDeveloper(productId, actorEmployeeId)) {
+      throw denied("the scrum master or a developer", productId, operation);
+    }
+  }
+
   /** 拒否の例外を作る。メッセージの書式（"Only {actors} of the product can {operation}: product {id}"）をここに集める。 */
   private static ReleasePlanPermissionDeniedException denied(
       String actors, SnowflakeId productId, String operation) {

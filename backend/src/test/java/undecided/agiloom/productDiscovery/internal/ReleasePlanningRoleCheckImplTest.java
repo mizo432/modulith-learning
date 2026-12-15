@@ -341,4 +341,97 @@ class ReleasePlanningRoleCheckImplTest {
 
     assertThat(roleCheck.isProductOwner(PRODUCT_ID, PO_ID)).isFalse();
   }
+
+  // ---- isScrumMasterOrDeveloper（UC-AD-017 レトロスペクティブを記録する、ACT-03 SM・ACT-04 開発者、BUC-AD-08） ----
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: プロダクトのチームのSMはtrueを返す（ACT-03）")
+  void isScrumMasterOrDeveloperShouldAllowScrumMaster() {
+    givenActiveProduct(standardTeam());
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, SM_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: メンバーリストに含まれていないSMも、チームのSMとしてtrueを返す")
+  void isScrumMasterOrDeveloperShouldAllowScrumMasterNotInMemberList() {
+    givenActiveProduct(team(TEAM_A_ID, PO_ID, SM_ID, List.of(PO_ID, DEVELOPER_ID)));
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, SM_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: プロダクトのチームの開発者（PO・SMでないメンバー）はtrueを返す（ACT-04）")
+  void isScrumMasterOrDeveloperShouldAllowDeveloper() {
+    givenActiveProduct(standardTeam());
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, DEVELOPER_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: チームのPOは、メンバーリストに含まれていてもfalseを返す（ACT-02 は UC-AD-017 のアクターでない）")
+  void isScrumMasterOrDeveloperShouldRejectProductOwnerInMemberList() {
+    givenActiveProduct(standardTeam());
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, PO_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: メンバーリストに含まれていないPOもfalseを返す")
+  void isScrumMasterOrDeveloperShouldRejectProductOwnerNotInMemberList() {
+    givenActiveProduct(team(TEAM_A_ID, PO_ID, SM_ID, List.of(DEVELOPER_ID)));
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, PO_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: プロダクトのどのチームにも属さない従業員はfalseを返す")
+  void isScrumMasterOrDeveloperShouldRejectOutsider() {
+    givenActiveProduct(standardTeam());
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, OUTSIDER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: チームが複数あるとき、2つ目のチームのSMもtrueを返す（いずれかのチームで判定する）")
+  void isScrumMasterOrDeveloperShouldAllowScrumMasterOfSecondTeam() {
+    givenActiveProduct(standardTeam(), team(TEAM_B_ID, null, OUTSIDER_ID, List.of()));
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, OUTSIDER_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: あるチームのPOでも、別のチームの開発者であればtrueを返す（いずれかのチームで判定する）")
+  void isScrumMasterOrDeveloperShouldAllowProductOwnerWhoIsDeveloperOfAnotherTeam() {
+    givenActiveProduct(
+        standardTeam(), team(TEAM_B_ID, OUTSIDER_ID, SM_ID, List.of(OUTSIDER_ID, PO_ID)));
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, PO_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: チームのないプロダクトではfalseを返す")
+  void isScrumMasterOrDeveloperShouldRejectWhenProductHasNoTeam() {
+    givenActiveProduct();
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, SM_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: 論理削除済みのプロダクトでは、チームのSMでもfalseを返す")
+  void isScrumMasterOrDeveloperShouldRejectWhenProductDeleted() {
+    givenProduct(true, List.of(standardTeam()));
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, SM_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("isScrumMasterOrDeveloper: 存在しないプロダクトではfalseを返す")
+  void isScrumMasterOrDeveloperShouldRejectWhenProductMissing() {
+    when(productRepository.findById(PRODUCT_ID)).thenReturn(Optional.empty());
+    when(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).thenReturn(Optional.empty());
+    when(scrumTeamRepository.findByProductId(PRODUCT_ID)).thenReturn(List.of());
+
+    assertThat(roleCheck.isScrumMasterOrDeveloper(PRODUCT_ID, SM_ID)).isFalse();
+  }
 }
