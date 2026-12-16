@@ -35,9 +35,9 @@ import undecided.agiloom.priorityDecision.spi.EvaluationCriterionItem;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * 評価基準定義 API の業務エラーのログのテスト（UC-PR-001、spec1016-task.md「業務エラーはメッセージID付きで WARN」）。
+ * 評価基準の API の業務エラーのログのテスト（UC-PR-001・UC-PR-002・UC-PR-003、spec1016-task.md「業務エラーはメッセージID付きで WARN」）。
  *
- * <p>PriorityDecisionExceptionHandler が 400・403・409 に変換するすべての分岐で、ハンドラの logger に WARN のイベントが 1 件だけ
+ * <p>PriorityDecisionExceptionHandler が 400・403・404・409 に変換するすべての分岐で、ハンドラの logger に WARN のイベントが 1 件だけ
  * 記録され、そのメッセージにメッセージID（log-messages.properties に登録した ID）が含まれることを確かめる。ID が未登録のときに
  * LogIdBasedLogger が出す {@code UNDEFINED-MESSAGE} を含まないことも確かめ、ID の登録漏れを検出する。
  */
@@ -72,6 +72,7 @@ class PriorityDecisionExceptionHandlerLoggingTest {
   @Mock private EvaluationCriteriaQueryService evaluationCriteriaQueryService;
 
   private MockMvc mockMvc;
+  private MockMvc queryMockMvc;
   private Logger logger;
   private ListAppender<ILoggingEvent> appender;
 
@@ -83,6 +84,11 @@ class PriorityDecisionExceptionHandlerLoggingTest {
                     defineEvaluationCriteriaCommandService,
                     updateEvaluationCriteriaCommandService,
                     evaluationCriteriaQueryService))
+            .setControllerAdvice(new PriorityDecisionExceptionHandler())
+            .build();
+    queryMockMvc =
+        MockMvcBuilders.standaloneSetup(
+                new EvaluationCriteriaQueryController(evaluationCriteriaQueryService))
             .setControllerAdvice(new PriorityDecisionExceptionHandler())
             .build();
     logger = (Logger) LoggerFactory.getLogger(PriorityDecisionExceptionHandler.class);
@@ -118,6 +124,13 @@ class PriorityDecisionExceptionHandlerLoggingTest {
                     "/api/v1/products/" + PRODUCT_ID.value() + "/evaluation-criteria")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
+        .andReturn();
+  }
+
+  private MvcResult get(String productId) throws Exception {
+    return queryMockMvc
+        .perform(
+            MockMvcRequestBuilders.get("/api/v1/products/" + productId + "/evaluation-criteria"))
         .andReturn();
   }
 
@@ -291,6 +304,41 @@ class PriorityDecisionExceptionHandlerLoggingTest {
         .thenReturn(Optional.of(definedCriteria()));
 
     MvcResult result = put(VALID_UPDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(appender.list).isEmpty();
+  }
+
+  // ---- 評価基準の参照（UC-PR-003）で加わる分岐 ----
+
+  @Test
+  @DisplayName("参照でプロダクトに評価基準がなく404を返すとき、対象なしのメッセージIDと理由を含むWARNを1件記録する（UC-PR-003 代替フロー3a）")
+  void shouldWarnOnViewNotFound() throws Exception {
+    String reason = "Evaluation criteria not found: product 1001";
+    when(evaluationCriteriaQueryService.getByProductId(PRODUCT_ID))
+        .thenThrow(new EntityNotFoundException(reason));
+
+    MvcResult result = get(String.valueOf(PRODUCT_ID.value()));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(404);
+    assertThat(assertSingleWarnWithId(NOT_FOUND_ID)).contains(reason);
+  }
+
+  @Test
+  @DisplayName("参照のプロダクトIDが数値でなく400を返すとき、入力不正のメッセージIDを含むWARNを1件記録する（UC-PR-003）")
+  void shouldWarnOnViewNonNumericId() throws Exception {
+    MvcResult result = get("abc");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertSingleWarnWithId(INVALID_INPUT_ID);
+  }
+
+  @Test
+  @DisplayName("参照に成功して200を返すとき、ハンドラはログを記録しない（UC-PR-003）")
+  void shouldNotLogOnViewSuccess() throws Exception {
+    when(evaluationCriteriaQueryService.getByProductId(PRODUCT_ID)).thenReturn(definedCriteria());
+
+    MvcResult result = get(String.valueOf(PRODUCT_ID.value()));
 
     assertThat(result.getResponse().getStatus()).isEqualTo(200);
     assertThat(appender.list).isEmpty();
