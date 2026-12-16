@@ -8,6 +8,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import jakarta.persistence.EntityNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -50,6 +52,14 @@ class PriorityDecisionExceptionHandlerLoggingTest {
   private static final String INVALID_INPUT_ID = "w.ag.pr.2001";
   private static final String PERMISSION_DENIED_ID = "w.ag.pr.2002";
   private static final String ALREADY_DEFINED_ID = "w.ag.pr.2003";
+  private static final String NOT_FOUND_ID = "w.ag.pr.2004";
+  private static final String UPDATE_CONFLICT_ID = "w.ag.pr.2005";
+  private static final String VALID_UPDATE_BODY =
+      "{\"actorEmployeeId\":\"8001\",\"reason\":\"コストを重視する\",\"items\":["
+          + "{\"category\":\"VALUE\",\"name\":\"顧客価値\",\"weight\":30},"
+          + "{\"category\":\"KANO\",\"name\":\"Kano分類\",\"weight\":20},"
+          + "{\"category\":\"RISK\",\"name\":\"技術リスク\",\"weight\":10},"
+          + "{\"category\":\"COST\",\"name\":\"開発コスト\",\"weight\":40}]}";
   private static final String VALID_BODY =
       "{\"actorEmployeeId\":\"8001\",\"items\":["
           + "{\"category\":\"VALUE\",\"name\":\"顧客価値\",\"weight\":40},"
@@ -58,6 +68,7 @@ class PriorityDecisionExceptionHandlerLoggingTest {
           + "{\"category\":\"COST\",\"name\":\"開発コスト\",\"weight\":15}]}";
 
   @Mock private DefineEvaluationCriteriaCommandService defineEvaluationCriteriaCommandService;
+  @Mock private UpdateEvaluationCriteriaCommandService updateEvaluationCriteriaCommandService;
   @Mock private EvaluationCriteriaQueryService evaluationCriteriaQueryService;
 
   private MockMvc mockMvc;
@@ -69,7 +80,9 @@ class PriorityDecisionExceptionHandlerLoggingTest {
     mockMvc =
         MockMvcBuilders.standaloneSetup(
                 new EvaluationCriteriaCommandController(
-                    defineEvaluationCriteriaCommandService, evaluationCriteriaQueryService))
+                    defineEvaluationCriteriaCommandService,
+                    updateEvaluationCriteriaCommandService,
+                    evaluationCriteriaQueryService))
             .setControllerAdvice(new PriorityDecisionExceptionHandler())
             .build();
     logger = (Logger) LoggerFactory.getLogger(PriorityDecisionExceptionHandler.class);
@@ -96,6 +109,16 @@ class PriorityDecisionExceptionHandlerLoggingTest {
 
   private MvcResult post(String body) throws Exception {
     return post(String.valueOf(PRODUCT_ID.value()), body);
+  }
+
+  private MvcResult put(String body) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.put(
+                    "/api/v1/products/" + PRODUCT_ID.value() + "/evaluation-criteria")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
   }
 
   /** ハンドラの logger に、指定したメッセージID を含む WARN のイベントが 1 件だけ記録されたことを確かめ、そのメッセージを返す。 */
@@ -202,6 +225,74 @@ class PriorityDecisionExceptionHandlerLoggingTest {
     MvcResult result = post(VALID_BODY);
 
     assertThat(result.getResponse().getStatus()).isEqualTo(201);
+    assertThat(appender.list).isEmpty();
+  }
+
+  // ---- 評価基準の更新（UC-PR-002）で加わる分岐 ----
+
+  @Test
+  @DisplayName("更新の対象の評価基準がなく404を返すとき、対象なしのメッセージIDと理由を含むWARNを1件記録する（UC-PR-002 前置条件）")
+  void shouldWarnOnNotFound() throws Exception {
+    String reason = "Evaluation criteria not found: product 1001";
+    when(updateEvaluationCriteriaCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException(reason));
+
+    MvcResult result = put(VALID_UPDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(404);
+    assertThat(assertSingleWarnWithId(NOT_FOUND_ID)).contains(reason);
+  }
+
+  @Test
+  @DisplayName("更新で楽観ロックの競合が起き409を返すとき、同時更新のメッセージIDを含むWARNを1件記録し、定義済みのIDやORMのメッセージをログに含めない")
+  void shouldWarnOnOptimisticLockConflictWithoutOrmMessage() throws Exception {
+    when(updateEvaluationCriteriaCommandService.execute(any()))
+        .thenThrow(
+            new OptimisticLockingFailureException(
+                "Row was updated or deleted by another transaction: secret_detail"));
+
+    MvcResult result = put(VALID_UPDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(409);
+    assertThat(assertSingleWarnWithId(UPDATE_CONFLICT_ID))
+        .doesNotContain(ALREADY_DEFINED_ID)
+        .doesNotContainIgnoringCase("secret_detail")
+        .doesNotContainIgnoringCase("another transaction");
+  }
+
+  @Test
+  @DisplayName("更新の変更理由が未入力で400を返すとき、入力不正のメッセージIDと項目名reasonを含むWARNを1件記録する")
+  void shouldWarnOnMissingReason() throws Exception {
+    MvcResult result = put(VALID_UPDATE_BODY.replace("\"reason\":\"コストを重視する\",", ""));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertThat(assertSingleWarnWithId(INVALID_INPUT_ID)).contains("reason");
+  }
+
+  @Test
+  @DisplayName("更新の操作者がPOでなく403を返すとき、権限なしのメッセージIDを含むWARNを1件記録する")
+  void shouldWarnOnUpdatePermissionDenied() throws Exception {
+    when(updateEvaluationCriteriaCommandService.execute(any()))
+        .thenThrow(
+            new PriorityDecisionPermissionDeniedException(
+                "Only the product owner of the product can update evaluation criteria: product 1001"));
+
+    MvcResult result = put(VALID_UPDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(403);
+    assertSingleWarnWithId(PERMISSION_DENIED_ID);
+  }
+
+  @Test
+  @DisplayName("更新に成功して200を返すとき、ハンドラはログを記録しない")
+  void shouldNotLogOnUpdateSuccess() throws Exception {
+    when(updateEvaluationCriteriaCommandService.execute(any())).thenReturn(CRITERIA_ID);
+    when(evaluationCriteriaQueryService.findById(CRITERIA_ID))
+        .thenReturn(Optional.of(definedCriteria()));
+
+    MvcResult result = put(VALID_UPDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
     assertThat(appender.list).isEmpty();
   }
 

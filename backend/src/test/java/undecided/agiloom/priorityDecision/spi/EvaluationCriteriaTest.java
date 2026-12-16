@@ -371,4 +371,207 @@ class EvaluationCriteriaTest {
           .isInstanceOf(IllegalArgumentException.class);
     }
   }
+
+  /**
+   * 評価基準の更新（UC-PR-002 評価基準を更新する 基本フロー3・5、制約1・2、代替フロー3a）。
+   *
+   * <p>更新でも定義と同じ規則（4 カテゴリ必須・合計 100・カテゴリと項目名の組の一意性・各項目の重み）を満たす。評価項目は
+   * カテゴリと項目名の組で既存の項目と突き合わせ、同じ組は既存の項目の重みと表示順を書き換え、新しい組は追加し、入力にない組は
+   * 除く（docs/plans/issue-1017-plan.md A1）。規則に反するときは何も書き換えない。
+   */
+  @Nested
+  @DisplayName("更新（UC-PR-002 基本フロー3・5）")
+  class Update {
+
+    private static final LocalDateTime UPDATED_AT = LocalDateTime.of(2026, 12, 20, 15, 45);
+
+    private EvaluationCriteria defined() {
+      return define(validItems());
+    }
+
+    /** 更新前の評価項目（カテゴリ・項目名・重み・表示順）が定義したときのまま（40・20・25・15）であることを確かめる。 */
+    private void assertItemsAsDefined(EvaluationCriteria criteria) {
+      assertThat(criteria.getItems())
+          .extracting(
+              EvaluationCriterionItem::getCategory,
+              EvaluationCriterionItem::getName,
+              EvaluationCriterionItem::getDisplayOrder)
+          .containsExactly(
+              tuple(EvaluationCategory.VALUE, "顧客価値", 0),
+              tuple(EvaluationCategory.KANO, "Kano分類", 1),
+              tuple(EvaluationCategory.RISK, "技術リスク", 2),
+              tuple(EvaluationCategory.COST, "開発コスト", 3));
+      assertThat(criteria.getItems())
+          .extracting(EvaluationCriterionItem::getWeight)
+          .usingElementComparator(BigDecimal::compareTo)
+          .containsExactly(weight("40"), weight("20"), weight("25"), weight("15"));
+      assertThat(criteria.getUpdatedAt()).isEqualTo(CREATED_AT);
+    }
+
+    @Test
+    @DisplayName("カテゴリと項目名の組を変えずに重みだけを変えたとき、各項目の重みが新しい値になり、表示順は入力の順のまま（基本フロー3）")
+    void shouldChangeWeightsOfSamePairs() {
+      EvaluationCriteria criteria = defined();
+
+      criteria.update(itemsWithWeights("25", "25", "25", "25"), UPDATED_AT);
+
+      assertThat(criteria.getItems())
+          .extracting(
+              EvaluationCriterionItem::getCategory,
+              EvaluationCriterionItem::getName,
+              EvaluationCriterionItem::getDisplayOrder)
+          .containsExactly(
+              tuple(EvaluationCategory.VALUE, "顧客価値", 0),
+              tuple(EvaluationCategory.KANO, "Kano分類", 1),
+              tuple(EvaluationCategory.RISK, "技術リスク", 2),
+              tuple(EvaluationCategory.COST, "開発コスト", 3));
+      assertThat(criteria.getItems())
+          .extracting(EvaluationCriterionItem::getWeight)
+          .usingElementComparator(BigDecimal::compareTo)
+          .containsExactly(weight("25"), weight("25"), weight("25"), weight("25"));
+    }
+
+    @Test
+    @DisplayName("同じカテゴリと項目名の組の評価項目は、既存の評価項目（同じID）のまま重みを書き換える（組で突き合わせる、計画 A1）")
+    void shouldKeepExistingItemIdentityForSamePair() {
+      EvaluationCriteria criteria = defined();
+      List<SnowflakeId> idsBefore =
+          criteria.getItems().stream().map(EvaluationCriterionItem::getId).toList();
+
+      criteria.update(itemsWithWeights("25", "25", "25", "25"), UPDATED_AT);
+
+      assertThat(criteria.getItems())
+          .extracting(EvaluationCriterionItem::getId)
+          .containsExactlyElementsOf(idsBefore);
+    }
+
+    @Test
+    @DisplayName("評価項目を追加・削除・並べ替えたとき、評価項目は入力の項目だけになり、表示順は入力の順（0始まり）になる（基本フロー3）")
+    void shouldReplaceItemsWithInput() {
+      EvaluationCriteria criteria = defined();
+      EvaluationCriterionItem added = item(EvaluationCategory.VALUE, "事業価値", "10");
+
+      // Kano分類を除き、事業価値を加え、順序を入れ替える
+      criteria.update(
+          List.of(
+              item(EvaluationCategory.COST, "開発コスト", "20"),
+              added,
+              item(EvaluationCategory.RISK, "技術リスク", "30"),
+              item(EvaluationCategory.KANO, "顧客満足", "10"),
+              item(EvaluationCategory.VALUE, "顧客価値", "30")),
+          UPDATED_AT);
+
+      assertThat(criteria.getItems())
+          .extracting(
+              EvaluationCriterionItem::getCategory,
+              EvaluationCriterionItem::getName,
+              EvaluationCriterionItem::getDisplayOrder)
+          .containsExactly(
+              tuple(EvaluationCategory.COST, "開発コスト", 0),
+              tuple(EvaluationCategory.VALUE, "事業価値", 1),
+              tuple(EvaluationCategory.RISK, "技術リスク", 2),
+              tuple(EvaluationCategory.KANO, "顧客満足", 3),
+              tuple(EvaluationCategory.VALUE, "顧客価値", 4));
+      assertThat(criteria.getItems())
+          .extracting(EvaluationCriterionItem::getWeight)
+          .usingElementComparator(BigDecimal::compareTo)
+          .containsExactly(weight("20"), weight("10"), weight("30"), weight("10"), weight("30"));
+      assertThat(criteria.getItems()).extracting(EvaluationCriterionItem::getId).contains(added.getId());
+    }
+
+    @Test
+    @DisplayName("更新したとき、更新日時は渡した日時になり、ID・プロダクトID・状態（定義済み）・備考・定義者・定義日時は変わらない（制約2、INF-PR-01 更新中は定義済み→定義済み）")
+    void shouldSetUpdatedAtAndKeepOtherAttributes() {
+      EvaluationCriteria criteria = defined();
+
+      criteria.update(itemsWithWeights("25", "25", "25", "25"), UPDATED_AT);
+
+      assertThat(criteria.getUpdatedAt()).isEqualTo(UPDATED_AT);
+      assertThat(criteria.getId()).isEqualTo(CRITERIA_ID);
+      assertThat(criteria.getProductId()).isEqualTo(PRODUCT_ID);
+      assertThat(criteria.getStatus()).isEqualTo(EvaluationCriteriaStatus.DEFINED);
+      assertThat(criteria.getRemarks()).isEqualTo(REMARKS);
+      assertThat(criteria.getCreatedBy()).isEqualTo(CREATED_BY);
+      assertThat(criteria.getCreatedAt()).isEqualTo(CREATED_AT);
+    }
+
+    @Test
+    @DisplayName("更新後も、評価項目の一覧は集約の外から変更できない")
+    void shouldKeepItemsUnmodifiableAfterUpdate() {
+      EvaluationCriteria criteria = defined();
+      criteria.update(itemsWithWeights("25", "25", "25", "25"), UPDATED_AT);
+
+      assertThatThrownBy(() -> criteria.getItems().clear())
+          .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    @DisplayName("重みの合計が100でないとき（100.01）、IllegalArgumentExceptionとなり、評価項目と更新日時は更新前のまま（代替フロー3a・制約1）")
+    void shouldRejectWrongTotalWithoutChange() {
+      EvaluationCriteria criteria = defined();
+
+      assertThatThrownBy(
+              () -> criteria.update(itemsWithWeights("25", "25", "25", "25.01"), UPDATED_AT))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertItemsAsDefined(criteria);
+    }
+
+    @Test
+    @DisplayName("必須カテゴリ（コスト）の評価項目がないとき、重みの合計が100でもIllegalArgumentExceptionとなり、何も変わらない（BUC-PR-01 制約3）")
+    void shouldRejectMissingCategoryWithoutChange() {
+      EvaluationCriteria criteria = defined();
+
+      assertThatThrownBy(
+              () ->
+                  criteria.update(
+                      List.of(
+                          item(EvaluationCategory.VALUE, "顧客価値", "40"),
+                          item(EvaluationCategory.KANO, "Kano分類", "30"),
+                          item(EvaluationCategory.RISK, "技術リスク", "30")),
+                      UPDATED_AT))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertItemsAsDefined(criteria);
+    }
+
+    @Test
+    @DisplayName("同じカテゴリに同じ項目名の評価項目が2つあるとき、IllegalArgumentExceptionとなり、何も変わらない（INF-PR-02 単一性）")
+    void shouldRejectDuplicateCategoryAndNameWithoutChange() {
+      EvaluationCriteria criteria = defined();
+
+      assertThatThrownBy(
+              () ->
+                  criteria.update(
+                      List.of(
+                          item(EvaluationCategory.VALUE, "顧客価値", "20"),
+                          item(EvaluationCategory.VALUE, "顧客価値", "20"),
+                          item(EvaluationCategory.KANO, "Kano分類", "20"),
+                          item(EvaluationCategory.RISK, "技術リスク", "25"),
+                          item(EvaluationCategory.COST, "開発コスト", "15")),
+                      UPDATED_AT))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertItemsAsDefined(criteria);
+    }
+
+    @Test
+    @DisplayName("評価項目が空のとき、IllegalArgumentExceptionとなり、何も変わらない")
+    void shouldRejectEmptyItemsWithoutChange() {
+      EvaluationCriteria criteria = defined();
+
+      assertThatThrownBy(() -> criteria.update(List.of(), UPDATED_AT))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertItemsAsDefined(criteria);
+    }
+
+    @Test
+    @DisplayName("評価項目・更新日時がnullのとき、NullPointerExceptionとなる")
+    void shouldRejectNullArguments() {
+      EvaluationCriteria criteria = defined();
+      List<EvaluationCriterionItem> items = itemsWithWeights("25", "25", "25", "25");
+
+      assertThatThrownBy(() -> criteria.update(null, UPDATED_AT))
+          .isInstanceOf(NullPointerException.class);
+      assertThatThrownBy(() -> criteria.update(items, null))
+          .isInstanceOf(NullPointerException.class);
+    }
+  }
 }
