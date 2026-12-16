@@ -81,13 +81,13 @@ class DefineEvaluationCriteriaCommandServiceTest {
             FIXED_CLOCK);
   }
 
-  private static DefineEvaluationCriteriaCommand.Item item(
+  private static EvaluationCriterionItemInput item(
       EvaluationCategory category, String name, String weight) {
-    return new DefineEvaluationCriteriaCommand.Item(category, name, new BigDecimal(weight));
+    return new EvaluationCriterionItemInput(category, name, new BigDecimal(weight));
   }
 
   /** 4 カテゴリを 1 項目ずつ含み、重みの合計が 100 の項目（40 + 20 + 25 + 15）。 */
-  private static List<DefineEvaluationCriteriaCommand.Item> validItems() {
+  private static List<EvaluationCriterionItemInput> validItems() {
     return List.of(
         item(EvaluationCategory.VALUE, "顧客価値", "40"),
         item(EvaluationCategory.KANO, "Kano分類", "20"),
@@ -96,7 +96,7 @@ class DefineEvaluationCriteriaCommandServiceTest {
   }
 
   private static DefineEvaluationCriteriaCommand command(
-      List<DefineEvaluationCriteriaCommand.Item> items, @Nullable String remarks) {
+      List<EvaluationCriterionItemInput> items, @Nullable String remarks) {
     return new DefineEvaluationCriteriaCommand(PRODUCT_ID, items, remarks, ACTOR_ID);
   }
 
@@ -271,7 +271,7 @@ class DefineEvaluationCriteriaCommandServiceTest {
   @DisplayName("必須カテゴリ（コスト）の評価項目がないとき、IllegalArgumentExceptionとなり保存もイベント発行もしない（代替フロー3a・制約1）")
   void shouldRejectMissingCategoryWithoutSaving() {
     givenLenientDefinable();
-    List<DefineEvaluationCriteriaCommand.Item> items =
+    List<EvaluationCriterionItemInput> items =
         List.of(
             item(EvaluationCategory.VALUE, "顧客価値", "40"),
             item(EvaluationCategory.KANO, "Kano分類", "30"),
@@ -286,7 +286,7 @@ class DefineEvaluationCriteriaCommandServiceTest {
   @DisplayName("重みの合計が100でないとき、IllegalArgumentExceptionとなり保存もイベント発行もしない（制約2）")
   void shouldRejectWrongTotalWithoutSaving() {
     givenLenientDefinable();
-    List<DefineEvaluationCriteriaCommand.Item> items =
+    List<EvaluationCriterionItemInput> items =
         List.of(
             item(EvaluationCategory.VALUE, "顧客価値", "40"),
             item(EvaluationCategory.KANO, "Kano分類", "20"),

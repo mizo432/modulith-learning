@@ -58,6 +58,7 @@ class EvaluationCriteriaCommandControllerTest {
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 12, 16, 10, 30);
 
   @Mock private DefineEvaluationCriteriaCommandService defineEvaluationCriteriaCommandService;
+  @Mock private UpdateEvaluationCriteriaCommandService updateEvaluationCriteriaCommandService;
   @Mock private EvaluationCriteriaQueryService evaluationCriteriaQueryService;
 
   private MockMvc mockMvc;
@@ -67,7 +68,9 @@ class EvaluationCriteriaCommandControllerTest {
     mockMvc =
         MockMvcBuilders.standaloneSetup(
                 new EvaluationCriteriaCommandController(
-                    defineEvaluationCriteriaCommandService, evaluationCriteriaQueryService))
+                    defineEvaluationCriteriaCommandService,
+                    updateEvaluationCriteriaCommandService,
+                    evaluationCriteriaQueryService))
             .setControllerAdvice(new PriorityDecisionExceptionHandler())
             .build();
   }
@@ -246,15 +249,15 @@ class EvaluationCriteriaCommandControllerTest {
       assertThat(command.remarks()).isEqualTo(REMARKS);
       assertThat(command.items())
           .extracting(
-              DefineEvaluationCriteriaCommand.Item::category,
-              DefineEvaluationCriteriaCommand.Item::name)
+              EvaluationCriterionItemInput::category,
+              EvaluationCriterionItemInput::name)
           .containsExactly(
               tuple(EvaluationCategory.VALUE, "顧客価値"),
               tuple(EvaluationCategory.KANO, "Kano分類"),
               tuple(EvaluationCategory.RISK, "技術リスク"),
               tuple(EvaluationCategory.COST, "開発コスト"));
       assertThat(command.items())
-          .extracting(DefineEvaluationCriteriaCommand.Item::weight)
+          .extracting(EvaluationCriterionItemInput::weight)
           .usingElementComparator(BigDecimal::compareTo)
           .containsExactly(
               new BigDecimal("40"),

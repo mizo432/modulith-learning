@@ -51,13 +51,12 @@ public class EvaluationCriterionItem {
   /** 重み（必須。小数 2 桁までの 10 進数、0 より大きい）。 */
   @Column(
       nullable = false,
-      updatable = false,
       precision = EvaluationCriteria.WEIGHT_INTEGER_DIGITS + EvaluationCriteria.WEIGHT_FRACTION_DIGITS,
       scale = EvaluationCriteria.WEIGHT_FRACTION_DIGITS)
   protected BigDecimal weight;
 
   /** 評価基準の中での表示順（入力の順、0 始まり）。集約に加えたときに決まる。 */
-  @Column(name = "display_order", nullable = false, updatable = false)
+  @Column(name = "display_order", nullable = false)
   protected int displayOrder;
 
   private EvaluationCriterionItem(
@@ -96,7 +95,15 @@ public class EvaluationCriterionItem {
         weight.setScale(EvaluationCriteria.WEIGHT_FRACTION_DIGITS, RoundingMode.UNNECESSARY));
   }
 
-  /** 集約の中での表示順を決める。{@link EvaluationCriteria} が項目を加えるときだけ呼ぶ。 */
+  /**
+   * 重みを書き換える（UC-PR-002 基本フロー3）。{@link EvaluationCriteria} が更新で同じ組の既存の項目に、{@link #define} で検証済みの
+   * 入力の重みを移すときだけ呼ぶ。
+   */
+  void changeWeightTo(BigDecimal weight) {
+    this.weight = weight;
+  }
+
+  /** 集約の中での表示順を決める。{@link EvaluationCriteria} が項目を加えるとき・更新で並べ直すときだけ呼ぶ。 */
   void placeAt(int displayOrder) {
     this.displayOrder = displayOrder;
   }

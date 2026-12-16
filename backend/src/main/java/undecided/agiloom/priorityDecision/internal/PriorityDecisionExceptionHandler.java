@@ -1,9 +1,11 @@
 package undecided.agiloom.priorityDecision.internal;
 
 import com.github.mizo432.shared.logger.LogIdBasedLogger;
+import jakarta.persistence.EntityNotFoundException;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -16,7 +18,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * 優先順位決定 API（対象は {@code assignableTypes} に挙げたコントローラー）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。
  *
- * <p>業務エラー（400・403・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（spec1016-task.md「業務エラーは
+ * <p>業務エラー（400・403・404・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（spec1016-task.md・spec1017-task.md「業務エラーは
  * メッセージID付きで WARN」）。メッセージID と文言は i18n/log-messages.properties に登録し、ログには応答の detail と同じ文字列だけを
  * 渡す（例外オブジェクトや DB のメッセージは渡さない）。
  */
@@ -34,6 +36,12 @@ class PriorityDecisionExceptionHandler {
 
   /** 評価基準が定義済み（409）のメッセージID。 */
   private static final String ALREADY_DEFINED = "w.ag.pr.2003";
+
+  /** 更新の対象の評価基準がない（404）のメッセージID。 */
+  private static final String NOT_FOUND = "w.ag.pr.2004";
+
+  /** 同時の更新と競合した（409）のメッセージID。 */
+  private static final String CONCURRENT_UPDATE = "w.ag.pr.2005";
 
   /** リクエストの検証エラー（必須項目の未入力・空白、最大文字数の超過、重みの範囲・桁数など）は 400 とし、detail に項目名を含める。 */
   @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -58,6 +66,12 @@ class PriorityDecisionExceptionHandler {
     return problem(INVALID_INPUT, HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
   }
 
+  /** 前置条件に反する更新（プロダクトに評価基準が定義されていない、UC-PR-002）は 404 とし、サービスのメッセージを detail に返す。 */
+  @ExceptionHandler(EntityNotFoundException.class)
+  ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
+    return problem(NOT_FOUND, HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
+  }
+
   /** 操作に必要なプロダクトでの役割を持たない従業員による操作は 403 とする。操作ごとに求める役割は PriorityDecisionPermissions とそれを呼ぶサービスに書く。 */
   @ExceptionHandler(PriorityDecisionPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(
@@ -79,6 +93,20 @@ class PriorityDecisionExceptionHandler {
         HttpStatus.CONFLICT,
         "Conflict",
         "Evaluation criteria already defined for the product");
+  }
+
+  /**
+   * 同時の更新による version の競合（楽観ロックの失敗）は 409 とする。定義済み（2003）とは別のメッセージIDで記録し、ORM のメッセージは
+   * 応答とログに含めない。
+   */
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  ResponseEntity<ProblemDetail> handleOptimisticLockingFailure(
+      OptimisticLockingFailureException ex) {
+    return problem(
+        CONCURRENT_UPDATE,
+        HttpStatus.CONFLICT,
+        "Conflict",
+        "Evaluation criteria was updated by another request");
   }
 
   /** 業務エラーをメッセージID付きの WARN で記録し、RFC 9457 の応答にする。ログと応答の detail には同じ文字列を使う。 */
