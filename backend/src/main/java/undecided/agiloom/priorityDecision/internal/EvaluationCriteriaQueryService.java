@@ -21,4 +21,16 @@ class EvaluationCriteriaQueryService {
   Optional<EvaluationCriteria> findById(SnowflakeId id) {
     return evaluationCriteriaRepository.findById(id);
   }
+
+  /**
+   * プロダクトの評価基準を返す（UC-PR-003 評価基準を参照する）。参照は全ユーザーに許す（UC-PR-003 制約1）ため、操作者を受け取らず
+   * 役割も判定しない。
+   *
+   * @throws jakarta.persistence.EntityNotFoundException プロダクトに評価基準が定義されていない場合（代替フロー3a）
+   */
+  EvaluationCriteria getByProductId(SnowflakeId productId) {
+    return evaluationCriteriaRepository
+        .findByProductId(productId)
+        .orElseThrow(() -> NotFoundExceptions.evaluationCriteriaOf(productId));
+  }
 }

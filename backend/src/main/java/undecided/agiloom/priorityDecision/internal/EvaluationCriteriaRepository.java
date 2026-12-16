@@ -15,6 +15,6 @@ interface EvaluationCriteriaRepository extends JpaRepository<EvaluationCriteria,
   /** プロダクトに評価基準が定義済みかを返す（UC-PR-001 前置条件「評価基準が未定義であること」）。 */
   boolean existsByProductId(SnowflakeId productId);
 
-  /** プロダクトの評価基準を返す（UC-PR-002 前置条件「評価基準が既に定義されていること」）。 */
+  /** プロダクトの評価基準を返す（UC-PR-002 前置条件「評価基準が既に定義されていること」、UC-PR-003 評価基準の参照）。 */
   Optional<EvaluationCriteria> findByProductId(SnowflakeId productId);
 }
