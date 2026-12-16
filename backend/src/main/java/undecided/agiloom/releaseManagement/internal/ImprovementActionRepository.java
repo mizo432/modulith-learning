@@ -1,6 +1,7 @@
 package undecided.agiloom.releaseManagement.internal;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import undecided.agiloom.releaseManagement.spi.ImprovementAction;
@@ -23,4 +24,7 @@ interface ImprovementActionRepository extends JpaRepository<ImprovementAction, S
    * レトロスペクティブに属する改善アクションを ID で返す（UC-AD-020 前置条件）。別のレトロスペクティブの改善アクションは返さない。
    */
   Optional<ImprovementAction> findByIdAndRetrospectiveId(SnowflakeId id, SnowflakeId retrospectiveId);
+
+  /** 一覧の参照（UC-AD-021）。作成日時の降順、同じ時刻なら ID の降順で、毎回同じ順に返す。 */
+  List<ImprovementAction> findAllByOrderByCreatedAtDescIdDesc();
 }
