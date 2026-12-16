@@ -7,7 +7,8 @@ import undecided.agiloom.releaseManagement.spi.ImprovementAction;
 import undecided.agiloom.releaseManagement.spi.ImprovementActionStatus;
 
 /**
- * 改善アクションのレスポンス。ID は JavaScript の Number 精度対策のため文字列で返す。
+ * 改善アクションのレスポンス。ID は JavaScript の Number 精度対策のため文字列で返す。記録・更新のコマンド API（UC-AD-019・
+ * UC-AD-020）と参照 API（UC-AD-021）で同じ形を返す。
  *
  * @param id 改善アクションの ID
  * @param retrospectiveId 関連レトロスペクティブの ID

@@ -7,9 +7,10 @@ import undecided.supporting.snowflake.SnowflakeId;
  * リリース管理の操作を、操作に必要なプロダクトでの役割を持つ従業員だけに許す。どの役割を求めるかは各メソッドに書き、どの操作に
  * どのメソッドを使うかは呼び出し側のサービスに書く。
  *
- * <p>レトロスペクティブの参照（UC-AD-018）は、関連アクター ACT-01（従業員）〜ACT-05 の全員に許すため、プロダクトでの役割を求めず、
- * このクラスのメソッドを使わない。{@link ReleasePlanningRoleCheck} が判定できるのは PO・SM・開発者だけで、役割で判定すると ACT-01・
- * ACT-05 を拒否してしまうためである（docs/plans/issue-791-plan.md X2）。
+ * <p>レトロスペクティブの参照（UC-AD-018）と改善アクションの参照（UC-AD-021）は、関連アクター ACT-01（従業員）〜ACT-05 の全員に
+ * 許すため、プロダクトでの役割を求めず、このクラスのメソッドを使わない。{@link ReleasePlanningRoleCheck} が判定できるのは PO・SM・
+ * 開発者だけで、役割で判定すると ACT-01・ACT-05 を拒否してしまうためである（docs/plans/issue-791-plan.md X2、
+ * docs/plans/issue-794-plan.md V2）。
  */
 final class ReleasePlanningPermissions {
 
