@@ -1,6 +1,5 @@
 package undecided.agiloom.productDiscovery.internal;
 
-import java.util.function.Predicate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.productDiscovery.spi.ScrumTeam;
@@ -11,50 +10,37 @@ import undecided.supporting.snowflake.SnowflakeId;
 @Service
 class ReleasePlanningRoleCheckImpl implements ReleasePlanningRoleCheck {
 
-  private final ProductRepository productRepository;
-  private final ScrumTeamRepository scrumTeamRepository;
+  private final ProductTeamRoles productTeamRoles;
 
   ReleasePlanningRoleCheckImpl(
       ProductRepository productRepository, ScrumTeamRepository scrumTeamRepository) {
-    this.productRepository = productRepository;
-    this.scrumTeamRepository = scrumTeamRepository;
+    this.productTeamRoles = new ProductTeamRoles(productRepository, scrumTeamRepository);
   }
 
   @Override
   @Transactional(readOnly = true)
   public boolean isProductOwnerOrDeveloper(SnowflakeId productId, SnowflakeId employeeId) {
-    return anyTeamMatches(
+    return productTeamRoles.anyTeamMatches(
         productId, team -> team.isProductOwner(employeeId) || isTeamDeveloper(team, employeeId));
   }
 
   @Override
   @Transactional(readOnly = true)
   public boolean isDeveloper(SnowflakeId productId, SnowflakeId employeeId) {
-    return anyTeamMatches(productId, team -> isTeamDeveloper(team, employeeId));
+    return productTeamRoles.anyTeamMatches(productId, team -> isTeamDeveloper(team, employeeId));
   }
 
   @Override
   @Transactional(readOnly = true)
   public boolean isProductOwner(SnowflakeId productId, SnowflakeId employeeId) {
-    return anyTeamMatches(productId, team -> team.isProductOwner(employeeId));
+    return productTeamRoles.anyTeamMatches(productId, team -> team.isProductOwner(employeeId));
   }
 
   @Override
   @Transactional(readOnly = true)
   public boolean isScrumMasterOrDeveloper(SnowflakeId productId, SnowflakeId employeeId) {
-    return anyTeamMatches(
+    return productTeamRoles.anyTeamMatches(
         productId, team -> team.isScrumMaster(employeeId) || isTeamDeveloper(team, employeeId));
-  }
-
-  /**
-   * 未削除のプロダクトのいずれかのチームが条件を満たすかを返す。プロダクトが存在しない（論理削除済みを含む）、またはチームがない場合は
-   * false。
-   */
-  private boolean anyTeamMatches(SnowflakeId productId, Predicate<ScrumTeam> condition) {
-    if (productRepository.findByIdAndDeletedAtIsNull(productId).isEmpty()) {
-      return false;
-    }
-    return scrumTeamRepository.findByProductId(productId).stream().anyMatch(condition);
   }
 
   /**

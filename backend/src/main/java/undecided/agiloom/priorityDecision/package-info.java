@@ -1,3 +1,9 @@
+/**
+ * 優先順位決定（AG-03。評価基準を起点に、Product Backlog の優先順位付けに使う情報を扱う）のモジュール。
+ *
+ * <p>他モジュールが管理する情報（プロダクト・スクラムチームなど）は直接参照せず、spi に置くポートで照会し、実装は情報を管理する
+ * モジュールの側に置く。
+ */
 @ApplicationModule(type = Type.OPEN)
 @NullMarked
 package undecided.agiloom.priorityDecision;
