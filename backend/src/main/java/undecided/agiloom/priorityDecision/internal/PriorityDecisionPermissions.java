@@ -12,8 +12,8 @@ final class PriorityDecisionPermissions {
   private PriorityDecisionPermissions() {}
 
   /**
-   * 操作者がプロダクトの PO であることを確かめる。評価基準の定義（UC-PR-001 関連アクター ACT-02、EVT-PR-001 権限要件）は PO だけに
-   * 許し、SM と開発者は含めない。
+   * 操作者がプロダクトの PO であることを確かめる。評価基準の定義と更新（UC-PR-001・UC-PR-002 関連アクター ACT-02、EVT-PR-001・
+   * EVT-PR-002 権限要件）は PO だけに許し、SM と開発者は含めない。
    *
    * @param operation 拒否メッセージに含める操作名（例: "define evaluation criteria"）
    * @throws PriorityDecisionPermissionDeniedException PO でない場合

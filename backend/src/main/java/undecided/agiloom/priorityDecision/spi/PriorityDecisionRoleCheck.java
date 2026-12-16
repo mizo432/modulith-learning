@@ -11,8 +11,8 @@ import undecided.supporting.snowflake.SnowflakeId;
 public interface PriorityDecisionRoleCheck {
 
   /**
-   * 従業員が、指定したプロダクトのいずれかのチームの PO であるかを返します。評価基準の定義は PO だけに許す（UC-PR-001 関連アクター
-   * ACT-02、EVT-PR-001 権限要件）ため、SM と開発者は含めません。
+   * 従業員が、指定したプロダクトのいずれかのチームの PO であるかを返します。評価基準の定義と更新は PO だけに許す（UC-PR-001・
+   * UC-PR-002 関連アクター ACT-02、EVT-PR-001・EVT-PR-002 権限要件）ため、SM と開発者は含めません。
    *
    * @param productId プロダクトの ID
    * @param employeeId 従業員の ID

@@ -2,7 +2,6 @@ package undecided.agiloom.priorityDecision.internal;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -10,7 +9,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import undecided.agiloom.priorityDecision.spi.EvaluationCriteria;
 import undecided.agiloom.priorityDecision.spi.EvaluationCriteriaDefined;
-import undecided.agiloom.priorityDecision.spi.EvaluationCriterionItem;
 import undecided.agiloom.priorityDecision.spi.PriorityDecisionRoleCheck;
 import undecided.supporting.snowflake.SnowflakeId;
 import undecided.supporting.snowflake.SnowflakeIdGenerator;
@@ -71,7 +69,7 @@ class DefineEvaluationCriteriaCommandService {
             EvaluationCriteria.define(
                 snowflakeIdGenerator.nextIdValue(),
                 productId,
-                itemsOf(command.items()),
+                EvaluationCriterionItemInput.toItems(command.items(), snowflakeIdGenerator),
                 command.remarks(),
                 actorEmployeeId,
                 LocalDateTime.now(clock)));
@@ -80,16 +78,6 @@ class DefineEvaluationCriteriaCommandService {
         new EvaluationCriteriaDefined(
             saved.getId(), saved.getProductId(), saved.getCreatedBy(), saved.getCreatedAt()));
     return saved.getId();
-  }
-
-  /** 入力の評価項目を、それぞれ Snowflake ID を採番して入力の順に評価項目にする。 */
-  private List<EvaluationCriterionItem> itemsOf(List<DefineEvaluationCriteriaCommand.Item> items) {
-    return items.stream()
-        .map(
-            item ->
-                EvaluationCriterionItem.define(
-                    snowflakeIdGenerator.nextIdValue(), item.category(), item.name(), item.weight()))
-        .toList();
   }
 
   /**

@@ -19,8 +19,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import lombok.Getter;
@@ -32,7 +34,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  *
  * <p>プロダクトごとに 1 つだけ定義する（UC-PR-001 前置条件「評価基準が未定義であること」、docs/plans/issue-1016-plan.md）。
  * プロダクトは他モジュール（productDiscovery）の管理対象のため ID で参照する。評価項目（{@link EvaluationCriterionItem}）を 1 つの
- * 集約にまとめ、項目をまたぐ規則を定義のときに検証する。
+ * 集約にまとめ、項目をまたぐ規則を定義と更新（UC-PR-002）のときに検証する。
  *
  * <ul>
  *   <li>価値・Kano・リスク・コストの各カテゴリの評価項目を少なくとも 1 つ含む（UC-PR-001 制約1、BUC-PR-01 制約3）
@@ -63,6 +65,9 @@ public class EvaluationCriteria {
 
   /** 備考の最大文字数。 */
   public static final int REMARKS_MAX_LENGTH = 1000;
+
+  /** 評価基準の更新の変更理由の最大文字数（UC-PR-002 制約2。項目辞書に定義がないため備考と同じ桁数にした、issue-1017-plan.md）。 */
+  public static final int CHANGE_REASON_MAX_LENGTH = 1000;
 
   /** 評価カテゴリ（category）コード値の最大文字数。 */
   public static final int CATEGORY_MAX_LENGTH = 20;
@@ -170,16 +175,64 @@ public class EvaluationCriteria {
     Objects.requireNonNull(items, "items");
     Objects.requireNonNull(createdBy, "createdBy");
     Objects.requireNonNull(createdAt, "createdAt");
-    validateRequiredCategories(items);
-    validateUniqueCategoryAndName(items);
-    validateWeightTotal(items);
+    validateItems(items);
     return new EvaluationCriteria(
         id, productId, items, normalizeRemarks(remarks), createdBy, createdAt);
+  }
+
+  /**
+   * 評価基準の評価項目と重みを更新する（UC-PR-002 基本フロー3・5）。定義と同じ規則（必須カテゴリ・カテゴリと項目名の組の一意性・
+   * 重みの合計）を、評価項目を書き換える前に検証する。状態は定義済みのまま（INF-PR-01「更新中」は定義済み→定義済み）で、
+   * プロダクト・備考・定義者・定義日時は変えない。
+   *
+   * <p>評価項目はカテゴリと項目名の組で既存の項目と突き合わせる。同じ組の既存の項目は ID を保ったまま重みと表示順を書き換え、
+   * 新しい組は入力の項目を加え、入力にない組は除く。Hibernate は flush のときに INSERT を DELETE より先に実行するため、全件を
+   * 入れ替えると同じ組を残す更新が一意制約（uk_evaluation_criterion_items_category_name）に違反する（issue-1017-plan.md A1）。
+   * 操作者の権限と変更理由の検証は呼び出し側で行う。
+   *
+   * @param newItems 更新後の評価項目（入力の順）
+   * @param updatedAt 更新日時
+   * @throws NullPointerException 引数のいずれかが null の場合
+   * @throws IllegalArgumentException 評価項目がない場合、必須カテゴリの評価項目がない場合、重みの合計が {@link #WEIGHT_TOTAL} でない
+   *     場合、カテゴリと項目名の組が重複する場合
+   */
+  public void update(List<EvaluationCriterionItem> newItems, LocalDateTime updatedAt) {
+    Objects.requireNonNull(newItems, "newItems");
+    Objects.requireNonNull(updatedAt, "updatedAt");
+    validateItems(newItems);
+
+    Map<CategoryAndName, EvaluationCriterionItem> existing = new HashMap<>();
+    items.forEach(item -> existing.put(CategoryAndName.of(item), item));
+    List<EvaluationCriterionItem> replaced = new ArrayList<>();
+    for (EvaluationCriterionItem newItem : newItems) {
+      EvaluationCriterionItem kept = existing.get(CategoryAndName.of(newItem));
+      EvaluationCriterionItem item = kept == null ? newItem : kept;
+      if (kept != null) {
+        kept.changeWeightTo(newItem.getWeight());
+      }
+      item.placeAt(replaced.size());
+      replaced.add(item);
+    }
+    // orphanRemoval により、入力にない組の項目だけが削除される
+    items.clear();
+    items.addAll(replaced);
+    this.updatedAt = updatedAt;
   }
 
   /** 評価項目を入力の順で返す。集約の外から項目を加え・除けないよう、変更できない一覧で返す。 */
   public List<EvaluationCriterionItem> getItems() {
     return Collections.unmodifiableList(items);
+  }
+
+  /**
+   * 評価項目をまたぐ規則（必須カテゴリ・カテゴリと項目名の組の一意性・重みの合計）を検証する。
+   *
+   * @throws IllegalArgumentException いずれかの規則に反する場合
+   */
+  private static void validateItems(List<EvaluationCriterionItem> items) {
+    validateRequiredCategories(items);
+    validateUniqueCategoryAndName(items);
+    validateWeightTotal(items);
   }
 
   /**
@@ -206,7 +259,7 @@ public class EvaluationCriteria {
   private static void validateUniqueCategoryAndName(List<EvaluationCriterionItem> items) {
     Set<CategoryAndName> seen = new HashSet<>();
     for (EvaluationCriterionItem item : items) {
-      if (!seen.add(new CategoryAndName(item.getCategory(), item.getName()))) {
+      if (!seen.add(CategoryAndName.of(item))) {
         throw new IllegalArgumentException(
             "Evaluation item is duplicated: category "
                 + item.getCategory()
@@ -244,6 +297,11 @@ public class EvaluationCriteria {
     return normalized;
   }
 
-  /** 単一性（INF-PR-02）を判定するためのカテゴリと項目名の組。 */
-  private record CategoryAndName(EvaluationCategory category, String name) {}
+  /** 単一性（INF-PR-02）の判定と、更新のときの既存の項目との突き合わせに使うカテゴリと項目名の組。 */
+  private record CategoryAndName(EvaluationCategory category, String name) {
+
+    static CategoryAndName of(EvaluationCriterionItem item) {
+      return new CategoryAndName(item.getCategory(), item.getName());
+    }
+  }
 }
