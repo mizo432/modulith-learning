@@ -1,0 +1,94 @@
+package undecided.agiloom.priorityDecision.internal;
+
+import com.github.mizo432.shared.logger.LogIdBasedLogger;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * 優先順位決定 API（対象は {@code assignableTypes} に挙げたコントローラー）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。
+ *
+ * <p>業務エラー（400・403・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（spec1016-task.md「業務エラーは
+ * メッセージID付きで WARN」）。メッセージID と文言は i18n/log-messages.properties に登録し、ログには応答の detail と同じ文字列だけを
+ * 渡す（例外オブジェクトや DB のメッセージは渡さない）。
+ */
+@RestControllerAdvice(assignableTypes = {EvaluationCriteriaCommandController.class})
+class PriorityDecisionExceptionHandler {
+
+  private static final LogIdBasedLogger log =
+      LogIdBasedLogger.getLogger(PriorityDecisionExceptionHandler.class);
+
+  /** 入力が不正（400）のメッセージID。 */
+  private static final String INVALID_INPUT = "w.ag.pr.2001";
+
+  /** 操作の権限がない（403）のメッセージID。 */
+  private static final String PERMISSION_DENIED = "w.ag.pr.2002";
+
+  /** 評価基準が定義済み（409）のメッセージID。 */
+  private static final String ALREADY_DEFINED = "w.ag.pr.2003";
+
+  /** リクエストの検証エラー（必須項目の未入力・空白、最大文字数の超過、重みの範囲・桁数など）は 400 とし、detail に項目名を含める。 */
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
+    String detail =
+        ex.getBindingResult().getFieldErrors().stream()
+            .map(error -> error.getField() + ": " + error.getDefaultMessage())
+            .collect(Collectors.joining(", "));
+    return problem(INVALID_INPUT, HttpStatus.BAD_REQUEST, "Bad Request", detail);
+  }
+
+  /** 本文を読めない入力（JSON の構文誤り、コード値でないカテゴリ、数値として読めない重み）は 400 とする。パーサーのメッセージは応答に含めない。 */
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  ResponseEntity<ProblemDetail> handleNotReadable(HttpMessageNotReadableException ex) {
+    return problem(
+        INVALID_INPUT, HttpStatus.BAD_REQUEST, "Bad Request", "Malformed request body");
+  }
+
+  /** 数値でない ID（NumberFormatException を含む）と、ドメインの入力規則に反する入力（必須カテゴリの不足、重みの合計、重複など）は 400 とする。 */
+  @ExceptionHandler(IllegalArgumentException.class)
+  ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
+    return problem(INVALID_INPUT, HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
+  }
+
+  /** 操作に必要なプロダクトでの役割を持たない従業員による操作は 403 とする。操作ごとに求める役割は PriorityDecisionPermissions とそれを呼ぶサービスに書く。 */
+  @ExceptionHandler(PriorityDecisionPermissionDeniedException.class)
+  ResponseEntity<ProblemDetail> handlePermissionDenied(
+      PriorityDecisionPermissionDeniedException ex) {
+    return problem(PERMISSION_DENIED, HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
+  }
+
+  /** 前置条件に反する登録（プロダクトに評価基準が定義済み。同時の定義による一意制約違反をサービスが変換したものを含む）は 409 とし、サービスのメッセージを detail に返す。 */
+  @ExceptionHandler(IllegalStateException.class)
+  ResponseEntity<ProblemDetail> handleIllegalState(IllegalStateException ex) {
+    return problem(ALREADY_DEFINED, HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+  }
+
+  /** サービスで変換されずに一意制約違反が伝わった場合も、定義済みとして 409 とする。DB のメッセージは応答に含めない。 */
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  ResponseEntity<ProblemDetail> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+    return problem(
+        ALREADY_DEFINED,
+        HttpStatus.CONFLICT,
+        "Conflict",
+        "Evaluation criteria already defined for the product");
+  }
+
+  /** 業務エラーをメッセージID付きの WARN で記録し、RFC 9457 の応答にする。ログと応答の detail には同じ文字列を使う。 */
+  private static ResponseEntity<ProblemDetail> problem(
+      String messageId, HttpStatus status, String title, @Nullable String detail) {
+    log.warn(messageId, detail);
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setTitle(title);
+    return ResponseEntity.status(status)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
+}
