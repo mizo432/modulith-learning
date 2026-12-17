@@ -42,6 +42,7 @@ class PriorityDecisionRoleCheckImplTest {
   private static final SnowflakeId SM_ID = SnowflakeId.of(8002L);
   private static final SnowflakeId DEVELOPER_ID = SnowflakeId.of(8003L);
   private static final SnowflakeId OUTSIDER_ID = SnowflakeId.of(8999L);
+  private static final SnowflakeId OTHER_TEAM_DEVELOPER_ID = SnowflakeId.of(8004L);
   private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 16, 9, 0);
 
   @Mock private ProductRepository productRepository;
@@ -336,5 +337,55 @@ class PriorityDecisionRoleCheckImplTest {
 
     assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, PO_ID)).isFalse();
     assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, DEVELOPER_ID)).isFalse();
+  }
+
+  // ---- チーム単位の開発者の判定（UC-PR-007 コストを見積もる、ACT-04、docs/plans/issue-1022-plan.md M2） ----
+  // コスト見積りは開発者だけに許す。開発者は、ProductTeamRoles.isDeveloper と同じく「メンバーに含まれ、PO でも SM でもない従業員」
+  // とする。PO（ACT-02）と SM（ACT-03）は UC-PR-007 のアクターでないため、メンバーとして登録されていても許可しない。チーム単位の
+  // ほかの判定と同じく、論理削除済みのプロダクトのチームでは false にする。
+
+  @Test
+  @DisplayName("チーム単位の開発者: 未削除のプロダクトのチームの開発者（PO・SMでないメンバー）はtrueを返す（UC-PR-007 ACT-04）")
+  void shouldAllowDeveloperForCostEstimation() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, false);
+
+    assertThat(roleCheck.isDeveloperOfTeam(TEAM_A_ID, DEVELOPER_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("チーム単位の開発者: チームのPO（メンバーリストに含まれていても）・SM（メンバーリストに含まれていても）・チーム外の従業員はfalseを返す（M2）")
+  void shouldRejectProductOwnerScrumMasterAndOutsiderForCostEstimation() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, false);
+
+    assertThat(roleCheck.isDeveloperOfTeam(TEAM_A_ID, PO_ID)).isFalse();
+    assertThat(roleCheck.isDeveloperOfTeam(TEAM_A_ID, SM_ID)).isFalse();
+    assertThat(roleCheck.isDeveloperOfTeam(TEAM_A_ID, OUTSIDER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チーム単位の開発者: 別のチームの開発者は、対象のチームではfalseを返す（要求項目の所属チームで判定する）")
+  void shouldRejectDeveloperOfAnotherTeamForCostEstimation() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, false);
+    ScrumTeam teamB =
+        team(TEAM_B_ID, OUTSIDER_ID, SM_ID, List.of(OUTSIDER_ID, SM_ID, OTHER_TEAM_DEVELOPER_ID));
+    when(scrumTeamRepository.findById(TEAM_B_ID)).thenReturn(Optional.of(teamB));
+
+    assertThat(roleCheck.isDeveloperOfTeam(TEAM_A_ID, OTHER_TEAM_DEVELOPER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チーム単位の開発者: 存在しないチームではfalseを返す")
+  void shouldRejectWhenTeamMissingForCostEstimation() {
+    when(scrumTeamRepository.findById(TEAM_A_ID)).thenReturn(Optional.empty());
+
+    assertThat(roleCheck.isDeveloperOfTeam(TEAM_A_ID, DEVELOPER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チーム単位の開発者: 論理削除済みのプロダクトのチームでは、チームの開発者でもfalseを返す（isProductOwnerOfTeam と同じ扱い）")
+  void shouldRejectWhenProductOfTeamDeletedForCostEstimation() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, true);
+
+    assertThat(roleCheck.isDeveloperOfTeam(TEAM_A_ID, DEVELOPER_ID)).isFalse();
   }
 }
