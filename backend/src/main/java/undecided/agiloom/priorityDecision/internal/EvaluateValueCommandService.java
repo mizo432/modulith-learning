@@ -65,12 +65,12 @@ class EvaluateValueCommandService {
     SnowflakeId backlogItemId = command.backlogItemId();
     SnowflakeId actorEmployeeId = command.actorEmployeeId();
 
-    SnowflakeId scrumTeamId =
-        backlogItemQuery
-            .findScrumTeamId(backlogItemId)
-            .orElseThrow(() -> NotFoundExceptions.backlogItemOf(backlogItemId));
-    PriorityDecisionPermissions.requireProductOwnerOfTeam(
-        priorityDecisionRoleCheck, scrumTeamId, actorEmployeeId, "evaluate value");
+    PriorityDecisionPermissions.requireProductOwnerOfBacklogItemTeam(
+        priorityDecisionRoleCheck,
+        backlogItemQuery,
+        backlogItemId,
+        actorEmployeeId,
+        "evaluate value");
 
     LocalDateTime evaluatedAt = LocalDateTime.now(clock);
     Optional<PriorityScore> existing = priorityScoreRepository.findByBacklogItemId(backlogItemId);

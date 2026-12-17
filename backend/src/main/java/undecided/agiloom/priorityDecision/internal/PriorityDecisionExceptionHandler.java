@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * 優先順位決定 API（対象は {@code assignableTypes} に挙げたコントローラー）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。
  *
- * <p>業務エラー（400・403・404・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（spec1016-task.md〜spec1019-task.md「業務エラーは
+ * <p>業務エラー（400・403・404・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（spec1016-task.md〜spec1020-task.md「業務エラーは
  * メッセージID付きで WARN」）。メッセージID と文言は i18n/log-messages.properties に登録し、ログには応答の detail と同じ文字列だけを
  * 渡す（例外オブジェクトや DB のメッセージは渡さない）。
  */
@@ -26,7 +26,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
     assignableTypes = {
       EvaluationCriteriaCommandController.class,
       EvaluationCriteriaQueryController.class,
-      PriorityScoreCommandController.class
+      PriorityScoreCommandController.class,
+      KanoClassificationResultCommandController.class
     })
 class PriorityDecisionExceptionHandler {
 
@@ -50,6 +51,9 @@ class PriorityDecisionExceptionHandler {
 
   /** 同じ要求項目の価値の同時の評価と競合した（409）のメッセージID。 */
   private static final String CONCURRENT_EVALUATION = "w.ag.pr.2006";
+
+  /** 同じ要求項目の同時の Kano 分類と競合した（409）のメッセージID。 */
+  private static final String CONCURRENT_KANO_CLASSIFICATION = "w.ag.pr.2007";
 
   /** リクエストの検証エラー（必須項目の未入力・空白、最大文字数の超過、重みの範囲・桁数など）は 400 とし、detail に項目名を含める。 */
   @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -76,7 +80,8 @@ class PriorityDecisionExceptionHandler {
 
   /**
    * 操作の対象がない場合は 404 とし、サービスのメッセージを detail に返す。プロダクトに評価基準が定義されていない場合（更新の前置条件
-   * UC-PR-002、参照の代替フロー3a UC-PR-003）と、評価する要求項目が存在しない場合（価値の評価の前置条件 UC-PR-004）。
+   * UC-PR-002、参照の代替フロー3a UC-PR-003）と、対象の要求項目が存在しない場合（価値の評価 UC-PR-004・Kano 分類 UC-PR-005 の
+   * 前置条件）。
    */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
@@ -132,6 +137,21 @@ class PriorityDecisionExceptionHandler {
         HttpStatus.CONFLICT,
         "Conflict",
         "Value score of the backlog item was evaluated by another request");
+  }
+
+  /**
+   * 同じ要求項目の同時の Kano 分類と競合した場合（version の競合、初めての分類の一意制約違反をサービスが変換したもの）は 409 とする。
+   * 評価基準（2003・2005）・価値の評価（2006）の 409 とは別のメッセージIDで記録し、DB・ORM のメッセージは応答とログに含めない
+   * （docs/plans/issue-1020-plan.md D7）。
+   */
+  @ExceptionHandler(KanoClassificationConflictException.class)
+  ResponseEntity<ProblemDetail> handleKanoClassificationConflict(
+      KanoClassificationConflictException ex) {
+    return problem(
+        CONCURRENT_KANO_CLASSIFICATION,
+        HttpStatus.CONFLICT,
+        "Conflict",
+        "Kano category of the backlog item was classified by another request");
   }
 
   /** 業務エラーをメッセージID付きの WARN で記録し、RFC 9457 の応答にする。ログと応答の detail には同じ文字列を使う。 */

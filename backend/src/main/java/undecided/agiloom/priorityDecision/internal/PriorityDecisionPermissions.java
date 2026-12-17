@@ -1,5 +1,6 @@
 package undecided.agiloom.priorityDecision.internal;
 
+import undecided.agiloom.priorityDecision.spi.PriorityDecisionBacklogItemQuery;
 import undecided.agiloom.priorityDecision.spi.PriorityDecisionRoleCheck;
 import undecided.supporting.snowflake.SnowflakeId;
 
@@ -35,14 +36,14 @@ final class PriorityDecisionPermissions {
   }
 
   /**
-   * 操作者が、評価する要求項目の所属チームの PO であることを確かめる。価値の評価（UC-PR-004 関連アクター ACT-02、EVT-PR-003 権限要件）
-   * は PO だけに許し、SM と開発者は含めない。要求項目はチームに属するため、プロダクトではなくチームで判定する
-   * （docs/plans/issue-1019-plan.md D4）。
+   * 操作者が、対象の要求項目の所属チームの PO であることを確かめる。要求項目を対象にする操作（価値の評価 UC-PR-004・Kano 分類
+   * UC-PR-005、関連アクター ACT-02、EVT-PR-003・EVT-PR-004 権限要件）は PO だけに許し、SM と開発者は含めない。要求項目はチームに
+   * 属するため、プロダクトではなくチームで判定する（docs/plans/issue-1019-plan.md D4）。
    *
    * @param operation 拒否メッセージに含める操作名（例: "evaluate value"）
    * @throws PriorityDecisionPermissionDeniedException PO でない場合
    */
-  static void requireProductOwnerOfTeam(
+  private static void requireProductOwnerOfTeam(
       PriorityDecisionRoleCheck roleCheck,
       SnowflakeId scrumTeamId,
       SnowflakeId actorEmployeeId,
@@ -51,6 +52,28 @@ final class PriorityDecisionPermissions {
       throw denied(
           "Only the product owner of the team can " + operation, "team " + scrumTeamId.value());
     }
+  }
+
+  /**
+   * 要求項目（バックログアイテム）を対象にする操作で、要求項目があること（404）→ 操作者がその所属チームの PO であること（403）の順に
+   * 確かめる。PO の判定に要求項目の所属チームが要るため、この順にする（docs/plans/issue-1019-plan.md D2、issue-1020-plan.md D3）。
+   * 価値の評価（UC-PR-004）と Kano 分類（UC-PR-005）が使う。
+   *
+   * @param operation 拒否メッセージに含める操作名（例: "evaluate value"）
+   * @throws jakarta.persistence.EntityNotFoundException 要求項目が存在しない場合
+   * @throws PriorityDecisionPermissionDeniedException 所属チームの PO でない場合
+   */
+  static void requireProductOwnerOfBacklogItemTeam(
+      PriorityDecisionRoleCheck roleCheck,
+      PriorityDecisionBacklogItemQuery backlogItemQuery,
+      SnowflakeId backlogItemId,
+      SnowflakeId actorEmployeeId,
+      String operation) {
+    SnowflakeId scrumTeamId =
+        backlogItemQuery
+            .findScrumTeamId(backlogItemId)
+            .orElseThrow(() -> NotFoundExceptions.backlogItemOf(backlogItemId));
+    requireProductOwnerOfTeam(roleCheck, scrumTeamId, actorEmployeeId, operation);
   }
 
   /** 拒否の例外を「理由: 対象」の書式で作る。 */

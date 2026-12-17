@@ -32,12 +32,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.agiloom.priorityDecision.spi.EvaluationCategory;
 import undecided.agiloom.priorityDecision.spi.EvaluationCriteria;
 import undecided.agiloom.priorityDecision.spi.EvaluationCriterionItem;
+import undecided.agiloom.priorityDecision.spi.KanoCategory;
+import undecided.agiloom.priorityDecision.spi.KanoClassificationResult;
 import undecided.agiloom.priorityDecision.spi.PriorityScore;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * 優先順位決定の API の業務エラーのログのテスト（評価基準 UC-PR-001・UC-PR-002・UC-PR-003、価値の評価 UC-PR-004、spec1016-task.md
- * 「業務エラーはメッセージID付きで WARN」）。
+ * 優先順位決定の API の業務エラーのログのテスト（評価基準 UC-PR-001・UC-PR-002・UC-PR-003、価値の評価 UC-PR-004、Kano 分類
+ * UC-PR-005、spec1016-task.md〜spec1020-task.md「業務エラーはメッセージID付きで WARN」）。
  *
  * <p>PriorityDecisionExceptionHandler が 400・403・404・409 に変換するすべての分岐で、ハンドラの logger に WARN のイベントが 1 件だけ
  * 記録され、そのメッセージにメッセージID（log-messages.properties に登録した ID）が含まれることを確かめる。ID が未登録のときに
@@ -57,6 +59,10 @@ class PriorityDecisionExceptionHandlerLoggingTest {
   private static final String NOT_FOUND_ID = "w.ag.pr.2004";
   private static final String UPDATE_CONFLICT_ID = "w.ag.pr.2005";
   private static final String VALUE_SCORE_CONFLICT_ID = "w.ag.pr.2006";
+  private static final String KANO_CLASSIFICATION_CONFLICT_ID = "w.ag.pr.2007";
+  private static final SnowflakeId KANO_RESULT_ID = SnowflakeId.of(9401L);
+  private static final String VALID_KANO_CATEGORY_BODY =
+      "{\"actorEmployeeId\":\"8001\",\"kanoCategory\":\"ATTRACTIVE\"}";
   private static final SnowflakeId BACKLOG_ITEM_ID = SnowflakeId.of(5001L);
   private static final SnowflakeId SCORE_ID = SnowflakeId.of(9301L);
   private static final String VALID_VALUE_SCORE_BODY =
@@ -78,10 +84,12 @@ class PriorityDecisionExceptionHandlerLoggingTest {
   @Mock private UpdateEvaluationCriteriaCommandService updateEvaluationCriteriaCommandService;
   @Mock private EvaluationCriteriaQueryService evaluationCriteriaQueryService;
   @Mock private EvaluateValueCommandService evaluateValueCommandService;
+  @Mock private ClassifyKanoCategoryCommandService classifyKanoCategoryCommandService;
 
   private MockMvc mockMvc;
   private MockMvc queryMockMvc;
   private MockMvc valueScoreMockMvc;
+  private MockMvc kanoCategoryMockMvc;
   private Logger logger;
   private ListAppender<ILoggingEvent> appender;
 
@@ -102,6 +110,11 @@ class PriorityDecisionExceptionHandlerLoggingTest {
             .build();
     valueScoreMockMvc =
         MockMvcBuilders.standaloneSetup(new PriorityScoreCommandController(evaluateValueCommandService))
+            .setControllerAdvice(new PriorityDecisionExceptionHandler())
+            .build();
+    kanoCategoryMockMvc =
+        MockMvcBuilders.standaloneSetup(
+                new KanoClassificationResultCommandController(classifyKanoCategoryCommandService))
             .setControllerAdvice(new PriorityDecisionExceptionHandler())
             .build();
     logger = (Logger) LoggerFactory.getLogger(PriorityDecisionExceptionHandler.class);
@@ -151,6 +164,19 @@ class PriorityDecisionExceptionHandlerLoggingTest {
 
   private MvcResult putValueScore(String body) throws Exception {
     return putValueScore(String.valueOf(BACKLOG_ITEM_ID.value()), body);
+  }
+
+  private MvcResult putKanoCategory(String backlogItemId, String body) throws Exception {
+    return kanoCategoryMockMvc
+        .perform(
+            MockMvcRequestBuilders.put("/api/v1/backlog-items/" + backlogItemId + "/kano-category")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private MvcResult putKanoCategory(String body) throws Exception {
+    return putKanoCategory(String.valueOf(BACKLOG_ITEM_ID.value()), body);
   }
 
   private MvcResult get(String productId) throws Exception {
@@ -454,6 +480,107 @@ class PriorityDecisionExceptionHandlerLoggingTest {
                 SCORE_ID, BACKLOG_ITEM_ID, 7, ACTOR_ID, LocalDateTime.of(2026, 12, 20, 15, 45)));
 
     MvcResult result = putValueScore(VALID_VALUE_SCORE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(appender.list).isEmpty();
+  }
+
+  // ---- Kano 分類（UC-PR-005）で加わる分岐 ----
+  // Kano 分類の 400・403・404 は評価基準を対象にしないため、文言に「評価基準」を含めない
+
+  @Test
+  @DisplayName("Kano分類のカテゴリが未選択で400を返すとき、入力不正のメッセージIDと項目名kanoCategoryを含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-005 代替フロー3a）")
+  void shouldWarnOnMissingKanoCategory() throws Exception {
+    MvcResult result = putKanoCategory("{\"actorEmployeeId\":\"8001\"}");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertThat(assertSingleWarnWithId(INVALID_INPUT_ID))
+        .contains("kanoCategory")
+        .doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("Kano分類のカテゴリが5つのコード値以外で400を返すとき、入力不正のメッセージIDを含むWARNを1件記録する（UC-PR-005 制約1）")
+  void shouldWarnOnUnknownKanoCategory() throws Exception {
+    MvcResult result =
+        putKanoCategory("{\"actorEmployeeId\":\"8001\",\"kanoCategory\":\"UNKNOWN\"}");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertSingleWarnWithId(INVALID_INPUT_ID);
+  }
+
+  @Test
+  @DisplayName("Kano分類の要求項目IDが数値でなく400を返すとき、入力不正のメッセージIDを含むWARNを1件記録する（UC-PR-005）")
+  void shouldWarnOnKanoCategoryNonNumericId() throws Exception {
+    MvcResult result = putKanoCategory("abc", VALID_KANO_CATEGORY_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertSingleWarnWithId(INVALID_INPUT_ID);
+  }
+
+  @Test
+  @DisplayName("Kano分類の操作者が所属チームのPOでなく403を返すとき、権限なしのメッセージIDを含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-005）")
+  void shouldWarnOnKanoCategoryPermissionDenied() throws Exception {
+    when(classifyKanoCategoryCommandService.execute(any()))
+        .thenThrow(
+            new PriorityDecisionPermissionDeniedException(
+                "Only the product owner of the team can classify kano category: team 2001"));
+
+    MvcResult result = putKanoCategory(VALID_KANO_CATEGORY_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(403);
+    assertThat(assertSingleWarnWithId(PERMISSION_DENIED_ID)).doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("Kano分類の要求項目がなく404を返すとき、対象なしのメッセージIDと理由を含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-005 前置条件）")
+  void shouldWarnOnKanoCategoryBacklogItemNotFound() throws Exception {
+    String reason = "Backlog item not found: 5001";
+    when(classifyKanoCategoryCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException(reason));
+
+    MvcResult result = putKanoCategory(VALID_KANO_CATEGORY_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(404);
+    assertThat(assertSingleWarnWithId(NOT_FOUND_ID)).contains(reason).doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("同時のKano分類と競合して409を返すとき、Kano分類の競合のメッセージIDを含むWARNを1件記録し、評価基準・価値スコアの409のIDや文言・原因のメッセージをログに含めない（docs/plans/issue-1020-plan.md D7）")
+  void shouldWarnOnKanoClassificationConflict() throws Exception {
+    when(classifyKanoCategoryCommandService.execute(any()))
+        .thenThrow(
+            new KanoClassificationConflictException(
+                "Kano category was classified by another request",
+                new DataIntegrityViolationException(
+                    "duplicate key value violates unique constraint uk_secret_detail")));
+
+    MvcResult result = putKanoCategory(VALID_KANO_CATEGORY_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(409);
+    assertThat(assertSingleWarnWithId(KANO_CLASSIFICATION_CONFLICT_ID))
+        .doesNotContain(ALREADY_DEFINED_ID)
+        .doesNotContain(UPDATE_CONFLICT_ID)
+        .doesNotContain(VALUE_SCORE_CONFLICT_ID)
+        .doesNotContain("評価基準")
+        .doesNotContain("価値スコア")
+        .doesNotContainIgnoringCase("duplicate key")
+        .doesNotContainIgnoringCase("uk_secret_detail");
+  }
+
+  @Test
+  @DisplayName("Kano分類に成功して200を返すとき、ハンドラはログを記録しない（UC-PR-005）")
+  void shouldNotLogOnKanoCategorySuccess() throws Exception {
+    KanoClassificationResult classified =
+        KanoClassificationResult.classify(
+            KANO_RESULT_ID,
+            BACKLOG_ITEM_ID,
+            KanoCategory.ATTRACTIVE,
+            ACTOR_ID,
+            LocalDateTime.of(2026, 12, 20, 15, 45));
+    when(classifyKanoCategoryCommandService.execute(any())).thenReturn(classified);
+
+    MvcResult result = putKanoCategory(VALID_KANO_CATEGORY_BODY);
 
     assertThat(result.getResponse().getStatus()).isEqualTo(200);
     assertThat(appender.list).isEmpty();
