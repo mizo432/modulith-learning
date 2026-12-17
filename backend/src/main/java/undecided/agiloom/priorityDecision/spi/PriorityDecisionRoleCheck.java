@@ -3,7 +3,8 @@ package undecided.agiloom.priorityDecision.spi;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * 従業員が、優先順位決定の操作に必要なプロダクトでの役割を持つかを判定するポート。
+ * 従業員が、優先順位決定の操作に必要な役割を持つかを判定するポート。どの単位（プロダクト・スクラムチーム）でどの役割を判定するか
+ * と、そのメソッドを使う操作は、各メソッドに書く。
  *
  * <p>プロダクトとスクラムチームの正は productDiscovery モジュールにある。本モジュールから直接参照せず、依存を逆転させて実装は
  * productDiscovery 側に置く。
@@ -19,4 +20,15 @@ public interface PriorityDecisionRoleCheck {
    * @return PO であれば true。プロダクトが存在しない（論理削除済みを含む）、またはチームがない場合は false
    */
   boolean isProductOwner(SnowflakeId productId, SnowflakeId employeeId);
+
+  /**
+   * 従業員が、指定したスクラムチームの PO であるかを返します。価値の評価は、評価する要求項目（バックログアイテム）が属するチームの PO
+   * だけに許す（UC-PR-004 関連アクター ACT-02、EVT-PR-003 権限要件、docs/plans/issue-1019-plan.md D4）ため、SM と開発者は含め
+   * ません。要求項目はプロダクトではなくチームに属するため、チーム単位で判定します。
+   *
+   * @param scrumTeamId スクラムチームの ID
+   * @param employeeId 従業員の ID
+   * @return PO であれば true。チームが存在しない、またはチームのプロダクトが論理削除済みの場合は false
+   */
+  boolean isProductOwnerOfTeam(SnowflakeId scrumTeamId, SnowflakeId employeeId);
 }

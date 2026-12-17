@@ -171,4 +171,83 @@ class PriorityDecisionRoleCheckImplTest {
 
     assertThat(roleCheck.isProductOwner(PRODUCT_ID, PO_ID)).isFalse();
   }
+
+  // ---- チーム単位の PO の判定（UC-PR-004 価値を評価する、docs/plans/issue-1019-plan.md D4） ----
+  // 要求項目（バックログアイテム）はチームの ID だけを持つため、チームの PO であるかで判定する。プロダクト単位の判定と同じく、
+  // 論理削除済みのプロダクトのチームでは false にする。プロダクトの削除は、チームの関連（product）とリポジトリのどちらから読んでも
+  // 同じ結果になるよう、両方に用意する。
+
+  /** プロダクトに属するチーム（PO・SM・開発者がそろう）をリポジトリから読める状態にし、そのチームを返す。 */
+  private ScrumTeam givenTeamOfProduct(SnowflakeId teamId, SnowflakeId poId, boolean deleted) {
+    Product product =
+        Product.builder()
+            .id(PRODUCT_ID)
+            .name("プロダクトA")
+            .description("UC-PR-004")
+            .status(ProductStatus.ACTIVE)
+            .createdAt(NOW)
+            .updatedAt(NOW)
+            .deletedAt(deleted ? NOW : null)
+            .build();
+    ScrumTeam team =
+        ScrumTeam.builder()
+            .id(teamId)
+            .name("チーム" + teamId.value())
+            .businessDomain("購買")
+            .poEmployeeId(poId)
+            .smEmployeeId(SM_ID)
+            .memberEmployeeIds(List.of(poId, SM_ID, DEVELOPER_ID))
+            .product(product)
+            .createdAt(NOW)
+            .updatedAt(NOW)
+            .build();
+    when(scrumTeamRepository.findById(teamId)).thenReturn(Optional.of(team));
+    when(productRepository.findById(PRODUCT_ID)).thenReturn(Optional.of(product));
+    when(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID))
+        .thenReturn(deleted ? Optional.empty() : Optional.of(product));
+    return team;
+  }
+
+  @Test
+  @DisplayName("チーム単位: 未削除のプロダクトのチームのPOはtrueを返す（UC-PR-004 ACT-02）")
+  void shouldAllowProductOwnerOfTeam() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, false);
+
+    assertThat(roleCheck.isProductOwnerOfTeam(TEAM_A_ID, PO_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("チーム単位: SM・開発者・チーム外の従業員はfalseを返す（PO だけに許す）")
+  void shouldRejectOtherEmployeesOfTeam() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, false);
+
+    assertThat(roleCheck.isProductOwnerOfTeam(TEAM_A_ID, SM_ID)).isFalse();
+    assertThat(roleCheck.isProductOwnerOfTeam(TEAM_A_ID, DEVELOPER_ID)).isFalse();
+    assertThat(roleCheck.isProductOwnerOfTeam(TEAM_A_ID, OUTSIDER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チーム単位: 別のチームのPOは、対象のチームではfalseを返す（要求項目の所属チームで判定する）")
+  void shouldRejectProductOwnerOfAnotherTeam() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, false);
+    givenTeamOfProduct(TEAM_B_ID, OUTSIDER_ID, false);
+
+    assertThat(roleCheck.isProductOwnerOfTeam(TEAM_B_ID, PO_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チーム単位: 存在しないチームではfalseを返す")
+  void shouldRejectWhenTeamMissing() {
+    when(scrumTeamRepository.findById(TEAM_A_ID)).thenReturn(Optional.empty());
+
+    assertThat(roleCheck.isProductOwnerOfTeam(TEAM_A_ID, PO_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チーム単位: 論理削除済みのプロダクトのチームでは、チームのPOでもfalseを返す（isProductOwner と同じ扱い）")
+  void shouldRejectWhenProductOfTeamDeleted() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, true);
+
+    assertThat(roleCheck.isProductOwnerOfTeam(TEAM_A_ID, PO_ID)).isFalse();
+  }
 }

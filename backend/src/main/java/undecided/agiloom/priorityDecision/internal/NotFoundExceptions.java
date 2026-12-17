@@ -16,4 +16,9 @@ final class NotFoundExceptions {
     return new EntityNotFoundException(
         "Evaluation criteria not found: product " + productId.value());
   }
+
+  /** 評価する要求項目（バックログアイテム）が存在しない場合の例外（UC-PR-004 前置条件「評価対象の要求項目が存在すること」）。 */
+  static EntityNotFoundException backlogItemOf(SnowflakeId backlogItemId) {
+    return new EntityNotFoundException("Backlog item not found: " + backlogItemId.value());
+  }
 }

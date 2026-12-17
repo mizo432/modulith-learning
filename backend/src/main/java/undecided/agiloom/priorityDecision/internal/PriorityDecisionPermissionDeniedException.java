@@ -1,11 +1,12 @@
 package undecided.agiloom.priorityDecision.internal;
 
 /**
- * 優先順位決定の操作に必要なプロダクトでの役割を持たない場合にスローされる例外。プレゼンテーション層で HTTP 403 に変換する。
+ * 優先順位決定の操作に必要な役割を持たない場合にスローされる例外。プレゼンテーション層で HTTP 403 に変換する。
  *
  * <ul>
  *   <li>評価基準の定義（UC-PR-001 関連アクター ACT-02）: 対象プロダクトのいずれかのチームの PO のみ
  *   <li>評価基準の更新（UC-PR-002 関連アクター ACT-02）: 対象プロダクトのいずれかのチームの PO のみ
+ *   <li>価値の評価（UC-PR-004 関連アクター ACT-02）: 評価する要求項目が属するチームの PO のみ
  * </ul>
  */
 class PriorityDecisionPermissionDeniedException extends RuntimeException {

@@ -28,4 +28,18 @@ final class ProductTeamRoles {
     }
     return scrumTeamRepository.findByProductId(productId).stream().anyMatch(condition);
   }
+
+  /**
+   * 未削除のプロダクトに属するチームが条件を満たすかを返す。チームが存在しない、またはチームのプロダクトが論理削除済みの場合は
+   * false。プロダクトの削除状態は {@link #anyTeamMatches} と同じくリポジトリから読む。
+   */
+  boolean teamMatches(SnowflakeId scrumTeamId, Predicate<ScrumTeam> condition) {
+    return scrumTeamRepository
+        .findById(scrumTeamId)
+        .filter(
+            team ->
+                productRepository.findByIdAndDeletedAtIsNull(team.getProduct().getId()).isPresent())
+        .map(condition::test)
+        .orElse(false);
+  }
 }

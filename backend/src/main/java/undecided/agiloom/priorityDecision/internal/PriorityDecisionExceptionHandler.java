@@ -18,14 +18,15 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * 優先順位決定 API（対象は {@code assignableTypes} に挙げたコントローラー）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。
  *
- * <p>業務エラー（400・403・404・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（spec1016-task.md・spec1017-task.md・spec1018-task.md「業務エラーは
+ * <p>業務エラー（400・403・404・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（spec1016-task.md〜spec1019-task.md「業務エラーは
  * メッセージID付きで WARN」）。メッセージID と文言は i18n/log-messages.properties に登録し、ログには応答の detail と同じ文字列だけを
  * 渡す（例外オブジェクトや DB のメッセージは渡さない）。
  */
 @RestControllerAdvice(
     assignableTypes = {
       EvaluationCriteriaCommandController.class,
-      EvaluationCriteriaQueryController.class
+      EvaluationCriteriaQueryController.class,
+      PriorityScoreCommandController.class
     })
 class PriorityDecisionExceptionHandler {
 
@@ -41,11 +42,14 @@ class PriorityDecisionExceptionHandler {
   /** 評価基準が定義済み（409）のメッセージID。 */
   private static final String ALREADY_DEFINED = "w.ag.pr.2003";
 
-  /** 更新・参照の対象の評価基準がない（404）のメッセージID。 */
+  /** 操作の対象（評価基準・要求項目）がない（404）のメッセージID。 */
   private static final String NOT_FOUND = "w.ag.pr.2004";
 
-  /** 同時の更新と競合した（409）のメッセージID。 */
+  /** 評価基準の同時の更新と競合した（409）のメッセージID。 */
   private static final String CONCURRENT_UPDATE = "w.ag.pr.2005";
+
+  /** 同じ要求項目の価値の同時の評価と競合した（409）のメッセージID。 */
+  private static final String CONCURRENT_EVALUATION = "w.ag.pr.2006";
 
   /** リクエストの検証エラー（必須項目の未入力・空白、最大文字数の超過、重みの範囲・桁数など）は 400 とし、detail に項目名を含める。 */
   @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -71,15 +75,15 @@ class PriorityDecisionExceptionHandler {
   }
 
   /**
-   * プロダクトに評価基準が定義されていない場合（更新の前置条件 UC-PR-002、参照の代替フロー3a UC-PR-003）は 404 とし、サービスのメッセージを
-   * detail に返す。
+   * 操作の対象がない場合は 404 とし、サービスのメッセージを detail に返す。プロダクトに評価基準が定義されていない場合（更新の前置条件
+   * UC-PR-002、参照の代替フロー3a UC-PR-003）と、評価する要求項目が存在しない場合（価値の評価の前置条件 UC-PR-004）。
    */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
     return problem(NOT_FOUND, HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
   }
 
-  /** 操作に必要なプロダクトでの役割を持たない従業員による操作は 403 とする。操作ごとに求める役割は PriorityDecisionPermissions とそれを呼ぶサービスに書く。 */
+  /** 操作に必要な役割を持たない従業員による操作は 403 とする。操作ごとに求める役割は PriorityDecisionPermissions とそれを呼ぶサービスに書く。 */
   @ExceptionHandler(PriorityDecisionPermissionDeniedException.class)
   ResponseEntity<ProblemDetail> handlePermissionDenied(
       PriorityDecisionPermissionDeniedException ex) {
@@ -114,6 +118,20 @@ class PriorityDecisionExceptionHandler {
         HttpStatus.CONFLICT,
         "Conflict",
         "Evaluation criteria was updated by another request");
+  }
+
+  /**
+   * 同じ要求項目の価値の同時の評価と競合した場合（version の競合、初めての評価の一意制約違反をサービスが変換したもの）は 409 とする。
+   * 評価基準の 409（2003・2005）とは別のメッセージIDで記録し、DB・ORM のメッセージは応答とログに含めない
+   * （docs/plans/issue-1019-plan.md D7）。
+   */
+  @ExceptionHandler(PriorityScoreConflictException.class)
+  ResponseEntity<ProblemDetail> handlePriorityScoreConflict(PriorityScoreConflictException ex) {
+    return problem(
+        CONCURRENT_EVALUATION,
+        HttpStatus.CONFLICT,
+        "Conflict",
+        "Value score of the backlog item was evaluated by another request");
   }
 
   /** 業務エラーをメッセージID付きの WARN で記録し、RFC 9457 の応答にする。ログと応答の detail には同じ文字列を使う。 */

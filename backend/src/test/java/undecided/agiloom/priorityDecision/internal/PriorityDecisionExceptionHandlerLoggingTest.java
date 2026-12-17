@@ -32,10 +32,12 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import undecided.agiloom.priorityDecision.spi.EvaluationCategory;
 import undecided.agiloom.priorityDecision.spi.EvaluationCriteria;
 import undecided.agiloom.priorityDecision.spi.EvaluationCriterionItem;
+import undecided.agiloom.priorityDecision.spi.PriorityScore;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * 評価基準の API の業務エラーのログのテスト（UC-PR-001・UC-PR-002・UC-PR-003、spec1016-task.md「業務エラーはメッセージID付きで WARN」）。
+ * 優先順位決定の API の業務エラーのログのテスト（評価基準 UC-PR-001・UC-PR-002・UC-PR-003、価値の評価 UC-PR-004、spec1016-task.md
+ * 「業務エラーはメッセージID付きで WARN」）。
  *
  * <p>PriorityDecisionExceptionHandler が 400・403・404・409 に変換するすべての分岐で、ハンドラの logger に WARN のイベントが 1 件だけ
  * 記録され、そのメッセージにメッセージID（log-messages.properties に登録した ID）が含まれることを確かめる。ID が未登録のときに
@@ -54,6 +56,11 @@ class PriorityDecisionExceptionHandlerLoggingTest {
   private static final String ALREADY_DEFINED_ID = "w.ag.pr.2003";
   private static final String NOT_FOUND_ID = "w.ag.pr.2004";
   private static final String UPDATE_CONFLICT_ID = "w.ag.pr.2005";
+  private static final String VALUE_SCORE_CONFLICT_ID = "w.ag.pr.2006";
+  private static final SnowflakeId BACKLOG_ITEM_ID = SnowflakeId.of(5001L);
+  private static final SnowflakeId SCORE_ID = SnowflakeId.of(9301L);
+  private static final String VALID_VALUE_SCORE_BODY =
+      "{\"actorEmployeeId\":\"8001\",\"valueScore\":7}";
   private static final String VALID_UPDATE_BODY =
       "{\"actorEmployeeId\":\"8001\",\"reason\":\"コストを重視する\",\"items\":["
           + "{\"category\":\"VALUE\",\"name\":\"顧客価値\",\"weight\":30},"
@@ -70,9 +77,11 @@ class PriorityDecisionExceptionHandlerLoggingTest {
   @Mock private DefineEvaluationCriteriaCommandService defineEvaluationCriteriaCommandService;
   @Mock private UpdateEvaluationCriteriaCommandService updateEvaluationCriteriaCommandService;
   @Mock private EvaluationCriteriaQueryService evaluationCriteriaQueryService;
+  @Mock private EvaluateValueCommandService evaluateValueCommandService;
 
   private MockMvc mockMvc;
   private MockMvc queryMockMvc;
+  private MockMvc valueScoreMockMvc;
   private Logger logger;
   private ListAppender<ILoggingEvent> appender;
 
@@ -89,6 +98,10 @@ class PriorityDecisionExceptionHandlerLoggingTest {
     queryMockMvc =
         MockMvcBuilders.standaloneSetup(
                 new EvaluationCriteriaQueryController(evaluationCriteriaQueryService))
+            .setControllerAdvice(new PriorityDecisionExceptionHandler())
+            .build();
+    valueScoreMockMvc =
+        MockMvcBuilders.standaloneSetup(new PriorityScoreCommandController(evaluateValueCommandService))
             .setControllerAdvice(new PriorityDecisionExceptionHandler())
             .build();
     logger = (Logger) LoggerFactory.getLogger(PriorityDecisionExceptionHandler.class);
@@ -125,6 +138,19 @@ class PriorityDecisionExceptionHandlerLoggingTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
         .andReturn();
+  }
+
+  private MvcResult putValueScore(String backlogItemId, String body) throws Exception {
+    return valueScoreMockMvc
+        .perform(
+            MockMvcRequestBuilders.put("/api/v1/backlog-items/" + backlogItemId + "/value-score")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private MvcResult putValueScore(String body) throws Exception {
+    return putValueScore(String.valueOf(BACKLOG_ITEM_ID.value()), body);
   }
 
   private MvcResult get(String productId) throws Exception {
@@ -339,6 +365,95 @@ class PriorityDecisionExceptionHandlerLoggingTest {
     when(evaluationCriteriaQueryService.getByProductId(PRODUCT_ID)).thenReturn(definedCriteria());
 
     MvcResult result = get(String.valueOf(PRODUCT_ID.value()));
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(appender.list).isEmpty();
+  }
+
+  // ---- 価値の評価（UC-PR-004）で加わる分岐 ----
+  // 価値の評価の 400・403・404 は評価基準を対象にしないため、文言に「評価基準」を含めない（docs/plans/issue-1019-plan.md D8）
+
+  @Test
+  @DisplayName("価値評価の価値スコアが範囲外で400を返すとき、入力不正のメッセージIDと項目名valueScoreを含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-004）")
+  void shouldWarnOnValueScoreOutOfRange() throws Exception {
+    MvcResult result =
+        putValueScore(
+            "{\"actorEmployeeId\":\"8001\",\"valueScore\":"
+                + (PriorityScore.VALUE_SCORE_MAX + 1)
+                + "}");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertThat(assertSingleWarnWithId(INVALID_INPUT_ID))
+        .contains("valueScore")
+        .doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("価値評価の要求項目IDが数値でなく400を返すとき、入力不正のメッセージIDを含むWARNを1件記録する（UC-PR-004）")
+  void shouldWarnOnValueScoreNonNumericId() throws Exception {
+    MvcResult result = putValueScore("abc", VALID_VALUE_SCORE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertSingleWarnWithId(INVALID_INPUT_ID);
+  }
+
+  @Test
+  @DisplayName("価値評価の操作者が所属チームのPOでなく403を返すとき、権限なしのメッセージIDを含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-004）")
+  void shouldWarnOnValueScorePermissionDenied() throws Exception {
+    when(evaluateValueCommandService.execute(any()))
+        .thenThrow(
+            new PriorityDecisionPermissionDeniedException(
+                "Only the product owner of the team can evaluate value: backlog item 5001"));
+
+    MvcResult result = putValueScore(VALID_VALUE_SCORE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(403);
+    assertThat(assertSingleWarnWithId(PERMISSION_DENIED_ID)).doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("価値評価の要求項目がなく404を返すとき、対象なしのメッセージIDと理由を含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-004 前置条件）")
+  void shouldWarnOnBacklogItemNotFound() throws Exception {
+    String reason = "Backlog item not found: 5001";
+    when(evaluateValueCommandService.execute(any()))
+        .thenThrow(new EntityNotFoundException(reason));
+
+    MvcResult result = putValueScore(VALID_VALUE_SCORE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(404);
+    assertThat(assertSingleWarnWithId(NOT_FOUND_ID)).contains(reason).doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("同時の価値評価と競合して409を返すとき、価値スコアの競合のメッセージIDを含むWARNを1件記録し、評価基準の409のIDや文言・原因のメッセージをログに含めない（D7）")
+  void shouldWarnOnValueScoreConflict() throws Exception {
+    when(evaluateValueCommandService.execute(any()))
+        .thenThrow(
+            new PriorityScoreConflictException(
+                "Value score was evaluated by another request",
+                new DataIntegrityViolationException(
+                    "duplicate key value violates unique constraint uk_secret_detail")));
+
+    MvcResult result = putValueScore(VALID_VALUE_SCORE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(409);
+    assertThat(assertSingleWarnWithId(VALUE_SCORE_CONFLICT_ID))
+        .doesNotContain(ALREADY_DEFINED_ID)
+        .doesNotContain(UPDATE_CONFLICT_ID)
+        .doesNotContain("評価基準")
+        .doesNotContainIgnoringCase("duplicate key")
+        .doesNotContainIgnoringCase("uk_secret_detail");
+  }
+
+  @Test
+  @DisplayName("価値評価に成功して200を返すとき、ハンドラはログを記録しない（UC-PR-004）")
+  void shouldNotLogOnValueScoreSuccess() throws Exception {
+    when(evaluateValueCommandService.execute(any()))
+        .thenReturn(
+            PriorityScore.evaluate(
+                SCORE_ID, BACKLOG_ITEM_ID, 7, ACTOR_ID, LocalDateTime.of(2026, 12, 20, 15, 45)));
+
+    MvcResult result = putValueScore(VALID_VALUE_SCORE_BODY);
 
     assertThat(result.getResponse().getStatus()).isEqualTo(200);
     assertThat(appender.list).isEmpty();
