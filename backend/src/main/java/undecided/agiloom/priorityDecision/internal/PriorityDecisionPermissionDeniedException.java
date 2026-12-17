@@ -7,6 +7,8 @@ package undecided.agiloom.priorityDecision.internal;
  *   <li>評価基準の定義（UC-PR-001 関連アクター ACT-02）: 対象プロダクトのいずれかのチームの PO のみ
  *   <li>評価基準の更新（UC-PR-002 関連アクター ACT-02）: 対象プロダクトのいずれかのチームの PO のみ
  *   <li>価値の評価（UC-PR-004 関連アクター ACT-02）: 評価する要求項目が属するチームの PO のみ
+ *   <li>Kano 分類（UC-PR-005 関連アクター ACT-02）: 分類する要求項目が属するチームの PO のみ
+ *   <li>リスク評価（UC-PR-006 関連アクター ACT-02・ACT-04）: 評価する要求項目が属するチームの PO と開発者のみ
  * </ul>
  */
 class PriorityDecisionPermissionDeniedException extends RuntimeException {

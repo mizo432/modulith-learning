@@ -35,11 +35,13 @@ import undecided.agiloom.priorityDecision.spi.EvaluationCriterionItem;
 import undecided.agiloom.priorityDecision.spi.KanoCategory;
 import undecided.agiloom.priorityDecision.spi.KanoClassificationResult;
 import undecided.agiloom.priorityDecision.spi.PriorityScore;
+import undecided.agiloom.priorityDecision.spi.RiskAssessment;
+import undecided.agiloom.priorityDecision.spi.RiskLevel;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
  * 優先順位決定の API の業務エラーのログのテスト（評価基準 UC-PR-001・UC-PR-002・UC-PR-003、価値の評価 UC-PR-004、Kano 分類
- * UC-PR-005、spec1016-task.md〜spec1020-task.md「業務エラーはメッセージID付きで WARN」）。
+ * UC-PR-005、リスク評価 UC-PR-006、spec1016-task.md〜spec1021-task.md「業務エラーはメッセージID付きで WARN」）。
  *
  * <p>PriorityDecisionExceptionHandler が 400・403・404・409 に変換するすべての分岐で、ハンドラの logger に WARN のイベントが 1 件だけ
  * 記録され、そのメッセージにメッセージID（log-messages.properties に登録した ID）が含まれることを確かめる。ID が未登録のときに
@@ -60,6 +62,10 @@ class PriorityDecisionExceptionHandlerLoggingTest {
   private static final String UPDATE_CONFLICT_ID = "w.ag.pr.2005";
   private static final String VALUE_SCORE_CONFLICT_ID = "w.ag.pr.2006";
   private static final String KANO_CLASSIFICATION_CONFLICT_ID = "w.ag.pr.2007";
+  private static final String RISK_ASSESSMENT_CONFLICT_ID = "w.ag.pr.2008";
+  private static final SnowflakeId RISK_ASSESSMENT_ID = SnowflakeId.of(9601L);
+  private static final String VALID_RISK_ASSESSMENT_BODY =
+      "{\"actorEmployeeId\":\"8001\",\"riskLevel\":\"HIGH\",\"probability\":0.3,\"impact\":7.5}";
   private static final SnowflakeId KANO_RESULT_ID = SnowflakeId.of(9401L);
   private static final String VALID_KANO_CATEGORY_BODY =
       "{\"actorEmployeeId\":\"8001\",\"kanoCategory\":\"ATTRACTIVE\"}";
@@ -85,11 +91,13 @@ class PriorityDecisionExceptionHandlerLoggingTest {
   @Mock private EvaluationCriteriaQueryService evaluationCriteriaQueryService;
   @Mock private EvaluateValueCommandService evaluateValueCommandService;
   @Mock private ClassifyKanoCategoryCommandService classifyKanoCategoryCommandService;
+  @Mock private EvaluateRiskCommandService evaluateRiskCommandService;
 
   private MockMvc mockMvc;
   private MockMvc queryMockMvc;
   private MockMvc valueScoreMockMvc;
   private MockMvc kanoCategoryMockMvc;
+  private MockMvc riskAssessmentMockMvc;
   private Logger logger;
   private ListAppender<ILoggingEvent> appender;
 
@@ -115,6 +123,10 @@ class PriorityDecisionExceptionHandlerLoggingTest {
     kanoCategoryMockMvc =
         MockMvcBuilders.standaloneSetup(
                 new KanoClassificationResultCommandController(classifyKanoCategoryCommandService))
+            .setControllerAdvice(new PriorityDecisionExceptionHandler())
+            .build();
+    riskAssessmentMockMvc =
+        MockMvcBuilders.standaloneSetup(new RiskAssessmentCommandController(evaluateRiskCommandService))
             .setControllerAdvice(new PriorityDecisionExceptionHandler())
             .build();
     logger = (Logger) LoggerFactory.getLogger(PriorityDecisionExceptionHandler.class);
@@ -177,6 +189,19 @@ class PriorityDecisionExceptionHandlerLoggingTest {
 
   private MvcResult putKanoCategory(String body) throws Exception {
     return putKanoCategory(String.valueOf(BACKLOG_ITEM_ID.value()), body);
+  }
+
+  private MvcResult putRiskAssessment(String backlogItemId, String body) throws Exception {
+    return riskAssessmentMockMvc
+        .perform(
+            MockMvcRequestBuilders.put("/api/v1/backlog-items/" + backlogItemId + "/risk-assessment")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private MvcResult putRiskAssessment(String body) throws Exception {
+    return putRiskAssessment(String.valueOf(BACKLOG_ITEM_ID.value()), body);
   }
 
   private MvcResult get(String productId) throws Exception {
@@ -581,6 +606,128 @@ class PriorityDecisionExceptionHandlerLoggingTest {
     when(classifyKanoCategoryCommandService.execute(any())).thenReturn(classified);
 
     MvcResult result = putKanoCategory(VALID_KANO_CATEGORY_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(appender.list).isEmpty();
+  }
+
+  // ---- リスク評価（UC-PR-006）で加わる分岐 ----
+  // リスク評価の 400・403・404 は評価基準を対象にしないため、文言に「評価基準」を含めない
+
+  @Test
+  @DisplayName("リスク評価のリスクレベルが未設定で400を返すとき、入力不正のメッセージIDと項目名riskLevelを含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-006 代替フロー4a）")
+  void shouldWarnOnMissingRiskLevel() throws Exception {
+    MvcResult result = putRiskAssessment("{\"actorEmployeeId\":\"8001\"}");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertThat(assertSingleWarnWithId(INVALID_INPUT_ID))
+        .contains("riskLevel")
+        .doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("リスク評価のリスクレベルが3つのコード値以外で400を返すとき、入力不正のメッセージIDを含むWARNを1件記録する（UC-PR-006 制約1）")
+  void shouldWarnOnUnknownRiskLevel() throws Exception {
+    MvcResult result =
+        putRiskAssessment("{\"actorEmployeeId\":\"8001\",\"riskLevel\":\"UNKNOWN\"}");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertSingleWarnWithId(INVALID_INPUT_ID);
+  }
+
+  @Test
+  @DisplayName("リスク評価の発生確率が範囲外で400を返すとき、入力不正のメッセージIDと項目名probabilityを含むWARNを1件記録する（INF-PR-04 0〜1）")
+  void shouldWarnOnProbabilityOutOfRange() throws Exception {
+    String aboveMax =
+        new BigDecimal(RiskAssessment.PROBABILITY_MAX)
+            .add(BigDecimal.ONE.movePointLeft(RiskAssessment.FRACTION_DIGITS))
+            .toPlainString();
+
+    MvcResult result =
+        putRiskAssessment(
+            "{\"actorEmployeeId\":\"8001\",\"riskLevel\":\"HIGH\",\"probability\":"
+                + aboveMax
+                + "}");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertThat(assertSingleWarnWithId(INVALID_INPUT_ID)).contains("probability");
+  }
+
+  @Test
+  @DisplayName("リスク評価の要求項目IDが数値でなく400を返すとき、入力不正のメッセージIDを含むWARNを1件記録する（UC-PR-006）")
+  void shouldWarnOnRiskAssessmentNonNumericId() throws Exception {
+    MvcResult result = putRiskAssessment("abc", VALID_RISK_ASSESSMENT_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertSingleWarnWithId(INVALID_INPUT_ID);
+  }
+
+  @Test
+  @DisplayName("リスク評価の操作者が所属チームのPOでも開発者でもなく403を返すとき、権限なしのメッセージIDを含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-006）")
+  void shouldWarnOnRiskAssessmentPermissionDenied() throws Exception {
+    when(evaluateRiskCommandService.execute(any()))
+        .thenThrow(
+            new PriorityDecisionPermissionDeniedException(
+                "Only the product owner or a developer of the team can evaluate risk: team 2001"));
+
+    MvcResult result = putRiskAssessment(VALID_RISK_ASSESSMENT_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(403);
+    assertThat(assertSingleWarnWithId(PERMISSION_DENIED_ID)).doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("リスク評価の要求項目がなく404を返すとき、対象なしのメッセージIDと理由を含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-006 前置条件）")
+  void shouldWarnOnRiskAssessmentBacklogItemNotFound() throws Exception {
+    String reason = "Backlog item not found: 5001";
+    when(evaluateRiskCommandService.execute(any())).thenThrow(new EntityNotFoundException(reason));
+
+    MvcResult result = putRiskAssessment(VALID_RISK_ASSESSMENT_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(404);
+    assertThat(assertSingleWarnWithId(NOT_FOUND_ID)).contains(reason).doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("同時のリスク評価と競合して409を返すとき、リスク評価の競合のメッセージIDを含むWARNを1件記録し、評価基準・価値スコア・Kano分類の409のIDや文言・原因のメッセージをログに含めない（docs/plans/issue-1021-plan.md）")
+  void shouldWarnOnRiskAssessmentConflict() throws Exception {
+    when(evaluateRiskCommandService.execute(any()))
+        .thenThrow(
+            new RiskAssessmentConflictException(
+                "Risk of the backlog item was evaluated by another request",
+                new DataIntegrityViolationException(
+                    "duplicate key value violates unique constraint uk_secret_detail")));
+
+    MvcResult result = putRiskAssessment(VALID_RISK_ASSESSMENT_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(409);
+    assertThat(assertSingleWarnWithId(RISK_ASSESSMENT_CONFLICT_ID))
+        .doesNotContain(ALREADY_DEFINED_ID)
+        .doesNotContain(UPDATE_CONFLICT_ID)
+        .doesNotContain(VALUE_SCORE_CONFLICT_ID)
+        .doesNotContain(KANO_CLASSIFICATION_CONFLICT_ID)
+        .doesNotContain("評価基準")
+        .doesNotContain("価値スコア")
+        .doesNotContain("Kano")
+        .doesNotContainIgnoringCase("duplicate key")
+        .doesNotContainIgnoringCase("uk_secret_detail");
+  }
+
+  @Test
+  @DisplayName("リスク評価に成功して200を返すとき、ハンドラはログを記録しない（UC-PR-006）")
+  void shouldNotLogOnRiskAssessmentSuccess() throws Exception {
+    RiskAssessment evaluated =
+        RiskAssessment.evaluate(
+            RISK_ASSESSMENT_ID,
+            BACKLOG_ITEM_ID,
+            RiskLevel.HIGH,
+            new BigDecimal("0.30"),
+            new BigDecimal("7.50"),
+            ACTOR_ID,
+            LocalDateTime.of(2026, 12, 20, 15, 45));
+    when(evaluateRiskCommandService.execute(any())).thenReturn(evaluated);
+
+    MvcResult result = putRiskAssessment(VALID_RISK_ASSESSMENT_BODY);
 
     assertThat(result.getResponse().getStatus()).isEqualTo(200);
     assertThat(appender.list).isEmpty();

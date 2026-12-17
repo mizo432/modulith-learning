@@ -31,4 +31,15 @@ public interface PriorityDecisionRoleCheck {
    * @return PO であれば true。チームが存在しない、またはチームのプロダクトが論理削除済みの場合は false
    */
   boolean isProductOwnerOfTeam(SnowflakeId scrumTeamId, SnowflakeId employeeId);
+
+  /**
+   * 従業員が、指定したスクラムチームの PO または開発者であるかを返します。リスク評価（UC-PR-006）は、対象の要求項目が属するチームの
+   * PO と開発者に許す（関連アクター ACT-02・ACT-04、BUC-PR-02 アクティビティ3、EVT-PR-005 権限要件）ため、SM は含めません。開発者は、
+   * メンバーに含まれ PO でも SM でもない従業員とします。
+   *
+   * @param scrumTeamId スクラムチームの ID
+   * @param employeeId 従業員の ID
+   * @return PO または開発者であれば true。チームが存在しない、またはチームのプロダクトが論理削除済みの場合は false
+   */
+  boolean isProductOwnerOrDeveloperOfTeam(SnowflakeId scrumTeamId, SnowflakeId employeeId);
 }

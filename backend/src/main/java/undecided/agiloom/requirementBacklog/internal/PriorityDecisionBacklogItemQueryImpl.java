@@ -8,8 +8,8 @@ import undecided.agiloom.requirementBacklog.spi.BacklogItem;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * {@link PriorityDecisionBacklogItemQuery} の実装（UC-PR-004 価値を評価する）。バックログアイテムの所属チームの ID だけを返し、
- * バックログアイテムそのものは priorityDecision に渡さない。
+ * {@link PriorityDecisionBacklogItemQuery} の実装（優先順位決定で要求項目を対象にする操作。どの UC が使うかはポートに書く）。
+ * バックログアイテムの所属チームの ID だけを返し、バックログアイテムそのものは priorityDecision に渡さない。
  */
 @Service
 @Transactional(readOnly = true)
