@@ -29,6 +29,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import undecided.agiloom.priorityDecision.spi.CostEstimate;
+import undecided.agiloom.priorityDecision.spi.CostUnit;
 import undecided.agiloom.priorityDecision.spi.EvaluationCategory;
 import undecided.agiloom.priorityDecision.spi.EvaluationCriteria;
 import undecided.agiloom.priorityDecision.spi.EvaluationCriterionItem;
@@ -41,7 +43,7 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 /**
  * 優先順位決定の API の業務エラーのログのテスト（評価基準 UC-PR-001・UC-PR-002・UC-PR-003、価値の評価 UC-PR-004、Kano 分類
- * UC-PR-005、リスク評価 UC-PR-006、spec1016-task.md〜spec1021-task.md「業務エラーはメッセージID付きで WARN」）。
+ * UC-PR-005、リスク評価 UC-PR-006、コスト見積り UC-PR-007、spec1016-task.md〜spec1022-task.md「業務エラーはメッセージID付きで WARN」）。
  *
  * <p>PriorityDecisionExceptionHandler が 400・403・404・409 に変換するすべての分岐で、ハンドラの logger に WARN のイベントが 1 件だけ
  * 記録され、そのメッセージにメッセージID（log-messages.properties に登録した ID）が含まれることを確かめる。ID が未登録のときに
@@ -64,6 +66,11 @@ class PriorityDecisionExceptionHandlerLoggingTest {
   private static final String KANO_CLASSIFICATION_CONFLICT_ID = "w.ag.pr.2007";
   private static final String RISK_ASSESSMENT_CONFLICT_ID = "w.ag.pr.2008";
   private static final SnowflakeId RISK_ASSESSMENT_ID = SnowflakeId.of(9601L);
+  private static final String COST_ESTIMATE_CONFLICT_ID = "w.ag.pr.2009";
+  private static final SnowflakeId COST_ESTIMATE_ID = SnowflakeId.of(9801L);
+  private static final String VALID_COST_ESTIMATE_BODY =
+      "{\"actorEmployeeId\":\"8001\",\"implementationCost\":5,\"maintenanceCost\":3,"
+          + "\"costUnit\":\"STORY_POINT\"}";
   private static final String VALID_RISK_ASSESSMENT_BODY =
       "{\"actorEmployeeId\":\"8001\",\"riskLevel\":\"HIGH\",\"probability\":0.3,\"impact\":7.5}";
   private static final SnowflakeId KANO_RESULT_ID = SnowflakeId.of(9401L);
@@ -92,12 +99,14 @@ class PriorityDecisionExceptionHandlerLoggingTest {
   @Mock private EvaluateValueCommandService evaluateValueCommandService;
   @Mock private ClassifyKanoCategoryCommandService classifyKanoCategoryCommandService;
   @Mock private EvaluateRiskCommandService evaluateRiskCommandService;
+  @Mock private EstimateCostCommandService estimateCostCommandService;
 
   private MockMvc mockMvc;
   private MockMvc queryMockMvc;
   private MockMvc valueScoreMockMvc;
   private MockMvc kanoCategoryMockMvc;
   private MockMvc riskAssessmentMockMvc;
+  private MockMvc costEstimateMockMvc;
   private Logger logger;
   private ListAppender<ILoggingEvent> appender;
 
@@ -127,6 +136,10 @@ class PriorityDecisionExceptionHandlerLoggingTest {
             .build();
     riskAssessmentMockMvc =
         MockMvcBuilders.standaloneSetup(new RiskAssessmentCommandController(evaluateRiskCommandService))
+            .setControllerAdvice(new PriorityDecisionExceptionHandler())
+            .build();
+    costEstimateMockMvc =
+        MockMvcBuilders.standaloneSetup(new CostEstimateCommandController(estimateCostCommandService))
             .setControllerAdvice(new PriorityDecisionExceptionHandler())
             .build();
     logger = (Logger) LoggerFactory.getLogger(PriorityDecisionExceptionHandler.class);
@@ -202,6 +215,19 @@ class PriorityDecisionExceptionHandlerLoggingTest {
 
   private MvcResult putRiskAssessment(String body) throws Exception {
     return putRiskAssessment(String.valueOf(BACKLOG_ITEM_ID.value()), body);
+  }
+
+  private MvcResult putCostEstimate(String backlogItemId, String body) throws Exception {
+    return costEstimateMockMvc
+        .perform(
+            MockMvcRequestBuilders.put("/api/v1/backlog-items/" + backlogItemId + "/cost-estimate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private MvcResult putCostEstimate(String body) throws Exception {
+    return putCostEstimate(String.valueOf(BACKLOG_ITEM_ID.value()), body);
   }
 
   private MvcResult get(String productId) throws Exception {
@@ -728,6 +754,127 @@ class PriorityDecisionExceptionHandlerLoggingTest {
     when(evaluateRiskCommandService.execute(any())).thenReturn(evaluated);
 
     MvcResult result = putRiskAssessment(VALID_RISK_ASSESSMENT_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(appender.list).isEmpty();
+  }
+
+  // ---- コスト見積り（UC-PR-007）で加わる分岐 ----
+  // コスト見積りの 400・403・404 は評価基準を対象にしないため、文言に「評価基準」を含めない
+
+  @Test
+  @DisplayName("コスト見積りの実装コストが未入力で400を返すとき、入力不正のメッセージIDと項目名implementationCostを含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-007 代替フロー3a）")
+  void shouldWarnOnMissingImplementationCost() throws Exception {
+    MvcResult result =
+        putCostEstimate("{\"actorEmployeeId\":\"8001\",\"costUnit\":\"STORY_POINT\"}");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertThat(assertSingleWarnWithId(INVALID_INPUT_ID))
+        .contains("implementationCost")
+        .doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("コスト見積りの単位が2つのコード値以外で400を返すとき、入力不正のメッセージIDを含むWARNを1件記録する（UC-PR-007 制約1）")
+  void shouldWarnOnUnknownCostUnit() throws Exception {
+    MvcResult result =
+        putCostEstimate(
+            "{\"actorEmployeeId\":\"8001\",\"implementationCost\":5,\"costUnit\":\"UNKNOWN\"}");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertSingleWarnWithId(INVALID_INPUT_ID);
+  }
+
+  @Test
+  @DisplayName("コスト見積りの維持コストが下限より小さく400を返すとき、入力不正のメッセージIDと項目名maintenanceCostを含むWARNを1件記録する（INF-PR-05 Integer、1以上）")
+  void shouldWarnOnMaintenanceCostBelowMin() throws Exception {
+    MvcResult result =
+        putCostEstimate(
+            "{\"actorEmployeeId\":\"8001\",\"implementationCost\":5,\"maintenanceCost\":"
+                + (CostEstimate.COST_MIN - 1)
+                + ",\"costUnit\":\"STORY_POINT\"}");
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertThat(assertSingleWarnWithId(INVALID_INPUT_ID)).contains("maintenanceCost");
+  }
+
+  @Test
+  @DisplayName("コスト見積りの要求項目IDが数値でなく400を返すとき、入力不正のメッセージIDを含むWARNを1件記録する（UC-PR-007）")
+  void shouldWarnOnCostEstimateNonNumericId() throws Exception {
+    MvcResult result = putCostEstimate("abc", VALID_COST_ESTIMATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    assertSingleWarnWithId(INVALID_INPUT_ID);
+  }
+
+  @Test
+  @DisplayName("コスト見積りの操作者が所属チームの開発者でなく403を返すとき、権限なしのメッセージIDを含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-007 ACT-04）")
+  void shouldWarnOnCostEstimatePermissionDenied() throws Exception {
+    when(estimateCostCommandService.execute(any()))
+        .thenThrow(
+            new PriorityDecisionPermissionDeniedException(
+                "Only a developer of the team can estimate cost: team 2001"));
+
+    MvcResult result = putCostEstimate(VALID_COST_ESTIMATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(403);
+    assertThat(assertSingleWarnWithId(PERMISSION_DENIED_ID)).doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("コスト見積りの要求項目がなく404を返すとき、対象なしのメッセージIDと理由を含み、評価基準の文言を含まないWARNを1件記録する（UC-PR-007 前置条件）")
+  void shouldWarnOnCostEstimateBacklogItemNotFound() throws Exception {
+    String reason = "Backlog item not found: 5001";
+    when(estimateCostCommandService.execute(any())).thenThrow(new EntityNotFoundException(reason));
+
+    MvcResult result = putCostEstimate(VALID_COST_ESTIMATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(404);
+    assertThat(assertSingleWarnWithId(NOT_FOUND_ID)).contains(reason).doesNotContain("評価基準");
+  }
+
+  @Test
+  @DisplayName("同時のコスト見積りと競合して409を返すとき、コスト見積りの競合のメッセージID（2009）を含むWARNを1件記録し、評価基準・価値スコア・Kano分類・リスク評価の409のIDや文言・原因のメッセージをログに含めない（docs/plans/issue-1022-plan.md）")
+  void shouldWarnOnCostEstimateConflict() throws Exception {
+    when(estimateCostCommandService.execute(any()))
+        .thenThrow(
+            new CostEstimateConflictException(
+                "Cost of the backlog item was estimated by another request",
+                new DataIntegrityViolationException(
+                    "duplicate key value violates unique constraint uk_secret_detail")));
+
+    MvcResult result = putCostEstimate(VALID_COST_ESTIMATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(409);
+    assertThat(assertSingleWarnWithId(COST_ESTIMATE_CONFLICT_ID))
+        .doesNotContain(ALREADY_DEFINED_ID)
+        .doesNotContain(UPDATE_CONFLICT_ID)
+        .doesNotContain(VALUE_SCORE_CONFLICT_ID)
+        .doesNotContain(KANO_CLASSIFICATION_CONFLICT_ID)
+        .doesNotContain(RISK_ASSESSMENT_CONFLICT_ID)
+        .doesNotContain("評価基準")
+        .doesNotContain("価値スコア")
+        .doesNotContain("Kano")
+        .doesNotContain("リスク")
+        .doesNotContainIgnoringCase("duplicate key")
+        .doesNotContainIgnoringCase("uk_secret_detail");
+  }
+
+  @Test
+  @DisplayName("コスト見積りに成功して200を返すとき、ハンドラはログを記録しない（UC-PR-007）")
+  void shouldNotLogOnCostEstimateSuccess() throws Exception {
+    CostEstimate estimated =
+        CostEstimate.estimate(
+            COST_ESTIMATE_ID,
+            BACKLOG_ITEM_ID,
+            5,
+            3,
+            CostUnit.STORY_POINT,
+            ACTOR_ID,
+            LocalDateTime.of(2026, 12, 20, 15, 45));
+    when(estimateCostCommandService.execute(any())).thenReturn(estimated);
+
+    MvcResult result = putCostEstimate(VALID_COST_ESTIMATE_BODY);
 
     assertThat(result.getResponse().getStatus()).isEqualTo(200);
     assertThat(appender.list).isEmpty();

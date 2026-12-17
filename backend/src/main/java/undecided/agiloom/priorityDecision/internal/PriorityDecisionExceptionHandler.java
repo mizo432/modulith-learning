@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * 優先順位決定 API（対象は {@code assignableTypes} に挙げたコントローラー）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。
  *
- * <p>業務エラー（400・403・404・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（spec1016-task.md〜spec1021-task.md「業務エラーは
+ * <p>業務エラー（400・403・404・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（各 UC の spec「業務エラーは
  * メッセージID付きで WARN」）。メッセージID と文言は i18n/log-messages.properties に登録し、ログには応答の detail と同じ文字列だけを
  * 渡す（例外オブジェクトや DB のメッセージは渡さない）。
  */
@@ -28,7 +28,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       EvaluationCriteriaQueryController.class,
       PriorityScoreCommandController.class,
       KanoClassificationResultCommandController.class,
-      RiskAssessmentCommandController.class
+      RiskAssessmentCommandController.class,
+      CostEstimateCommandController.class
     })
 class PriorityDecisionExceptionHandler {
 
@@ -59,6 +60,9 @@ class PriorityDecisionExceptionHandler {
   /** 同じ要求項目の同時のリスク評価と競合した（409）のメッセージID。 */
   private static final String CONCURRENT_RISK_ASSESSMENT = "w.ag.pr.2008";
 
+  /** 同じ要求項目の同時のコスト見積りと競合した（409）のメッセージID。 */
+  private static final String CONCURRENT_COST_ESTIMATE = "w.ag.pr.2009";
+
   /** リクエストの検証エラー（必須項目の未入力・空白、最大文字数の超過、重みの範囲・桁数など）は 400 とし、detail に項目名を含める。 */
   @ExceptionHandler(MethodArgumentNotValidException.class)
   ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
@@ -84,8 +88,7 @@ class PriorityDecisionExceptionHandler {
 
   /**
    * 操作の対象がない場合は 404 とし、サービスのメッセージを detail に返す。プロダクトに評価基準が定義されていない場合（更新の前置条件
-   * UC-PR-002、参照の代替フロー3a UC-PR-003）と、対象の要求項目が存在しない場合（価値の評価 UC-PR-004・Kano 分類 UC-PR-005 の
-   * 前置条件）。リスク評価（UC-PR-006）の前置条件も同じ。
+   * UC-PR-002、参照の代替フロー3a UC-PR-003）と、要求項目を対象にする操作で対象の要求項目が存在しない場合（前置条件）。
    */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
@@ -170,6 +173,20 @@ class PriorityDecisionExceptionHandler {
         HttpStatus.CONFLICT,
         "Conflict",
         "Risk of the backlog item was evaluated by another request");
+  }
+
+  /**
+   * 同じ要求項目の同時のコスト見積りと競合した場合（version の競合、初めての見積もりの一意制約違反をサービスが変換したもの）は 409 と
+   * する。評価基準（2003・2005）・価値の評価（2006）・Kano 分類（2007）・リスク評価（2008）の 409 とは別のメッセージIDで記録し、
+   * DB・ORM のメッセージは応答とログに含めない（docs/plans/issue-1022-plan.md）。
+   */
+  @ExceptionHandler(CostEstimateConflictException.class)
+  ResponseEntity<ProblemDetail> handleCostEstimateConflict(CostEstimateConflictException ex) {
+    return problem(
+        CONCURRENT_COST_ESTIMATE,
+        HttpStatus.CONFLICT,
+        "Conflict",
+        "Cost of the backlog item was estimated by another request");
   }
 
   /** 業務エラーをメッセージID付きの WARN で記録し、RFC 9457 の応答にする。ログと応答の detail には同じ文字列を使う。 */

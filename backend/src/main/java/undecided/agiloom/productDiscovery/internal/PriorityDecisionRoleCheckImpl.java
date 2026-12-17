@@ -38,4 +38,11 @@ class PriorityDecisionRoleCheckImpl implements PriorityDecisionRoleCheck {
         scrumTeamId,
         team -> team.isProductOwner(employeeId) || ProductTeamRoles.isDeveloper(team, employeeId));
   }
+
+  @Override
+  @Transactional(readOnly = true)
+  public boolean isDeveloperOfTeam(SnowflakeId scrumTeamId, SnowflakeId employeeId) {
+    return productTeamRoles.teamMatches(
+        scrumTeamId, team -> ProductTeamRoles.isDeveloper(team, employeeId));
+  }
 }
