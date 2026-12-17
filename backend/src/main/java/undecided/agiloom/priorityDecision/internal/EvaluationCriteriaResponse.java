@@ -10,7 +10,8 @@ import undecided.agiloom.priorityDecision.spi.EvaluationCriteriaStatus;
 import undecided.agiloom.priorityDecision.spi.EvaluationCriterionItem;
 
 /**
- * 評価基準（INF-PR-01）の API の応答。ID は JavaScript の Number 精度対策のため文字列で返す。評価項目は入力の順で返す。
+ * 評価基準（INF-PR-01）の API の応答。定義・更新（UC-PR-001・UC-PR-002）の結果と、参照（UC-PR-003）の結果に共通して使う。ID は
+ * JavaScript の Number 精度対策のため文字列で返す。評価項目は入力の順で返す。
  *
  * @param id 評価基準の ID
  * @param productId 評価基準を定義したプロダクトの ID

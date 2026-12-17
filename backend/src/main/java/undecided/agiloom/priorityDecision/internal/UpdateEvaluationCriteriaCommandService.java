@@ -66,10 +66,7 @@ class UpdateEvaluationCriteriaCommandService {
     EvaluationCriteria criteria =
         evaluationCriteriaRepository
             .findByProductId(productId)
-            .orElseThrow(
-                () ->
-                    new EntityNotFoundException(
-                        "Evaluation criteria not found: product " + productId.value()));
+            .orElseThrow(() -> NotFoundExceptions.evaluationCriteriaOf(productId));
     String reason = validateReason(command.reason());
 
     criteria.update(
