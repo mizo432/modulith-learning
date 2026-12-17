@@ -22,9 +22,9 @@ public interface PriorityDecisionRoleCheck {
   boolean isProductOwner(SnowflakeId productId, SnowflakeId employeeId);
 
   /**
-   * 従業員が、指定したスクラムチームの PO であるかを返します。価値の評価は、評価する要求項目（バックログアイテム）が属するチームの PO
-   * だけに許す（UC-PR-004 関連アクター ACT-02、EVT-PR-003 権限要件、docs/plans/issue-1019-plan.md D4）ため、SM と開発者は含め
-   * ません。要求項目はプロダクトではなくチームに属するため、チーム単位で判定します。
+   * 従業員が、指定したスクラムチームの PO であるかを返します。要求項目（バックログアイテム）を対象にする操作（価値の評価 UC-PR-004、
+   * Kano 分類 UC-PR-005）は、対象の要求項目が属するチームの PO だけに許す（関連アクター ACT-02、EVT-PR-003・EVT-PR-004 権限要件、
+   * docs/plans/issue-1019-plan.md D4）ため、SM と開発者は含めません。要求項目はプロダクトではなくチームに属するため、チーム単位で判定します。
    *
    * @param scrumTeamId スクラムチームの ID
    * @param employeeId 従業員の ID

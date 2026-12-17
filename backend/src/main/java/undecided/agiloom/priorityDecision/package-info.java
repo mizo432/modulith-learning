@@ -5,7 +5,7 @@
  *
  * <ul>
  *   <li>プロダクト・スクラムチーム（productDiscovery）: 操作者の役割の判定
- *   <li>要求項目＝バックログアイテム（requirementBacklog）: 評価の対象の存在と所属チームの照会
+ *   <li>要求項目＝バックログアイテム（requirementBacklog）: 評価・分類の対象の存在と所属チームの照会
  * </ul>
  */
 @ApplicationModule(type = Type.OPEN)
