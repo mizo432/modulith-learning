@@ -21,8 +21,8 @@ import undecided.supporting.snowflake.SnowflakeId;
  * （INF-PR-02 単一性）、評価し直すと同じスコアを更新する（BUC-PR-02 アクティビティ6）。評価した担当者と日時を記録する（BUC-PR-02
  * 制約2）。
  *
- * <p>今回持つのは価値スコアと評価の記録だけで、コスト・優先順位・計算日時は UC-PR-007〜008 で加える
- * （docs/plans/issue-1019-plan.md M3）。Kano カテゴリはこのスコアに持たず、Kano 分類結果（INF-PR-03、
+ * <p>今回持つのは価値スコアと評価の記録だけで、優先順位・計算日時は UC-PR-008 で加える（docs/plans/issue-1019-plan.md M3）。
+ * コストはこのスコアに持たず、コスト見積り（INF-PR-05）として別に持つ（docs/plans/issue-1022-plan.md M9）。Kano カテゴリはこのスコアに持たず、Kano 分類結果（INF-PR-03、
  * {@code KanoClassificationResult}）として別に持つ（docs/plans/issue-1020-plan.md M3）。リスクもこのスコアに持たず、リスク評価結果
  * （INF-PR-04）として別に持つ（docs/plans/issue-1021-plan.md M10）。状態は評価中だけを持ち、未評価は
  * スコアがないことで表す（M5）。価値スコアの範囲と状態の最大文字数は以下の定数を正とし、検証・列定義・API の検証・テストはこの定数を参照する（ADR-002）。

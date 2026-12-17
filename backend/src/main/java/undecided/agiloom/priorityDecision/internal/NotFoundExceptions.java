@@ -18,8 +18,8 @@ final class NotFoundExceptions {
   }
 
   /**
-   * 操作の対象の要求項目（バックログアイテム）が存在しない場合の例外（価値の評価 UC-PR-004・Kano 分類 UC-PR-005・リスク評価
-   * UC-PR-006 の前置条件「対象の要求項目が存在すること」）。
+   * 操作の対象の要求項目（バックログアイテム）が存在しない場合の例外（要求項目を対象にする操作の前置条件「対象の要求項目が存在する
+   * こと」）。
    */
   static EntityNotFoundException backlogItemOf(SnowflakeId backlogItemId) {
     return new EntityNotFoundException("Backlog item not found: " + backlogItemId.value());

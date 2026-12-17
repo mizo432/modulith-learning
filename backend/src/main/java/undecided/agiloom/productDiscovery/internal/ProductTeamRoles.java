@@ -46,7 +46,7 @@ final class ProductTeamRoles {
 
   /**
    * 開発者は、メンバーに含まれ PO でも SM でもない従業員とする（UC-SR-006 の開発者と同じ定義）。SM（ACT-03）は開発者を求める操作
-   * （UC-AD-001、UC-PR-006 など）のアクターでないため、メンバーとして登録されていても開発者とみなさない。
+   * （UC-AD-001、UC-PR-006、UC-PR-007 など）のアクターでないため、メンバーとして登録されていても開発者とみなさない。
    */
   static boolean isDeveloper(ScrumTeam team, SnowflakeId employeeId) {
     return team.hasMember(employeeId)
