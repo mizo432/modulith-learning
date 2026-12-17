@@ -250,4 +250,91 @@ class PriorityDecisionRoleCheckImplTest {
 
     assertThat(roleCheck.isProductOwnerOfTeam(TEAM_A_ID, PO_ID)).isFalse();
   }
+
+  // ---- チーム単位の PO または開発者の判定（UC-PR-006 リスクを評価する、ACT-02・ACT-04、docs/plans/issue-1021-plan.md） ----
+  // 開発者は、ReleasePlanningRoleCheckImpl と同じく「メンバーに含まれ、PO でも SM でもない従業員」とする。SM（ACT-03）は
+  // UC-PR-006 のアクターでないため、メンバーとして登録されていても許可しない。チーム単位の PO の判定と同じく、論理削除済みの
+  // プロダクトのチームでは false にする。
+
+  @Test
+  @DisplayName("チーム単位のPOまたは開発者: 未削除のプロダクトのチームのPOはtrueを返す（UC-PR-006 ACT-02）")
+  void shouldAllowProductOwnerForRiskEvaluation() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, false);
+
+    assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, PO_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("チーム単位のPOまたは開発者: 未削除のプロダクトのチームの開発者（PO・SMでないメンバー）はtrueを返す（UC-PR-006 ACT-04）")
+  void shouldAllowDeveloperForRiskEvaluation() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, false);
+
+    assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, DEVELOPER_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("チーム単位のPOまたは開発者: メンバーリストに含まれていないPOも、チームのPOとしてtrueを返す")
+  void shouldAllowProductOwnerNotInMemberListForRiskEvaluation() {
+    Product product =
+        Product.builder()
+            .id(PRODUCT_ID)
+            .name("プロダクトA")
+            .description("UC-PR-006")
+            .status(ProductStatus.ACTIVE)
+            .createdAt(NOW)
+            .updatedAt(NOW)
+            .build();
+    ScrumTeam team =
+        ScrumTeam.builder()
+            .id(TEAM_A_ID)
+            .name("チームA")
+            .businessDomain("購買")
+            .poEmployeeId(PO_ID)
+            .smEmployeeId(SM_ID)
+            .memberEmployeeIds(List.of(DEVELOPER_ID))
+            .product(product)
+            .createdAt(NOW)
+            .updatedAt(NOW)
+            .build();
+    when(scrumTeamRepository.findById(TEAM_A_ID)).thenReturn(Optional.of(team));
+    when(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).thenReturn(Optional.of(product));
+
+    assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, PO_ID)).isTrue();
+  }
+
+  @Test
+  @DisplayName("チーム単位のPOまたは開発者: SM（メンバーリストに含まれていても）とチーム外の従業員はfalseを返す（ACT-03はUC-PR-006のアクターでない）")
+  void shouldRejectScrumMasterAndOutsiderForRiskEvaluation() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, false);
+
+    assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, SM_ID)).isFalse();
+    assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, OUTSIDER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チーム単位のPOまたは開発者: 別のチームのPOは、対象のチームではfalseを返す（要求項目の所属チームで判定する）")
+  void shouldRejectProductOwnerOfAnotherTeamForRiskEvaluation() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, false);
+    givenTeamOfProduct(TEAM_B_ID, OUTSIDER_ID, false);
+
+    assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_B_ID, PO_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チーム単位のPOまたは開発者: 存在しないチームではfalseを返す")
+  void shouldRejectWhenTeamMissingForRiskEvaluation() {
+    when(scrumTeamRepository.findById(TEAM_A_ID)).thenReturn(Optional.empty());
+
+    assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, PO_ID)).isFalse();
+    assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, DEVELOPER_ID)).isFalse();
+  }
+
+  @Test
+  @DisplayName("チーム単位のPOまたは開発者: 論理削除済みのプロダクトのチームでは、チームのPOでも開発者でもfalseを返す（isProductOwnerOfTeam と同じ扱い）")
+  void shouldRejectWhenProductOfTeamDeletedForRiskEvaluation() {
+    givenTeamOfProduct(TEAM_A_ID, PO_ID, true);
+
+    assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, PO_ID)).isFalse();
+    assertThat(roleCheck.isProductOwnerOrDeveloperOfTeam(TEAM_A_ID, DEVELOPER_ID)).isFalse();
+  }
 }
