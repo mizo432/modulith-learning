@@ -4,8 +4,8 @@ import undecided.agiloom.priorityDecision.spi.PriorityDecisionRoleCheck;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * 優先順位決定の操作を、操作に必要なプロダクトでの役割を持つ従業員だけに許す。どの役割を求めるかは各メソッドに書き、どの操作に
- * どのメソッドを使うかは呼び出し側のサービスに書く。
+ * 優先順位決定の操作を、操作に必要な役割を持つ従業員だけに許す。どの単位でどの役割を求めるかと、そのメソッドを使う操作は各メソッドに
+ * 書く。
  *
  * <p>評価基準の参照（UC-PR-003）はプロダクトでの役割を求めないため、このクラスを使わない。UC-PR-003 の関連アクターは ACT-01（従業員）・
  * ACT-02（PO）・ACT-05（トラッキング担当）で、制約1「全ユーザーが参照できる」と BUC-PR-01 制約1「評価基準は全関係者が参照できる状態で
@@ -29,8 +29,32 @@ final class PriorityDecisionPermissions {
       SnowflakeId actorEmployeeId,
       String operation) {
     if (!roleCheck.isProductOwner(productId, actorEmployeeId)) {
-      throw new PriorityDecisionPermissionDeniedException(
-          "Only the product owner of the product can " + operation + ": product " + productId.value());
+      throw denied(
+          "Only the product owner of the product can " + operation, "product " + productId.value());
     }
+  }
+
+  /**
+   * 操作者が、評価する要求項目の所属チームの PO であることを確かめる。価値の評価（UC-PR-004 関連アクター ACT-02、EVT-PR-003 権限要件）
+   * は PO だけに許し、SM と開発者は含めない。要求項目はチームに属するため、プロダクトではなくチームで判定する
+   * （docs/plans/issue-1019-plan.md D4）。
+   *
+   * @param operation 拒否メッセージに含める操作名（例: "evaluate value"）
+   * @throws PriorityDecisionPermissionDeniedException PO でない場合
+   */
+  static void requireProductOwnerOfTeam(
+      PriorityDecisionRoleCheck roleCheck,
+      SnowflakeId scrumTeamId,
+      SnowflakeId actorEmployeeId,
+      String operation) {
+    if (!roleCheck.isProductOwnerOfTeam(scrumTeamId, actorEmployeeId)) {
+      throw denied(
+          "Only the product owner of the team can " + operation, "team " + scrumTeamId.value());
+    }
+  }
+
+  /** 拒否の例外を「理由: 対象」の書式で作る。 */
+  private static PriorityDecisionPermissionDeniedException denied(String reason, String target) {
+    return new PriorityDecisionPermissionDeniedException(reason + ": " + target);
   }
 }
