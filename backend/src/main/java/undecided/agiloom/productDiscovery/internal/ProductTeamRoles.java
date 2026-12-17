@@ -6,7 +6,8 @@ import undecided.supporting.snowflake.SnowflakeId;
 
 /**
  * プロダクトのスクラムチームから従業員の役割を判定する。他モジュールのポート（役割の判定）の実装が共通に使い、プロダクトの存在と
- * チームの読み出し方をここに集める。どの役割をどう判定するかは、条件を渡す呼び出し側に書く。
+ * チームの読み出し方をここに集める。どの役割をどう判定するかは、条件を渡す呼び出し側に書く。ただし、複数のポートが同じ意味で使う
+ * 開発者の定義だけは {@link #isDeveloper} に置く。
  */
 final class ProductTeamRoles {
 
@@ -41,5 +42,15 @@ final class ProductTeamRoles {
                 productRepository.findByIdAndDeletedAtIsNull(team.getProduct().getId()).isPresent())
         .map(condition::test)
         .orElse(false);
+  }
+
+  /**
+   * 開発者は、メンバーに含まれ PO でも SM でもない従業員とする（UC-SR-006 の開発者と同じ定義）。SM（ACT-03）は開発者を求める操作
+   * （UC-AD-001、UC-PR-006 など）のアクターでないため、メンバーとして登録されていても開発者とみなさない。
+   */
+  static boolean isDeveloper(ScrumTeam team, SnowflakeId employeeId) {
+    return team.hasMember(employeeId)
+        && !team.isProductOwner(employeeId)
+        && !team.isScrumMaster(employeeId);
   }
 }

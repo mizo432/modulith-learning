@@ -12,8 +12,9 @@ import undecided.supporting.snowflake.SnowflakeId;
 public interface PriorityDecisionBacklogItemQuery {
 
   /**
-   * 要求項目が属するスクラムチームの ID を返します。要求項目を対象にする操作（価値の評価 UC-PR-004、Kano 分類 UC-PR-005）で、
-   * 前置条件「対象の要求項目が存在すること」と、操作者がそのチームの PO であるかの判定に使います。
+   * 要求項目が属するスクラムチームの ID を返します。要求項目を対象にする操作（価値の評価 UC-PR-004、Kano 分類 UC-PR-005、
+   * リスク評価 UC-PR-006）で、前置条件「対象の要求項目が存在すること」と、操作者がそのチームで操作に必要な役割（PO、または PO と
+   * 開発者）を持つかの判定に使います。
    *
    * @param backlogItemId 要求項目（バックログアイテム）の ID
    * @return 所属チームの ID。要求項目が存在しない場合は空
