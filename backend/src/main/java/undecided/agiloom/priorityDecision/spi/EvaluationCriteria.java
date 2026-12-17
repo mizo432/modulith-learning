@@ -15,6 +15,7 @@ import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -144,8 +145,9 @@ public class EvaluationCriteria {
       this.items.add(item);
     }
     this.createdBy = createdBy;
-    this.createdAt = createdAt;
-    this.updatedAt = createdAt;
+    // PostgreSQL の timestamp はマイクロ秒までしか保持しないため、DB 往復で値が変わらないよう切り捨てる
+    this.createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);
+    this.updatedAt = this.createdAt;
   }
 
   /**
@@ -216,7 +218,7 @@ public class EvaluationCriteria {
     // orphanRemoval により、入力にない組の項目だけが削除される
     items.clear();
     items.addAll(replaced);
-    this.updatedAt = updatedAt;
+    this.updatedAt = updatedAt.truncatedTo(ChronoUnit.MICROS);
   }
 
   /** 評価項目を入力の順で返す。集約の外から項目を加え・除けないよう、変更できない一覧で返す。 */
