@@ -66,7 +66,7 @@
 
 ## 永続化
 
-- `backend/src/main/resources/db/migration/ag/V20261228100000__add_priority_calculation_to_priority_scores.sql`（V20261227100000 の次。どの領域のフォルダにも同じ番号がないことを確かめた）
+- `backend/src/main/resources/db/migration/ag/V20261229100000__add_priority_calculation_to_priority_scores.sql`（V20261227100000 の次。どの領域のフォルダにも同じ番号がないことを確かめた）
 - エンティティ `PriorityScore`（spi）に 4 つの列と `calculate` を加え、リポジトリ 4 つに `findByBacklogItemIdIn` を加えた（要求項目ごとに照会しない）
 - テストのプロファイルは Hibernate の create-drop でスキーマを作るため、スクリプトの内容は `PriorityCalculationMigrationTest` で検証した。あわせて、postgres:17 のコンテナに ag のスクリプト（V20261223〜V20261228）を順に `ON_ERROR_STOP` で流し、このスクリプトが適用できること（作成時の名前のない CHECK に PostgreSQL が付けた名前が `priority_scores_status_check` であること）を確かめた。計算前の行（4 列とも NULL・EVALUATING）、計算スコア 0.00 と 100.00・優先順位 1 の UNDECIDED の行、EVALUATING から UNDECIDED への計算結果の更新を受け付け、計算スコア 100.01・-0.01、優先順位 0、4 列のうち一部だけの値、未知の状態（DECIDED）を拒否することを確かめた
 
