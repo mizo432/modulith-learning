@@ -24,4 +24,9 @@ final class NotFoundExceptions {
   static EntityNotFoundException backlogItemOf(SnowflakeId backlogItemId) {
     return new EntityNotFoundException("Backlog item not found: " + backlogItemId.value());
   }
+
+  /** 操作の対象のスクラムチームが存在しない場合の例外（優先順位の計算 UC-PR-008、docs/plans/issue-1023-plan.md D2）。 */
+  static EntityNotFoundException scrumTeamOf(SnowflakeId scrumTeamId) {
+    return new EntityNotFoundException("Scrum team not found: " + scrumTeamId.value());
+  }
 }
