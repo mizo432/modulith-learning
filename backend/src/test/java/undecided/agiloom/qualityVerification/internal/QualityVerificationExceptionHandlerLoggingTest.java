@@ -18,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -25,9 +26,10 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
- * 品質検証の API の業務エラーのログのテスト（UC-QL-001、spec1033-task.md「業務エラーはメッセージID付きで WARN を境界で記録」）。
+ * 品質検証の API の業務エラーのログのテスト（UC-QL-001・UC-QL-002、spec1033-task.md・spec1034-task.md「業務エラーはメッセージID付きで WARN
+ * を境界で記録」）。
  *
- * <p>QualityVerificationExceptionHandler が 400・403・409 に変換するすべての分岐で、ハンドラの logger に WARN のイベントが 1 件だけ
+ * <p>QualityVerificationExceptionHandler が 400・403・404・409 に変換するすべての分岐で、ハンドラの logger に WARN のイベントが 1 件だけ
  * 記録され、そのメッセージにメッセージID（log-messages.properties に登録した ID）が含まれることを確かめる。ID が未登録のときに
  * LogIdBasedLogger が出す {@code UNDEFINED-MESSAGE} を含まないことも確かめ、ID の登録漏れを検出する。例外オブジェクトを渡さず
  * （スタックトレースを業務エラーのログに出さない）、DB のメッセージも含めない（docs/plans/issue-1033-plan.md D10）。
@@ -41,11 +43,16 @@ class QualityVerificationExceptionHandlerLoggingTest {
   private static final String INVALID_INPUT_ID = "w.ag.ql.2001";
   private static final String PERMISSION_DENIED_ID = "w.ag.ql.2002";
   private static final String ALREADY_DEFINED_ID = "w.ag.ql.2003";
+  private static final String NOT_FOUND_ID = "w.ag.ql.2004";
+  private static final String CONCURRENTLY_UPDATED_ID = "w.ag.ql.2005";
   private static final String VALID_BODY =
       "{\"actorEmployeeId\":\"8001\",\"title\":\"チームAの完成の定義\","
           + "\"criteria\":[\"コードレビュー済み\",\"単体テスト合格\"]}";
+  private static final String VALID_UPDATE_BODY =
+      "{\"actorEmployeeId\":\"8001\",\"criteria\":[\"結合テスト合格\",\"コードレビュー済み\"]}";
 
   @Mock private DefineDefinitionOfDoneCommandService defineDefinitionOfDoneCommandService;
+  @Mock private UpdateDefinitionOfDoneCommandService updateDefinitionOfDoneCommandService;
 
   private MockMvc mockMvc;
   private Logger logger;
@@ -55,7 +62,8 @@ class QualityVerificationExceptionHandlerLoggingTest {
   void setUp() {
     mockMvc =
         MockMvcBuilders.standaloneSetup(
-                new DefinitionOfDoneCommandController(defineDefinitionOfDoneCommandService))
+                new DefinitionOfDoneCommandController(
+                    defineDefinitionOfDoneCommandService, updateDefinitionOfDoneCommandService))
             .setControllerAdvice(new QualityVerificationExceptionHandler())
             .build();
     logger = (Logger) LoggerFactory.getLogger(QualityVerificationExceptionHandler.class);
@@ -180,5 +188,46 @@ class QualityVerificationExceptionHandlerLoggingTest {
     assertThat(assertSingleWarnWithId(ALREADY_DEFINED_ID))
         .doesNotContainIgnoringCase("duplicate key")
         .doesNotContainIgnoringCase("uk_secret_detail");
+  }
+
+  // ---- 更新（UC-QL-002、docs/plans/issue-1034-plan.md D5・D6） ----
+
+  private MvcResult put(String body) throws Exception {
+    return mockMvc
+        .perform(
+            MockMvcRequestBuilders.put(
+                    "/api/v1/scrum-teams/" + SCRUM_TEAM_ID + "/definition-of-done")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  @Test
+  @DisplayName("更新でDoDが定義されておらず404を返すとき、対象なしのメッセージIDを含むWARNを1件記録する（UC-QL-002 前置条件2）")
+  void shouldWarnOnNotFound() throws Exception {
+    when(updateDefinitionOfDoneCommandService.execute(any()))
+        .thenThrow(new DefinitionOfDoneNotFoundException("Definition of done not found: team 2001"));
+
+    MvcResult result = put(VALID_UPDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(404);
+    assertSingleWarnWithId(NOT_FOUND_ID);
+  }
+
+  @Test
+  @DisplayName("更新で楽観ロックの競合が伝わり409を返すとき、同時更新のメッセージIDを含むWARNを1件記録し、定義済みのメッセージIDにせず、例外のメッセージをログに含めない")
+  void shouldWarnOnOptimisticLockFailureWithoutExceptionMessage() throws Exception {
+    when(updateDefinitionOfDoneCommandService.execute(any()))
+        .thenThrow(
+            new OptimisticLockingFailureException(
+                "Row was updated or deleted by another transaction: secret_detail"));
+
+    MvcResult result = put(VALID_UPDATE_BODY);
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(409);
+    assertThat(assertSingleWarnWithId(CONCURRENTLY_UPDATED_ID))
+        .doesNotContain(ALREADY_DEFINED_ID)
+        .doesNotContainIgnoringCase("another transaction")
+        .doesNotContainIgnoringCase("secret_detail");
   }
 }

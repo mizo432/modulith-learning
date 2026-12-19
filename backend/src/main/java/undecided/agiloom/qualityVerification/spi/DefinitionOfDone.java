@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * スクラムチームの Definition of Done（INF-QL-01、UC-QL-001 Definition of Doneを定義する）。
+ * スクラムチームの Definition of Done（INF-QL-01、UC-QL-001 Definition of Doneを定義する、UC-QL-002 Definition of Doneを更新する）。
  *
  * <p>スクラムチームごとに 1 つだけ定義する（BUC-QL-01 の新規定義・更新の分岐、UC-QL-002 前置条件「既に存在すること」、
  * docs/plans/issue-1033-plan.md D1）。チームは他モジュール（productDiscovery）の管理対象のため ID で参照する。完成基準の項目
@@ -94,10 +94,7 @@ public class DefinitionOfDone {
     this.id = id;
     this.scrumTeamId = scrumTeamId;
     this.title = title;
-    for (DefinitionOfDoneCriterion criterion : criteria) {
-      criterion.placeAt(this.criteria.size());
-      this.criteria.add(criterion);
-    }
+    placeCriteria(criteria);
     this.createdBy = createdBy;
     // PostgreSQL の timestamp はマイクロ秒までしか保持しないため、DB 往復で値が変わらないよう切り捨てる（#1287）
     this.createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);
@@ -132,10 +129,50 @@ public class DefinitionOfDone {
     Objects.requireNonNull(createdBy, "createdBy");
     Objects.requireNonNull(createdAt, "createdAt");
     validateTitle(title);
+    validateCriteriaPresent(criteria);
+    return new DefinitionOfDone(id, scrumTeamId, title, criteria, createdBy, createdAt);
+  }
+
+  /**
+   * 完成基準の項目を、入力の項目だけ（入力の順）に置き換える（UC-QL-002 基本フロー4・6、docs/plans/issue-1034-plan.md D3）。旧項目は
+   * 集約から外れ、保存時に削除される。タイトル・定義者・定義日時は変えない（D4）。項目が更新前と同じでも更新日時を新しくする（D8）。
+   * 操作者の権限と、DoD が存在することの検証は呼び出し側で行う。
+   *
+   * @param newCriteria 更新後の完成基準の項目（入力の順）
+   * @param updatedAt 更新日時（マイクロ秒に切り捨てて保持する）
+   * @throws NullPointerException 引数のいずれかが null の場合
+   * @throws IllegalArgumentException 完成基準の項目がない場合（DoD は変えない）
+   */
+  public void updateCriteria(List<DefinitionOfDoneCriterion> newCriteria, LocalDateTime updatedAt) {
+    Objects.requireNonNull(newCriteria, "criteria");
+    Objects.requireNonNull(updatedAt, "updatedAt");
+    validateCriteriaPresent(newCriteria);
+    this.criteria.clear();
+    placeCriteria(newCriteria);
+    // 定義と同じく、DB 往復で値が変わらないようマイクロ秒に切り捨てる（#1287）
+    this.updatedAt = updatedAt.truncatedTo(ChronoUnit.MICROS);
+  }
+
+  /**
+   * 完成基準の項目を入力の順に加え、表示順を 0 から振る。JPA が管理する同じリストに加える（別のリストに差し替えると orphanRemoval
+   * の管理から外れる）。
+   */
+  private void placeCriteria(List<DefinitionOfDoneCriterion> newCriteria) {
+    for (DefinitionOfDoneCriterion criterion : newCriteria) {
+      criterion.placeAt(this.criteria.size());
+      this.criteria.add(criterion);
+    }
+  }
+
+  /**
+   * 完成基準の項目が 1 件以上あることを検証する（UC-QL-001・UC-QL-002 制約1）。
+   *
+   * @throws IllegalArgumentException 項目がない場合
+   */
+  private static void validateCriteriaPresent(List<DefinitionOfDoneCriterion> criteria) {
     if (criteria.isEmpty()) {
       throw new IllegalArgumentException("Definition of done requires at least one criterion");
     }
-    return new DefinitionOfDone(id, scrumTeamId, title, criteria, createdBy, createdAt);
   }
 
   /**

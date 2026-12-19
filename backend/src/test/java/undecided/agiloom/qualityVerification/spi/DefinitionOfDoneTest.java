@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import undecided.supporting.snowflake.SnowflakeId;
 
 /**
- * Definition of Done（INF-QL-01）の単体テスト（UC-QL-001 Definition of Doneを定義する）。
+ * Definition of Done（INF-QL-01）の単体テスト（UC-QL-001 Definition of Doneを定義する、UC-QL-002 Definition of Doneを更新する）。
  *
  * <p>完成基準の項目は 1 件以上必須（UC 制約1、代替フロー3a）、各項目は {@link DefinitionOfDone#CRITERION_MAX_LENGTH} 文字以内（UC 制約2）、
  * タイトルは必須で {@link DefinitionOfDone#TITLE_MAX_LENGTH} 文字以内（INF-QL-01 属性一覧、docs/plans/issue-1033-plan.md M7）。
@@ -24,7 +24,7 @@ import undecided.supporting.snowflake.SnowflakeId;
  * 行う。
  */
 @Tag("small")
-@DisplayName("Definition of Doneの単体テスト（UC-QL-001、INF-QL-01）")
+@DisplayName("Definition of Doneの単体テスト（UC-QL-001・UC-QL-002、INF-QL-01）")
 class DefinitionOfDoneTest {
 
   // ID 同士の取り違えを検出できるよう、すべて別の値にする
@@ -161,6 +161,128 @@ class DefinitionOfDoneTest {
       assertThatThrownBy(
               () -> define("コードレビュー済み", "あ".repeat(DefinitionOfDone.CRITERION_MAX_LENGTH + 1)))
           .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Nested
+  @DisplayName("完成基準の項目を更新する（UC-QL-002 基本フロー4・6、docs/plans/issue-1034-plan.md D3・D4）")
+  class UpdateCriteria {
+
+    private static final LocalDateTime UPDATED_AT_WITH_NANOS =
+        LocalDateTime.of(2026, 12, 20, 15, 45, 30, 987_654_321);
+    private static final LocalDateTime UPDATED_AT_TRUNCATED =
+        LocalDateTime.of(2026, 12, 20, 15, 45, 30, 987_654_000);
+
+    @Test
+    @DisplayName("更新したとき、完成基準の項目は入力の項目だけになり、入力の順に表示順0から連番で並ぶ（旧項目は残らない）")
+    void shouldReplaceCriteriaInInputOrder() {
+      DefinitionOfDone dod = define("コードレビュー済み", "単体テスト合格", "ドキュメント更新済み");
+
+      dod.updateCriteria(criteria("結合テスト合格", "コードレビュー済み"), UPDATED_AT_WITH_NANOS);
+
+      assertThat(dod.getCriteria())
+          .extracting(DefinitionOfDoneCriterion::getContent)
+          .containsExactly("結合テスト合格", "コードレビュー済み");
+      assertThat(dod.getCriteria())
+          .extracting(DefinitionOfDoneCriterion::getDisplayOrder)
+          .containsExactly(0, 1);
+    }
+
+    @Test
+    @DisplayName("更新日時は、更新日時をマイクロ秒に切り捨てた値になる（#1287）")
+    void shouldTruncateUpdatedAtToMicros() {
+      DefinitionOfDone dod = define("コードレビュー済み");
+
+      dod.updateCriteria(criteria("単体テスト合格"), UPDATED_AT_WITH_NANOS);
+
+      assertThat(dod.getUpdatedAt()).isEqualTo(UPDATED_AT_TRUNCATED);
+    }
+
+    @Test
+    @DisplayName("更新しても、ID・スクラムチームID・タイトル・定義者・定義日時は変わらない（タイトルは UC の修正対象ではない、D4）")
+    void shouldKeepDefinitionValues() {
+      DefinitionOfDone dod = define("コードレビュー済み");
+
+      dod.updateCriteria(criteria("単体テスト合格"), UPDATED_AT_WITH_NANOS);
+
+      assertThat(dod.getId()).isEqualTo(DOD_ID);
+      assertThat(dod.getScrumTeamId()).isEqualTo(SCRUM_TEAM_ID);
+      assertThat(dod.getTitle()).isEqualTo(TITLE);
+      assertThat(dod.getCreatedBy()).isEqualTo(CREATED_BY);
+      assertThat(dod.getCreatedAt()).isEqualTo(CREATED_AT_TRUNCATED);
+    }
+
+    @Test
+    @DisplayName("更新前と同じ内容の項目でも更新でき、更新日時は新しい値になる（D8）")
+    void shouldAcceptSameContents() {
+      DefinitionOfDone dod = define("コードレビュー済み", "単体テスト合格");
+
+      dod.updateCriteria(criteria("コードレビュー済み", "単体テスト合格"), UPDATED_AT_WITH_NANOS);
+
+      assertThat(dod.getCriteria())
+          .extracting(DefinitionOfDoneCriterion::getContent)
+          .containsExactly("コードレビュー済み", "単体テスト合格");
+      assertThat(dod.getUpdatedAt()).isEqualTo(UPDATED_AT_TRUNCATED);
+    }
+
+    @Test
+    @DisplayName("項目が最大文字数ちょうどのとき更新でき、値は切り詰められない（UC-QL-002 制約2、ADR-002）")
+    void shouldAcceptMaxLength() {
+      DefinitionOfDone dod = define("コードレビュー済み");
+      String content = "あ".repeat(DefinitionOfDone.CRITERION_MAX_LENGTH);
+
+      dod.updateCriteria(criteria(content), UPDATED_AT_WITH_NANOS);
+
+      assertThat(dod.getCriteria())
+          .extracting(DefinitionOfDoneCriterion::getContent)
+          .containsExactly(content);
+    }
+
+    @Test
+    @DisplayName("更新後も完成基準の項目は外から変更できない")
+    void shouldExposeUnmodifiableCriteriaAfterUpdate() {
+      DefinitionOfDone dod = define("コードレビュー済み");
+
+      dod.updateCriteria(criteria("単体テスト合格"), UPDATED_AT_WITH_NANOS);
+
+      assertThatThrownBy(() -> dod.getCriteria().add(criterion("追加")))
+          .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    @DisplayName("項目が0件のとき、IllegalArgumentExceptionとなり、項目と更新日時は更新前のまま（UC-QL-002 制約1、代替フロー4a）")
+    void shouldRejectEmptyCriteriaWithoutChange() {
+      DefinitionOfDone dod = define("コードレビュー済み", "単体テスト合格");
+
+      assertThatThrownBy(() -> dod.updateCriteria(new ArrayList<>(), UPDATED_AT_WITH_NANOS))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThat(dod.getCriteria())
+          .extracting(DefinitionOfDoneCriterion::getContent)
+          .containsExactly("コードレビュー済み", "単体テスト合格");
+      assertThat(dod.getCriteria())
+          .extracting(DefinitionOfDoneCriterion::getDisplayOrder)
+          .containsExactly(0, 1);
+      assertThat(dod.getUpdatedAt()).isEqualTo(CREATED_AT_TRUNCATED);
+    }
+
+    @Test
+    @DisplayName("空白だけの項目・最大文字数を1文字超える項目は、項目の生成時にIllegalArgumentExceptionとなり、DoDは更新前のまま（UC-QL-002 制約1・2）")
+    void shouldRejectInvalidCriterionWithoutChange() {
+      DefinitionOfDone dod = define("コードレビュー済み");
+
+      assertThatThrownBy(
+              () -> dod.updateCriteria(criteria("単体テスト合格", "  "), UPDATED_AT_WITH_NANOS))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(
+              () ->
+                  dod.updateCriteria(
+                      criteria("あ".repeat(DefinitionOfDone.CRITERION_MAX_LENGTH + 1)),
+                      UPDATED_AT_WITH_NANOS))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThat(dod.getCriteria())
+          .extracting(DefinitionOfDoneCriterion::getContent)
+          .containsExactly("コードレビュー済み");
+      assertThat(dod.getUpdatedAt()).isEqualTo(CREATED_AT_TRUNCATED);
     }
   }
 
