@@ -4,6 +4,7 @@ import com.github.mizo432.shared.logger.LogIdBasedLogger;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -16,8 +17,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * 品質検証 API（対象は {@code assignableTypes} に挙げたコントローラー）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。
  *
- * <p>業務エラー（400・403・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（spec1033-task.md「業務エラーは
- * WARN を境界で記録し、エラー応答にメッセージIDを含める」）。メッセージID と文言は i18n/log-messages.properties に登録し、応答には
+ * <p>業務エラー（400・403・404・409）は、応答に変換するときにメッセージID付きの WARN で 1 回だけ記録する（spec1033-task.md・
+ * spec1034-task.md「業務エラーは WARN を境界で記録し、エラー応答にメッセージIDを含める」）。メッセージID と文言は i18n/log-messages.properties に登録し、応答には
  * {@code messageId} プロパティで含める（docs/plans/issue-1033-plan.md D10）。ログには応答の detail と同じ文字列だけを渡す（例外オブジェクト
  * や DB のメッセージは渡さない）。
  */
@@ -35,6 +36,12 @@ class QualityVerificationExceptionHandler {
 
   /** Definition of Done が定義済み（409）のメッセージID。 */
   private static final String ALREADY_DEFINED = "w.ag.ql.2003";
+
+  /** 操作の対象がない（404）のメッセージID。 */
+  private static final String NOT_FOUND = "w.ag.ql.2004";
+
+  /** 同時の更新と競合した（409）のメッセージID。 */
+  private static final String CONCURRENT_UPDATE = "w.ag.ql.2005";
 
   /** リクエストの検証エラー（必須項目の未入力・空白、最大文字数の超過）は 400 とし、detail に項目名を含める。 */
   @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -84,6 +91,26 @@ class QualityVerificationExceptionHandler {
         HttpStatus.CONFLICT,
         "Conflict",
         "Definition of done already defined for the scrum team");
+  }
+
+  /** 更新の対象の DoD がない場合（UC-QL-002 前置条件2）は 404 とし、サービスのメッセージを detail に返す（D6）。 */
+  @ExceptionHandler(DefinitionOfDoneNotFoundException.class)
+  ResponseEntity<ProblemDetail> handleNotFound(DefinitionOfDoneNotFoundException ex) {
+    return problem(NOT_FOUND, HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
+  }
+
+  /**
+   * 同時の更新による version の競合（楽観ロックの失敗）は 409 とする（D5）。定義済み（2003）とは別のメッセージIDで記録し、ORM のメッセージは
+   * 応答とログに含めない。
+   */
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  ResponseEntity<ProblemDetail> handleOptimisticLockingFailure(
+      OptimisticLockingFailureException ex) {
+    return problem(
+        CONCURRENT_UPDATE,
+        HttpStatus.CONFLICT,
+        "Conflict",
+        "Definition of done was updated by another request");
   }
 
   /**
