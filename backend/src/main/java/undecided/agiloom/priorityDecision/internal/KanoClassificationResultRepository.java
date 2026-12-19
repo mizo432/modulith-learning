@@ -1,5 +1,7 @@
 package undecided.agiloom.priorityDecision.internal;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import undecided.agiloom.priorityDecision.spi.KanoClassificationResult;
@@ -14,4 +16,7 @@ interface KanoClassificationResultRepository
 
   /** 要求項目の Kano 分類結果を返す（INF-PR-03 単一性。ない場合は未分類）。 */
   Optional<KanoClassificationResult> findByBacklogItemId(SnowflakeId backlogItemId);
+
+  /** 指定した要求項目のKano 分類結果をまとめて返す（UC-PR-008 優先順位の計算。要求項目ごとに照会しない）。ない要求項目の行は含まない。 */
+  List<KanoClassificationResult> findByBacklogItemIdIn(Collection<SnowflakeId> backlogItemIds);
 }

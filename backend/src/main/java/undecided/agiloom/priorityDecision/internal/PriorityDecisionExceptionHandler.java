@@ -2,6 +2,7 @@ package undecided.agiloom.priorityDecision.internal;
 
 import com.github.mizo432.shared.logger.LogIdBasedLogger;
 import jakarta.persistence.EntityNotFoundException;
+import java.util.List;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -14,6 +15,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import undecided.agiloom.priorityDecision.spi.EvaluationCategory;
 
 /**
  * 優先順位決定 API（対象は {@code assignableTypes} に挙げたコントローラー）の例外ハンドラ。エラー応答は RFC 9457（Problem Details）に統一する。
@@ -29,7 +31,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       PriorityScoreCommandController.class,
       KanoClassificationResultCommandController.class,
       RiskAssessmentCommandController.class,
-      CostEstimateCommandController.class
+      CostEstimateCommandController.class,
+      PriorityCalculationCommandController.class
     })
 class PriorityDecisionExceptionHandler {
 
@@ -45,7 +48,7 @@ class PriorityDecisionExceptionHandler {
   /** 評価基準が定義済み（409）のメッセージID。 */
   private static final String ALREADY_DEFINED = "w.ag.pr.2003";
 
-  /** 操作の対象（評価基準・要求項目）がない（404）のメッセージID。 */
+  /** 操作の対象がない（404）のメッセージID。 */
   private static final String NOT_FOUND = "w.ag.pr.2004";
 
   /** 評価基準の同時の更新と競合した（409）のメッセージID。 */
@@ -62,6 +65,15 @@ class PriorityDecisionExceptionHandler {
 
   /** 同じ要求項目の同時のコスト見積りと競合した（409）のメッセージID。 */
   private static final String CONCURRENT_COST_ESTIMATE = "w.ag.pr.2009";
+
+  /** 優先順位を計算するチームに評価が未完了の要求項目がある（409）のメッセージID。 */
+  private static final String UNEVALUATED_BACKLOG_ITEMS = "w.ag.pr.2010";
+
+  /** 優先順位の計算結果の保存が同時の更新と競合した（409）のメッセージID。 */
+  private static final String CONCURRENT_PRIORITY_CALCULATION = "w.ag.pr.2011";
+
+  /** 評価が未完了の要求項目の一覧を返す、RFC 9457 の拡張プロパティの名前。 */
+  private static final String UNEVALUATED_ITEMS_PROPERTY = "unevaluatedItems";
 
   /** リクエストの検証エラー（必須項目の未入力・空白、最大文字数の超過、重みの範囲・桁数など）は 400 とし、detail に項目名を含める。 */
   @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -87,8 +99,8 @@ class PriorityDecisionExceptionHandler {
   }
 
   /**
-   * 操作の対象がない場合は 404 とし、サービスのメッセージを detail に返す。プロダクトに評価基準が定義されていない場合（更新の前置条件
-   * UC-PR-002、参照の代替フロー3a UC-PR-003）と、要求項目を対象にする操作で対象の要求項目が存在しない場合（前置条件）。
+   * 操作の対象がない場合は 404 とし、サービスのメッセージを detail に返す。どの対象がないときに使うかと文言は
+   * {@link NotFoundExceptions} の各メソッドに書く。
    */
   @ExceptionHandler(EntityNotFoundException.class)
   ResponseEntity<ProblemDetail> handleEntityNotFound(EntityNotFoundException ex) {
@@ -189,14 +201,75 @@ class PriorityDecisionExceptionHandler {
         "Cost of the backlog item was estimated by another request");
   }
 
+  /**
+   * 優先順位を計算するチームに評価が未完了の要求項目がある場合は 409 とし、拡張プロパティ {@code unevaluatedItems} に未評価の要求項目の
+   * ID（文字列）と欠けているカテゴリ（コード値）を返す（UC-PR-008 代替フロー3a、docs/plans/issue-1023-plan.md D8）。評価基準の 409
+   * （2003・2005）や各評価の競合（2006〜2009）とは別のメッセージIDで記録する。
+   */
+  @ExceptionHandler(UnevaluatedBacklogItemsException.class)
+  ResponseEntity<ProblemDetail> handleUnevaluatedBacklogItems(UnevaluatedBacklogItemsException ex) {
+    List<UnevaluatedItemResponse> items =
+        ex.getUnevaluatedItems().stream().map(UnevaluatedItemResponse::from).toList();
+    ProblemDetail problem =
+        loggedProblem(
+            UNEVALUATED_BACKLOG_ITEMS,
+            HttpStatus.CONFLICT,
+            "Conflict",
+            "Evaluation is not completed for backlog items: "
+                + items.stream()
+                    .map(UnevaluatedItemResponse::backlogItemId)
+                    .collect(Collectors.joining(", ")));
+    problem.setProperty(UNEVALUATED_ITEMS_PROPERTY, items);
+    return response(HttpStatus.CONFLICT, problem);
+  }
+
+  /**
+   * 優先順位の計算結果の保存が同時の更新と競合した場合（version の競合をサービスが変換したもの）は 409 とする。評価基準（2003・
+   * 2005）・各評価（2006〜2009）・評価の未完了（2010）の 409 とは別のメッセージIDで記録し、ORM のメッセージは応答とログに含めない
+   * （docs/plans/issue-1023-plan.md D9）。
+   */
+  @ExceptionHandler(PriorityCalculationConflictException.class)
+  ResponseEntity<ProblemDetail> handlePriorityCalculationConflict(
+      PriorityCalculationConflictException ex) {
+    return problem(
+        CONCURRENT_PRIORITY_CALCULATION,
+        HttpStatus.CONFLICT,
+        "Conflict",
+        "Priority scores were updated by another request");
+  }
+
   /** 業務エラーをメッセージID付きの WARN で記録し、RFC 9457 の応答にする。ログと応答の detail には同じ文字列を使う。 */
   private static ResponseEntity<ProblemDetail> problem(
+      String messageId, HttpStatus status, String title, @Nullable String detail) {
+    return response(status, loggedProblem(messageId, status, title, detail));
+  }
+
+  /** 業務エラーをメッセージID付きの WARN で記録し、同じ detail の RFC 9457 の本文を作る。 */
+  private static ProblemDetail loggedProblem(
       String messageId, HttpStatus status, String title, @Nullable String detail) {
     log.warn(messageId, detail);
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
     problem.setTitle(title);
+    return problem;
+  }
+
+  private static ResponseEntity<ProblemDetail> response(HttpStatus status, ProblemDetail problem) {
     return ResponseEntity.status(status)
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(problem);
+  }
+
+  /**
+   * 応答の {@code unevaluatedItems} の要素。ID は JavaScript の Number 精度対策のため文字列で返す。
+   *
+   * @param backlogItemId 評価が未完了の要求項目（バックログアイテム）の ID
+   * @param missingCategories まだ評価されていないカテゴリ（コード値、定義順）
+   */
+  record UnevaluatedItemResponse(String backlogItemId, List<EvaluationCategory> missingCategories) {
+
+    static UnevaluatedItemResponse from(UnevaluatedBacklogItem item) {
+      return new UnevaluatedItemResponse(
+          ResponseIds.of(item.backlogItemId()), item.missingCategories());
+    }
   }
 }
