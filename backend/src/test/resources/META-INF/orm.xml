@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  テスト用 JPA メタデータ。
+
+  Spring Modulith の JpaEventPublication.serializedEvent には @Column(length) が指定されていないため、
+  Hibernate の create-drop でテーブルを生成すると varchar(255) になる。
+  イベントの本文が 255 文字を超える更新（例: UC-QL-002 の 500 文字の完成基準）では
+  event_publication への INSERT が失敗する。
+
+  このファイルで DefaultJpaEventPublication の serialized_event 列を
+  length=65535 に上書きし、テスト用スキーマで TEXT 相当の列幅にする（#1034）。
+  本番スキーマは Flyway が管理するため影響しない。
+-->
+<entity-mappings
+    xmlns="https://jakarta.ee/xml/ns/persistence/orm"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm
+        https://jakarta.ee/xml/ns/persistence/orm/orm_3_1.xsd"
+    version="3.1">
+
+  <entity class="org.springframework.modulith.events.jpa.updating.DefaultJpaEventPublication">
+    <attribute-override name="serializedEvent">
+      <column name="serialized_event" length="65535"/>
+    </attribute-override>
+  </entity>
+
+  <entity class="org.springframework.modulith.events.jpa.archiving.ArchivedJpaEventPublication">
+    <attribute-override name="serializedEvent">
+      <column name="serialized_event" length="65535"/>
+    </attribute-override>
+  </entity>
+
+</entity-mappings>

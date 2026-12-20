@@ -57,6 +57,7 @@ class DefinitionOfDoneCommandControllerTest {
   private static final String ALREADY_DEFINED_ID = "w.ag.ql.2003";
 
   @Mock private DefineDefinitionOfDoneCommandService defineDefinitionOfDoneCommandService;
+  @Mock private UpdateDefinitionOfDoneCommandService updateDefinitionOfDoneCommandService;
 
   private MockMvc mockMvc;
 
@@ -64,7 +65,8 @@ class DefinitionOfDoneCommandControllerTest {
   void setUp() {
     mockMvc =
         MockMvcBuilders.standaloneSetup(
-                new DefinitionOfDoneCommandController(defineDefinitionOfDoneCommandService))
+                new DefinitionOfDoneCommandController(
+                    defineDefinitionOfDoneCommandService, updateDefinitionOfDoneCommandService))
             .setControllerAdvice(new QualityVerificationExceptionHandler())
             .build();
   }
@@ -217,6 +219,7 @@ class DefinitionOfDoneCommandControllerTest {
       assertThat(command.title()).isEqualTo(TITLE);
       assertThat(command.criteria())
           .containsExactly("コードレビュー済み", "単体テスト合格", "ドキュメント更新済み");
+      verifyNoInteractions(updateDefinitionOfDoneCommandService);
     }
 
     @Test

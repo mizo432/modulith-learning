@@ -12,9 +12,9 @@ import undecided.supporting.snowflake.SnowflakeId;
 public interface QualityVerificationRoleCheck {
 
   /**
-   * 従業員が、指定したスクラムチームの SM または開発者であるかを返します。Definition of Done の定義（UC-QL-001）は、対象チームの SM と
-   * 開発者に許す（関連アクター ACT-03・ACT-04、docs/plans/issue-1033-plan.md M4）ため、PO は含めません。開発者は、メンバーに含まれ
-   * PO でも SM でもない従業員とします。
+   * 従業員が、指定したスクラムチームの SM または開発者であるかを返します。Definition of Done の定義（UC-QL-001）と更新（UC-QL-002）は、
+   * 対象チームの SM と開発者に許す（関連アクター ACT-03・ACT-04、docs/plans/issue-1033-plan.md M4）ため、PO は含めません。開発者は、
+   * メンバーに含まれ PO でも SM でもない従業員とします。
    *
    * @param scrumTeamId スクラムチームの ID
    * @param employeeId 従業員の ID

@@ -2,7 +2,6 @@ package undecided.agiloom.qualityVerification.internal;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -59,12 +58,8 @@ class DefineDefinitionOfDoneCommandService {
     SnowflakeId scrumTeamId = command.scrumTeamId();
     SnowflakeId actorEmployeeId = command.actorEmployeeId();
 
-    if (!qualityVerificationRoleCheck.isScrumMasterOrDeveloperOfTeam(
-        scrumTeamId, actorEmployeeId)) {
-      throw new QualityVerificationPermissionDeniedException(
-          "Only the scrum master or developers of the team can define the definition of done: team "
-              + scrumTeamId.value());
-    }
+    QualityVerificationPermissions.requireScrumMasterOrDeveloper(
+        qualityVerificationRoleCheck, scrumTeamId, actorEmployeeId, "define the definition of done");
     if (definitionOfDoneRepository.existsByScrumTeamId(scrumTeamId)) {
       throw alreadyDefined(scrumTeamId, null);
     }
@@ -75,7 +70,8 @@ class DefineDefinitionOfDoneCommandService {
                 snowflakeIdGenerator.nextIdValue(),
                 scrumTeamId,
                 command.title(),
-                toCriteria(command.criteria()),
+                DefinitionOfDoneCriterionInputs.toCriteria(
+                    command.criteria(), snowflakeIdGenerator),
                 actorEmployeeId,
                 LocalDateTime.now(clock)));
 
@@ -87,12 +83,6 @@ class DefineDefinitionOfDoneCommandService {
             saved.getCreatedBy(),
             saved.getCreatedAt()));
     return saved;
-  }
-
-  private List<DefinitionOfDoneCriterion> toCriteria(List<String> contents) {
-    return contents.stream()
-        .map(content -> DefinitionOfDoneCriterion.define(snowflakeIdGenerator.nextIdValue(), content))
-        .toList();
   }
 
   /**
