@@ -159,13 +159,12 @@ class PriorityScoreMigrationTest {
   }
 
   @Test
-  @DisplayName("状態はNOT NULLで、CHECK制約の値はPriorityScoreStatusのコード値と一致する（ADR-003）")
+  @DisplayName("状態はNOT NULLで、作成時のCHECK制約の値は評価中（EVALUATING）だけ（UC-PR-004 時点のスクリプト。未決定は UC-PR-008 のスクリプトで加え、PriorityCalculationMigrationTest で全コード値と照合する）")
   void shouldConstrainStatusToStatusCodes() {
     assertThat(column(table(), "STATUS"))
         .startsWith("VARCHAR(" + PriorityScore.STATUS_MAX_LENGTH + ") NOT NULL");
     assertThat(checkedCodes(table(), "STATUS"))
-        .containsExactlyInAnyOrder(
-            Arrays.stream(PriorityScoreStatus.values()).map(Enum::name).toArray(String[]::new));
+        .containsExactly(PriorityScoreStatus.EVALUATING.name());
   }
 
   @Test

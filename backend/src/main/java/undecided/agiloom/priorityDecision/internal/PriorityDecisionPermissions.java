@@ -50,7 +50,21 @@ final class PriorityDecisionPermissions {
       SnowflakeId backlogItemId,
       SnowflakeId actorEmployeeId,
       String operation) {
-    SnowflakeId scrumTeamId = scrumTeamIdOf(backlogItemQuery, backlogItemId);
+    requireProductOwnerOfTeam(
+        roleCheck, scrumTeamIdOf(backlogItemQuery, backlogItemId), actorEmployeeId, operation);
+  }
+
+  /**
+   * 操作者がスクラムチームの PO であることを確かめる。SM と開発者は含めない。チームの存在の確認（404）は呼び出し側で先に行う。
+   *
+   * @param operation 拒否メッセージに含める操作名（例: "evaluate value"）
+   * @throws PriorityDecisionPermissionDeniedException チームの PO でない場合
+   */
+  static void requireProductOwnerOfTeam(
+      PriorityDecisionRoleCheck roleCheck,
+      SnowflakeId scrumTeamId,
+      SnowflakeId actorEmployeeId,
+      String operation) {
     requireTeamRole(
         roleCheck.isProductOwnerOfTeam(scrumTeamId, actorEmployeeId),
         "the product owner",
@@ -118,7 +132,7 @@ final class PriorityDecisionPermissions {
   }
 
   /**
-   * 要求項目の所属チームでの役割の判定結果を受け取り、役割がなければ拒否する。拒否メッセージは「Only {役割} of the team can {操作}:
+   * チームでの役割の判定結果を受け取り、役割がなければ拒否する。拒否メッセージは「Only {役割} of the team can {操作}:
    * team {チームID}」の書式にそろえる。
    *
    * @param hasRole 操作者が操作に必要な役割をチームで持つか

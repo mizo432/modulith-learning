@@ -10,6 +10,7 @@ package undecided.agiloom.priorityDecision.internal;
  *   <li>Kano 分類（UC-PR-005 関連アクター ACT-02）: 分類する要求項目が属するチームの PO のみ
  *   <li>リスク評価（UC-PR-006 関連アクター ACT-02・ACT-04）: 評価する要求項目が属するチームの PO と開発者のみ
  *   <li>コスト見積り（UC-PR-007 関連アクター ACT-04）: 見積もる要求項目が属するチームの開発者のみ
+ *   <li>優先順位の計算（UC-PR-008 関連アクター ACT-02）: 計算するチームの PO のみ
  * </ul>
  */
 class PriorityDecisionPermissionDeniedException extends RuntimeException {
