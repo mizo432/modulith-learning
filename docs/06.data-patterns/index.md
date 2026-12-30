@@ -66,6 +66,15 @@ SQL は PostgreSQL 前提で書いていますが、考え方自体はどの RDB
 正規化をちゃんと意識している人ほど、「明細には商品IDだけ持たせて、価格や商品名はマスタ(ここでは商品テーブル
 products)から JOIN すればいいよね」となりがちです。気持ちはすごく分かります。
 
+```plantuml
+entity order_items{
+*    id         BIGSERIAL
+    order_id   BIGINT
+    product_id BIGINT
+    quantity   INT
+}
+```
+
 ```sql
 -- NG：明細が商品IDしか持っていない
 CREATE TABLE order_items
@@ -108,6 +117,24 @@ GROUP BY oi.order_id;
 じゃあどうするか：値をコピーして持つ
 明細に、注文時点の単価と商品名をコピーして持たせちゃいましょう。product_id は「どの商品だったか」を辿れるように残しておきます。
 
+```plantuml
+entity orders{
+*    id           BIGSERIAL
+    customer_id  BIGINT
+    ordered_at   TIMESTAMPTZ
+    total_amount INT
+}
+entity order_items{
+*    order_id     BIGINT
+*    line_no      INT
+    product_id   BIGINT
+    product_name TEXT
+    unit_price   INT
+    quantity     INT
+}
+
+```
+
 ```sql
 CREATE TABLE orders
 (
@@ -143,6 +170,14 @@ CREATE TABLE order_items
 
 あとからつらくなるやつ：カンマ区切りで持つ(ジェイウォーク)
 「タグくらいなら文字列でいいでしょ」と、ついやっちゃうやつです。
+
+```plantuml
+entity products{
+*    id      BIGSERIAL
+    name    TEXT
+    tag_ids TEXT
+}
+```
 
 ```sql
 -- NG：タグIDをカンマ区切りの文字列で持つ
@@ -186,6 +221,17 @@ PostgreSQL の配列型や JSONB で持つ選択肢もあります。GIN イン�
 じゃあどうするか：中間テーブルを作る
 商品とタグの組み合わせを1行で持つ中間テーブルを素直に作りましょう。
 
+```plantuml
+entity tags{
+*    id   BIGSERIAL
+    name TEXT
+}
+entity  product_tags{
+*    product_id BIGINT
+*    tag_id     BIGINT
+}
+```
+
 ```sql
 CREATE TABLE tags
 (
@@ -212,6 +258,15 @@ id 列を付けて、ユニーク制約を張り忘れると、同じタグが�
 
 たとえば「会員が商品をお気に入り登録する」関係。最初は customer_products
 で十分ですが、登録日時や値下がり通知の設定が付いたあたりで、これはもう「お気に入り」という立派なエンティティです。
+
+```plantuml
+entity  favorites{
+*    customer_id    BIGINT
+*    product_id     BIGINT
+    notify_on_sale BOOLEAN
+    created_at     TIMESTAMPTZ
+}
+```
 
 ```sql
 CREATE TABLE favorites
@@ -262,6 +317,15 @@ WHERE id = 1001;
 じゃあどうするか：イベントテーブル
 状態が変わったことを「出来事」として、1行ずつ積んでいきます。
 
+```plantuml
+entity order_events{
+*    id          BIGSERIAL
+    order_id    BIGINT
+    event_type  TEXT
+    occurred_at TIMESTAMPTZ
+}
+```
+
 ```sql
 CREATE TABLE order_events
 (
@@ -284,6 +348,15 @@ ORDER BY order_id, occurred_at DESC, id DESC;
 
 期間で変わる値：有効期間を持たせる
 価格みたいに「この期間だけ有効」な値は、有効期間付きの行で管理するのがおすすめです。来週からのセール価格を先に仕込んでおく、なんてこともそのままできます。なお、価格の履歴があっても、パターン1の明細へのコピーは残します。割引やクーポンで実際の販売額は定価と違うことがあり、注文で確定した金額は明細にしか残らないからです。
+
+```plantuml
+entity product_prices{
+*    product_id BIGINT
+*    valid_from TIMESTAMPTZ
+    price      INT
+    valid_to   TIMESTAMPTZ
+}
+```
 
 ```sql
 CREATE TABLE product_prices
@@ -337,6 +410,23 @@ UPDATE 1本で済むので実装が楽
 じゃあどうするか：退会を出来事として分ける
 「会員という存在」と「ログインできるアカウント」を分けて、退会は出来事として記録します。
 
+```plantuml
+entity customers{
+*    id         BIGSERIAL
+    created_at TIMESTAMPTZ
+}
+entity customer_accounts{
+*    customer_id BIGINT
+    email       TEXT
+    name        TEXT
+}
+entity customer_withdrawals{
+*    customer_id  BIGINT
+    withdrawn_at TIMESTAMPTZ
+    reason       TEXT
+}
+```
+
 ```sql
 -- 会員そのもの。注文などから参照されるので消さない
 CREATE TABLE customers
@@ -380,6 +470,16 @@ EC サイトだと、「ファッション > メンズ > ジャケット」み�
 あとからつらくなるやつ：階層を列で固定する
 「うちは3階層だから」と、階層の数だけ列を並べちゃうやつです。
 
+```plantuml
+entity products{
+*    id              BIGSERIAL
+    name            TEXT
+    large_category  TEXT
+    middle_category TEXT
+    small_category  TEXT
+}
+```
+
 ```sql
 -- NG：大・中・小を列で持つ
 CREATE TABLE products
@@ -411,25 +511,36 @@ JOIN も再帰もなしで、1行で全階層が取れる
 じゃあどうするか：親を指す列を持つ(隣接リスト)
 カテゴリを独立したテーブルにして、各行に「親は誰か」を持たせます。自分自身を参照するのがポイントです。
 
+```plantuml
+entity categories{
+*    id        BIGSERIAL
+    parent_id BIGINT
+    name      TEXT
+}
+```
+
 ```sql
-CREATE TABLE categories (
-id        BIGSERIAL PRIMARY KEY,
-parent_id BIGINT REFERENCES categories(id),  -- NULL = 最上位
-name      TEXT NOT NULL
+CREATE TABLE categories
+(
+    id        BIGSERIAL PRIMARY KEY,
+    parent_id BIGINT REFERENCES categories (id), -- NULL = 最上位
+    name      TEXT NOT NULL
 );
 
 -- 商品は一番下のカテゴリだけ持てばOK
-ALTER TABLE products ADD COLUMN category_id BIGINT REFERENCES categories(id);
+ALTER TABLE products
+    ADD COLUMN category_id BIGINT REFERENCES categories (id);
 
 -- あるカテゴリ配下を、深さに関係なく全部取る
-WITH RECURSIVE sub AS (
-SELECT id, parent_id, name FROM categories WHERE id = 10
-UNION ALL
-SELECT c.id, c.parent_id, c.name
-FROM categories c
-JOIN sub ON c.parent_id = sub.id
-)
-SELECT * FROM sub;
+WITH RECURSIVE sub AS (SELECT id, parent_id, name
+                       FROM categories
+                       WHERE id = 10
+                       UNION ALL
+                       SELECT c.id, c.parent_id, c.name
+                       FROM categories c
+                                JOIN sub ON c.parent_id = sub.id)
+SELECT *
+FROM sub;
 
 ```
 
@@ -440,16 +551,28 @@ CTE が使える今なら、カテゴリ程度の木には十分実用になり�
 読み取りが重くなってきたら：クロージャテーブル
 「このカテゴリ配下の商品を全部」のような検索が頻繁に走って重くなってきたら、祖先と子孫の組み合わせを全部持っておくクロージャテーブルを検討します。
 
+```plantuml
+entity category_paths {
+* ancestor_id   BIGINT,
+* descendant_id BIGINT,
+depth INT
+
+}
+```
+
 ```sql
-CREATE TABLE category_paths (
-ancestor_id   BIGINT NOT NULL REFERENCES categories(id),
-descendant_id BIGINT NOT NULL REFERENCES categories(id),
-depth         INT    NOT NULL,  -- 0 = 自分自身
-PRIMARY KEY (ancestor_id, descendant_id)
+CREATE TABLE category_paths
+(
+    ancestor_id   BIGINT NOT NULL REFERENCES categories (id),
+    descendant_id BIGINT NOT NULL REFERENCES categories (id),
+    depth         INT    NOT NULL, -- 0 = 自分自身
+    PRIMARY KEY (ancestor_id, descendant_id)
 );
 
 -- カテゴリ10配下のカテゴリが、再帰なしの1発で取れる
-SELECT descendant_id FROM category_paths WHERE ancestor_id = 10;
+SELECT descendant_id
+FROM category_paths
+WHERE ancestor_id = 10;
 
 ```
 
@@ -464,14 +587,26 @@ parent_id です。
 ポリモーフィック関連
 「レビューは商品にもショップにも付けたい。じゃあ参照先の種類とIDを列で持てばいいのでは？」という、一見賢そうな設計です。
 
+```plantuml
+entity reviews{
+*    id          BIGSERIAL
+    target_type TEXT
+    target_id   BIGINT
+    rating      INT
+    body        TEXT
+}
+
+```
+
 ```sql
 -- NG
-CREATE TABLE reviews (
-id          BIGSERIAL PRIMARY KEY,
-target_type TEXT   NOT NULL,  -- 'product' or 'shop'
-target_id   BIGINT NOT NULL,  -- 外部キーが張れない
-rating      INT    NOT NULL,
-body        TEXT
+CREATE TABLE reviews
+(
+    id          BIGSERIAL PRIMARY KEY,
+    target_type TEXT   NOT NULL, -- 'product' or 'shop'
+    target_id   BIGINT NOT NULL, -- 外部キーが張れない
+    rating      INT    NOT NULL,
+    body        TEXT
 );
 
 ```
@@ -486,12 +621,21 @@ product_reviews と shop_reviews に分けちゃいましょう。共通部分�
 EAV(Entity-Attribute-Value)
 「商品ごとに属性がバラバラだから、属性名と値のペアで縦に持っちゃおう」という設計です。万能感があって魅力的に見えるんですよね。
 
+```plantuml
+entity product_attributes{
+    product_id BIGINT
+    attr_name  TEXT
+    attr_value TEXT
+}
+```
+
 ```sql
 -- NG
-CREATE TABLE product_attributes (
-product_id BIGINT NOT NULL,
-attr_name  TEXT   NOT NULL,  -- 'color', 'size', 'weight', 'release_date' ...
-attr_value TEXT
+CREATE TABLE product_attributes
+(
+    product_id BIGINT NOT NULL,
+    attr_name  TEXT   NOT NULL, -- 'color', 'size', 'weight', 'release_date' ...
+    attr_value TEXT
 );
 
 ```
